@@ -8,8 +8,10 @@ small steps and review the feel of each change before adding another mechanic.
    [world coordinates](../adrs/0004-world-and-state.md). Replay identical
    [keyboard and mouse input](003-input.md) at different render frame rates
    and compare states.
-2. **Court and camera.** Use a simple player silhouette and prerecorded ball
-   paths to compare elevated third person and first person at several window sizes.
+2. **Court and camera.** Inspect the [metric table](../../apps/web/src/rendering/court/table.ts)
+   in one [practice hall](../../apps/web/src/rendering/court/hall.ts) with an
+   orbit camera. Then use a simple player silhouette and prerecorded ball paths to
+   compare elevated third person and first person at several window sizes.
 3. **Ball flight.** Replace the sample paths with simulated shots. Test table,
    net and out-of-bounds cases independently of rendering.
 4. **One return.** Repeat a slow central feed. Try the [mouse controls](../design/gameplay.md)

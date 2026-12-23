@@ -1,0 +1,254 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+
+  import { mountCourt, type CourtViewer } from "./rendering/court/viewer";
+
+  let canvas: HTMLCanvasElement;
+  let viewer: CourtViewer | null;
+  let message = $state("");
+  let fullscreen = $state(!!document.fullscreenElement);
+
+  function toggleFullscreen(): void {
+    const change = document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen();
+    change.catch(() => {
+      fullscreen = !!document.fullscreenElement;
+    });
+  }
+
+  onMount(() => {
+    try {
+      viewer = mountCourt(canvas);
+      if (!viewer)
+        message = "Court unavailable. This browser needs WebGL 2.";
+    } catch (error) {
+      message = "The 3D court could not start.";
+      console.error(error);
+    }
+    return () => viewer?.dispose();
+  });
+</script>
+
+<svelte:document onfullscreenchange={() => fullscreen = !!document.fullscreenElement} />
+
+<main class="court">
+  <canvas bind:this={canvas} hidden={!!message} aria-label="Table tennis court"></canvas>
+  <header>
+    <h1 class="glass">
+      <svg viewBox="0 0 42 38" aria-hidden="true">
+        <path d="M3 32 14 21l5 5L8 37z" fill="#192e47" />
+        <path d="M11 23C6 10 26 0 34 8s-2 28-15 23z" fill="#ff6137" />
+        <path d="m11 23 8 8" stroke="#1b304a" stroke-width="4" />
+        <circle cx="7" cy="8" r="4.3" fill="#192e47" />
+      </svg>
+      Table Tennis
+    </h1>
+    <a class="glass" href="#controls">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="5" y="2" width="14" height="20" rx="7" />
+        <path d="M12 6v4" />
+      </svg>
+      Paddle test
+    </a>
+    {#if document.fullscreenEnabled}
+      <button
+        class="glass expand"
+        aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+        onclick={toggleFullscreen}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {#if fullscreen}
+            <path d="M3 8h5V3m8 0v5h5m0 8h-5v5M8 21v-5H3" />
+          {:else}
+            <path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5" />
+          {/if}
+        </svg>
+      </button>
+    {/if}
+  </header>
+  {#if message}
+    <p role="status">{message}</p>
+  {:else}
+    <footer>
+      <span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 8C-1 12 4 17 12 17s13-5 7-9M9 14l3 3-3 3" />
+          <circle cx="12" cy="9" r="3" />
+        </svg>
+        Drag to orbit
+      </span>
+      <span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6M7 10h6m-3 3V7" />
+        </svg>
+        <span class="desktop">Scroll to zoom</span> <span class="touch">Pinch to zoom</span>
+      </span>
+      <button onclick={() => viewer?.reset()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
+        </svg>
+        Reset
+      </button>
+    </footer>
+  {/if}
+</main>
+
+<style>
+  .court {
+    --edge: clamp(0.85rem, 3vw, 2rem);
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 100dvh;
+    color: #162d49;
+    background: #e7f2ef;
+    font-size: 0.9rem;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+
+  canvas:active {
+    cursor: grabbing;
+  }
+
+  header, h1, a, button, footer, footer > span {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+  }
+
+  header {
+    position: absolute;
+    inset: var(--edge) var(--edge) auto;
+    pointer-events: none;
+  }
+
+  .glass, footer {
+    border: 1px solid #ffffff85;
+    border-radius: 2rem;
+    box-shadow: 0 4px 24px #17263619;
+    backdrop-filter: blur(18px);
+  }
+
+  .glass {
+    box-sizing: border-box;
+    height: 2.85rem;
+    background: #ffffffdc;
+  }
+
+  h1 {
+    margin: 0 auto 0 0;
+    padding: 0 1.15rem 0 0.8rem;
+    font-size: 1.36rem;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: -0.055em;
+  }
+
+  h1 svg {
+    width: 1.95rem;
+  }
+
+  a, button {
+    justify-content: center;
+    padding: 0 1.1rem;
+    border: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  a:hover, .expand:hover {
+    background: white;
+  }
+
+  svg:not(h1 svg) {
+    width: 1.22rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .expand {
+    width: 2.85rem;
+    padding: 0;
+  }
+
+  footer {
+    position: absolute;
+    bottom: var(--edge);
+    gap: 1.3rem;
+    padding: 0.45rem 0.45rem 0.45rem 1.4rem;
+    border-color: #ffffff35;
+    color: white;
+    background: #12263de3;
+    font-size: 0.86rem;
+    font-weight: 550;
+  }
+
+  footer button {
+    height: 2.35rem;
+    border-radius: 2rem;
+    background: #ffffff21;
+  }
+
+  footer button:hover {
+    background: #ffffff38;
+  }
+
+  .touch {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .touch {
+      display: inline;
+    }
+    .desktop {
+      display: none;
+    }
+  }
+
+  @media (max-width: 31rem) {
+    header, footer, footer > span, h1, button, a {
+      gap: 0.35rem;
+    }
+
+    h1 {
+      font-size: 1.05rem;
+    }
+    h1 svg {
+      width: 1.45rem;
+    }
+    .glass, footer button {
+      padding: 0 0.7rem;
+    }
+    .expand {
+      padding: 0;
+    }
+    .court, footer {
+      font-size: 0.75rem;
+    }
+    footer {
+      gap: 0.7rem;
+      padding-left: 0.85rem;
+    }
+    footer > span svg {
+      display: none;
+    }
+  }
+</style>

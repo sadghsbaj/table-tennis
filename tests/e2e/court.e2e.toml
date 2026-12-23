@@ -1,0 +1,129 @@
+name = "Inspect the table in the practice hall"
+viewport = "1440x900"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[data-engine]"
+
+# Sample the blue playing surface on the next draw, before buffer clearing.
+[[steps]]
+action = "eval"
+expr = """
+window.court = document.querySelector('canvas');
+window.measure = (name) => {
+  const tile = document.createElement('canvas');
+  tile.width = 120;
+  tile.height = 75;
+  const brush = tile.getContext('2d');
+  window.dispatchEvent(new Event('resize'));
+  requestAnimationFrame(() => {
+    brush.drawImage(court, 0, 0, tile.width, tile.height);
+    const pixels = brush.getImageData(0, 0, tile.width, tile.height).data;
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 2] > pixels[i + 1] + 45 && pixels[i + 2] > 125) count++;
+    }
+    window[name] = count;
+  });
+};
+measure('initialBlue');
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.initialBlue > 500"
+
+[[steps]]
+action = "screenshot"
+out = "court.png"
+
+[[steps]]
+action = "eval"
+expr = """
+court.dispatchEvent(new WheelEvent('wheel', { deltaY: -450, cancelable: true }));
+measure('zoomBlue');
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.zoomBlue > initialBlue * 1.15"
+
+[[steps]]
+action = "drag"
+selector = "canvas"
+target = "footer"
+
+[[steps]]
+action = "eval"
+expr = "measure('orbitBlue'); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.orbitBlue > 0 && Math.abs(orbitBlue - zoomBlue) > 100"
+
+[[steps]]
+action = "screenshot"
+out = "orbit.png"
+
+[[steps]]
+action = "click"
+selector = "footer button"
+
+[[steps]]
+action = "eval"
+expr = "measure('resetBlue'); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Math.abs(window.resetBlue - initialBlue) < 10"
+
+[[steps]]
+action = "viewport"
+preset = "mobile"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "court.width === Math.round(innerWidth * Math.min(devicePixelRatio, 2))"
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "screenshot"
+out = "phone.png"
+
+[[steps]]
+action = "click"
+selector = "a[href='#controls']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "input[type=range]"
+
+[[steps]]
+action = "click"
+selector = "a[href='#court']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Table tennis court'][data-engine]"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

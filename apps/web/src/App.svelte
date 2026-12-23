@@ -1,25 +1,14 @@
 <script lang="ts">
-  import { createBallPreview, type MatchFormat } from "@table-tennis/game";
+  import ControlPreview from "./ControlPreview.svelte";
+  import Court from "./Court.svelte";
 
-  import GameCanvas from "./GameCanvas.svelte";
-
-  const names = { player: "You", bot: "Bot" };
-  let format = $state<MatchFormat>("singles");
-  const preview = $derived(createBallPreview(format));
+  let controls = $state(location.hash === "#controls");
 </script>
 
-<main>
-  <h1>Table Tennis</h1>
-  <GameCanvas {preview} />
-  <fieldset>
-    <legend>Local match preview</legend>
-    <div class="formats">
-      <label><input type="radio" bind:group={format} value="singles" />1v1</label>
-      <label><input type="radio" bind:group={format} value="doubles" />2v2</label>
-    </div>
-  </fieldset>
-  <output>
-    {preview.state.home.map((slot) => names[slot.controller]).join(" + ")} <span>vs</span>
-    {preview.state.away.map((slot) => names[slot.controller]).join(" + ")}
-  </output>
-</main>
+<svelte:window onhashchange={() => controls = location.hash === "#controls"} />
+
+{#if controls}
+  <ControlPreview />
+{:else}
+  <Court />
+{/if}

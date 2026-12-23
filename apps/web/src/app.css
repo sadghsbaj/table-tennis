@@ -5,7 +5,7 @@ body {
   font: 1.125rem system-ui, sans-serif;
 }
 
-main {
+.controls {
   display: grid;
   grid-template-columns: min(100%, 38rem);
   gap: clamp(0.75rem, 3svh, 2rem);
@@ -16,7 +16,7 @@ main {
   text-align: center;
 }
 
-h1 {
+.controls h1 {
   margin: 0;
   font-size: clamp(2.5rem, min(14vw, 12svh), 6rem);
   font-weight: 900;
@@ -86,13 +86,13 @@ output span {
 }
 
 @media (max-height: 31rem) and (min-aspect-ratio: 3/2) {
-  main {
+  .controls {
     grid-template-columns: 40% 60%;
     column-gap: 0;
     align-items: center;
   }
 
-  h1 {
+  .controls h1 {
     font-size: min(8vw, 16svh);
   }
 }

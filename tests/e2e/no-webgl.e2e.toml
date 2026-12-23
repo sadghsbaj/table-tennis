@@ -24,6 +24,16 @@ selector = "[role=status]"
 text = "WebGL 2"
 
 [[steps]]
+action = "click"
+selector = "a[href='#controls']"
+
+[[steps]]
+action = "expect"
+assert = "text_contains"
+selector = "[role=status]"
+text = "WebGL 2"
+
+[[steps]]
 action = "expect"
 assert = "hidden"
 selector = "canvas"
