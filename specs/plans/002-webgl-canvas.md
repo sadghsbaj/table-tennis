@@ -1,6 +1,6 @@
 # 1.1 WebGL 2 canvas
 
-**Status** — Planned. This is the first experiment for [ADR 0002](../adrs/0002-rendering.md).
+**Status** — Implemented. This is the first experiment for [ADR 0002](../adrs/0002-rendering.md).
 
 Show one stationary, shaded ball on a contrasting background alongside the
 existing lineup preview. The ball should stay round as the viewport changes.
@@ -43,3 +43,17 @@ until phase 1.2 introduces the game loop. Keep `packages/game` unchanged.
   and `pnpm build`. Record the tested browser, OS and any outstanding checks.
 
 Leave ball movement, input, the court and gameplay camera choices for later.
+
+## Validation on 2026-12-23
+
+Fedora 45, Chrome 159 in headless mode, ANGLE with SwiftShader. All five
+unit tests and three [browser scenarios](../../tests/e2e) passed. The canvas
+persisted across lineup changes. The ball stayed round in desktop, portrait
+and short landscape screenshots. Ten mount cycles left no tracked observers
+or listeners. Disabling WebGL 2 preserved the lineup controls.
+
+The production build passed the canvas scenario. Web app checks passed with
+`mimir verify apps/web`. The dependency change triggered a workspace-wide
+`mimir verify --changed` that also reported four pre-existing formatting
+errors in the unchanged game package. Hardware rendering and Windows remain
+untested. Keep the rendering ADR proposed until the court experiment.

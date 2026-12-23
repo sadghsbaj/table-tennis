@@ -1,7 +1,8 @@
 # Table Tennis
 
-A browser table tennis game in early development. The current preview switches
-between singles and doubles and shows the local player and bot lineup.
+A browser table tennis game in early development. The preview renders a static
+ball using Three.js and WebGL 2. Switch between singles and doubles to see the
+local lineup. The controls also work when WebGL 2 is unavailable.
 
 ## Local development
 
@@ -21,6 +22,19 @@ Open the local URL printed by Vite. No game server or credentials are required.
 | `pnpm test:watch` | Rerun tests as files change                |
 | `pnpm build`      | Build the browser app into `apps/web/dist` |
 | `pnpm preview`    | Serve the last production build locally    |
+
+## Browser checks
+
+Run `mimir test e2e` with Mimir and a WebGL 2 capable Chrome or Chromium.
+Mimir starts Vite on a free local port. On Linux without GPU access, run
+the local scenarios with Chrome's software renderer instead.
+
+```sh
+mimir test e2e --browser "$PWD/tests/e2e/chrome-software.sh"
+```
+
+The launcher defaults to `google-chrome-stable`. Set `CHROME_BIN` to select
+another Chromium executable. Screenshots are in `.mimir/cache/e2e/runs/`.
 
 ## Project layout
 

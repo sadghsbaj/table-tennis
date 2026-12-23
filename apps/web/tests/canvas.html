@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Canvas lifecycle test</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main></main>
+    <script type="module">
+      import { mount, unmount } from "svelte";
+
+      import GameCanvas from "../src/GameCanvas.svelte";
+
+      const target = document.querySelector("main");
+      const nextFrame = () => new Promise(requestAnimationFrame);
+      const observers = new Set();
+      const listeners = new Set();
+      let lost = 0;
+
+      // Track registrations in this test document only.
+      window.ResizeObserver = class extends ResizeObserver {
+        observe(element, options) {
+          observers.add(this);
+          super.observe(element, options);
+        }
+
+        disconnect() {
+          observers.delete(this);
+          super.disconnect();
+        }
+      };
+      for (const method of ["addEventListener", "removeEventListener"]) {
+        const original = EventTarget.prototype[method];
+        EventTarget.prototype[method] = function(type, callback, options) {
+          if (type === "webglcontextrestored" || this instanceof MediaQueryList) {
+            if (method === "addEventListener")
+              listeners.add(callback);
+            else
+              listeners.delete(callback);
+          }
+          return original.call(this, type, callback, options);
+        };
+      }
+
+      for (let i = 0; i < 10; i++) {
+        const component = mount(GameCanvas, { target });
+        await nextFrame();
+        await nextFrame();
+        const canvas = target.querySelector("canvas");
+        if (!canvas.dataset.engine || !canvas.getContext("webgl2"))
+          throw new Error("Missing renderer");
+        canvas.addEventListener("webglcontextlost", () => lost++);
+        if (observers.size !== 1)
+          throw new Error("Expected one resize observer");
+        await unmount(component);
+        await nextFrame();
+        if (observers.size || listeners.size || target.childElementCount || lost) {
+          throw new Error("Canvas lifecycle failed at cycle " + (i + 1));
+        }
+      }
+      target.textContent = "10 cycles complete";
+    </script>
+  </body>
+</html>

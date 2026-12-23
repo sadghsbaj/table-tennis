@@ -1,0 +1,43 @@
+name = "The lineup remains usable without WebGL 2"
+
+[[steps]]
+action = "mock"
+url = "*/src/main.ts"
+content_type = "text/javascript"
+body = """
+const getContext = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function(kind, ...options) {
+  return kind === 'webgl2' ? null : getContext.call(this, kind, ...options);
+};
+await import('/src/main.ts?fallback');
+"""
+times = 1
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "text_contains"
+selector = "[role=status]"
+text = "WebGL 2"
+
+[[steps]]
+action = "expect"
+assert = "hidden"
+selector = "canvas"
+
+[[steps]]
+action = "click"
+selector = "label=2v2"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output"
+text = "You + Bot vs Bot + Bot"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

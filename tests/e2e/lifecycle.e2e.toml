@@ -1,0 +1,16 @@
+name = "Mount and dispose ten WebGL previews"
+
+[[steps]]
+action = "goto"
+url = "/tests/canvas.html"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "main"
+text = "10 cycles complete"
+timeout_ms = 15000
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

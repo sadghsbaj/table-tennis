@@ -1,0 +1,89 @@
+name = "WebGL 2 preview preserves its canvas and follows the viewport"
+viewport = "1280x720"
+fail_on_network_error = true
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[data-engine]"
+
+[[steps]]
+action = "eval"
+expr = """
+window.preview = document.querySelector('canvas');
+window.sized = () => {
+  const rect = preview.getBoundingClientRect();
+  const scale = Math.min(devicePixelRatio, 2);
+  const gl = preview.getContext('webgl2');
+  return gl && !gl.isContextLost() && rect.width > 0 && rect.height > 0 &&
+    gl.drawingBufferWidth === Math.round(rect.width * scale) &&
+    gl.drawingBufferHeight === Math.round(rect.height * scale);
+};
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "sized()"
+
+[[steps]]
+action = "screenshot"
+out = "landscape.png"
+
+[[steps]]
+action = "click"
+selector = "label=2v2"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output"
+text = "You + Bot vs Bot + Bot"
+
+[[steps]]
+action = "viewport"
+preset = "mobile"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "innerHeight > innerWidth && sized()"
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "screenshot"
+out = "portrait.png"
+
+[[steps]]
+action = "click"
+selector = "label=1v1"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output"
+text = "You vs Bot"
+
+[[steps]]
+action = "expect"
+assert = "count"
+selector = "canvas"
+count = 1
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "preview === document.querySelector('canvas') && sized()"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"
