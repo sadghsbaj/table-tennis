@@ -2,12 +2,15 @@
   import { onMount } from "svelte";
 
   import FpsOverlay from "./FpsOverlay.svelte";
-  import { mountCourt, type CourtViewer } from "./rendering/court/viewer";
+  import { mountViewer, type SceneViewer } from "./rendering/viewer";
   import type { FrameMeter } from "./frame-rate";
 
+  let { character }: { character: boolean } = $props();
+  let skeleton = $state(false);
+  let ready = $state(true);
   let canvas: HTMLCanvasElement;
   let meter: FrameMeter;
-  let viewer: CourtViewer | null;
+  let viewer: SceneViewer | null;
   let message = $state("");
   let fullscreen = $state(!!document.fullscreenElement);
 
@@ -22,11 +25,11 @@
 
   onMount(() => {
     try {
-      viewer = mountCourt(canvas, meter);
+      viewer = mountViewer(canvas, meter, character);
       if (!viewer)
-        message = "Court unavailable. This browser needs WebGL 2.";
+        message = "Preview unavailable. This browser needs WebGL 2.";
     } catch (error) {
-      message = "The 3D court could not start.";
+      message = "The 3D preview could not start.";
       console.error(error);
     }
     return () => viewer?.dispose();
@@ -36,8 +39,12 @@
 <svelte:document onfullscreenchange={() => fullscreen = !!document.fullscreenElement} />
 
 <FpsOverlay bind:this={meter} />
-<main class="court">
-  <canvas bind:this={canvas} hidden={!!message} aria-label="Table tennis court"></canvas>
+<main class={["court", { character }]}>
+  <canvas
+    bind:this={canvas}
+    hidden={!!message}
+    aria-label={character ? "Player model" : "Table tennis court"}
+  ></canvas>
   <header>
     <h1 class="glass">
       <svg viewBox="0 0 42 38" aria-hidden="true">
@@ -46,14 +53,25 @@
         <path d="m11 23 8 8" stroke="#1b304a" stroke-width="4" />
         <circle cx="7" cy="8" r="4.3" fill="#192e47" />
       </svg>
-      Table Tennis
+      <span class="title">Table Tennis</span>
     </h1>
-    <a class="glass" href="#controls">
+    <a class="glass" href={character ? "#court" : "#character"}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        {#if character}
+          <path d="M3 19V5h18v14zM12 5v14M3 12h18" />
+        {:else}
+          <circle cx="12" cy="7" r="4" />
+          <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" />
+        {/if}
+      </svg>
+      {character ? "Court" : "Character"}
+    </a>
+    <a class="glass" href="#controls" aria-label="Paddle test">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <rect x="5" y="2" width="14" height="20" rx="7" />
         <path d="M12 6v4" />
       </svg>
-      Paddle test
+      <span class="test-label">Paddle test</span>
     </a>
     {#if document.fullscreenEnabled}
       <button
@@ -74,6 +92,29 @@
   {#if message}
     <p role="status">{message}</p>
   {:else}
+    {#if character}
+      <div class="tools glass">
+        <button
+          aria-pressed={ready}
+          onclick={() => {
+            ready = !ready;
+            viewer?.pose(ready ? "ready" : "standing");
+          }}
+        >
+          Ready stance
+        </button>
+        <button
+          aria-pressed={skeleton}
+          onclick={() => {
+            skeleton = !skeleton;
+            viewer?.skeleton(skeleton);
+          }}
+        >
+          Skeleton
+        </button>
+        <button onclick={() => viewer?.focus()}>Face</button>
+      </div>
+    {/if}
     <footer>
       <span>
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -109,6 +150,49 @@
     color: #162d49;
     background: #e7f2ef;
     font-size: 0.9rem;
+  }
+
+  .character {
+    background: radial-gradient(ellipse at 50% 40%, #fcfdff, #dce8ee 65%, #bccedb);
+  }
+
+  .tools {
+    position: absolute;
+    top: 6rem;
+    right: var(--edge);
+    display: flex;
+    padding: 0.25rem;
+  }
+
+  .tools button {
+    padding: 0 0.85rem;
+    border-radius: 2rem;
+  }
+
+  .tools button:hover {
+    background: #e7f2ef;
+  }
+
+  .tools button[aria-pressed=true] {
+    color: white;
+    background: #162d49;
+  }
+
+  @media (max-width: 900px) {
+    .test-label {
+      display: none;
+    }
+    .tools {
+      top: auto;
+      right: auto;
+      bottom: 5rem;
+    }
+  }
+
+  @media (max-width: 28rem) {
+    .title {
+      display: none;
+    }
   }
 
   canvas {

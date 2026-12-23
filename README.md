@@ -5,6 +5,13 @@ opens in an inspection view. Drag to orbit, scroll or pinch to zoom, and use
 **Reset** to return to the starting angle. The paddle and ball on the table
 are stationary props for scale. Rallies come later.
 
+## Inspect the player
+
+Open **Character** or go to `/#character`. Toggle **Ready stance** to compare
+the playing pose with standing upright. **Skeleton** shows the joints and
+**Face** frames the head. Drag to orbit, right-drag to pan and use **Reset**
+to restore the full-body camera. The two poses are static.
+
 ## Try the paddle
 
 Choose **Paddle test** to open the [120 Hz preview](specs/adrs/0003-fixed-step.md).

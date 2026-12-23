@@ -1,14 +1,16 @@
 <script lang="ts">
   import ControlPreview from "./ControlPreview.svelte";
-  import Court from "./Court.svelte";
+  import Viewer from "./Viewer.svelte";
 
-  let controls = $state(location.hash === "#controls");
+  let route = $state(location.hash);
 </script>
 
-<svelte:window onhashchange={() => controls = location.hash === "#controls"} />
+<svelte:window onhashchange={() => route = location.hash} />
 
-{#if controls}
+{#if route === "#controls"}
   <ControlPreview />
 {:else}
-  <Court />
+  {#key route}
+    <Viewer character={route === "#character"} />
+  {/key}
 {/if}

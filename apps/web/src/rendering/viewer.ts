@@ -10,15 +10,20 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-import { viewport } from "../renderer";
-import type { FrameMeter } from "../../frame-rate";
+import type { FrameMeter } from "../frame-rate";
 
-import { createEquipment } from "./equipment";
-import { createHall } from "./hall";
-import { disposeModel } from "./model";
-import { createTable } from "./table";
+import { createStudio, type Studio } from "./character/studio";
+import { createEquipment } from "./court/equipment";
+import { createHall } from "./court/hall";
+import { disposeModel } from "./court/model";
+import { createTable } from "./court/table";
+import { viewport } from "./renderer";
+import type { Stance } from "./character/rig";
 
-export interface CourtViewer {
+export interface SceneViewer {
+  pose(stance: Stance): void;
+  skeleton(visible: boolean): void;
+  focus(): void;
   reset(): void;
   dispose(): void;
 }
@@ -35,8 +40,12 @@ function sunlight(): DirectionalLight {
   return sun;
 }
 
-export function mountCourt(canvas: HTMLCanvasElement, meter: FrameMeter): CourtViewer | null {
-  const context = canvas.getContext("webgl2", { antialias: true });
+export function mountViewer(
+  canvas: HTMLCanvasElement,
+  meter: FrameMeter,
+  character: boolean,
+): SceneViewer | null {
+  const context = canvas.getContext("webgl2", { antialias: true, alpha: character });
   if (!context)
     return null;
   const renderer = new WebGLRenderer({ canvas, context });
@@ -46,19 +55,24 @@ export function mountCourt(canvas: HTMLCanvasElement, meter: FrameMeter): CourtV
   const scene = new Scene();
   const sun = sunlight();
   const camera = new PerspectiveCamera(45, 1, 0.025, 24);
-  camera.position.set(2.89, 1.64, 2.04);
+  if (character)
+    camera.position.set(1.05, 1.35, 4.7);
+  else
+    camera.position.set(2.89, 1.64, 2.04);
   const orbit = new OrbitControls(camera, canvas);
-  orbit.target.set(0, 0.35, 0);
-  orbit.minDistance = 1.68;
-  orbit.maxDistance = 3.86;
+  orbit.target.set(0, character ? 0.9 : 0.35, 0);
+  orbit.minDistance = character ? 0.75 : 1.68;
+  orbit.maxDistance = character ? 7 : 3.86;
   orbit.minPolarAngle = 0.025;
   // Clear the bench at the back of the orbit and the tabletop at close range.
-  orbit.maxPolarAngle = Math.PI / 2 - 0.12;
-  orbit.enablePan = false;
+  orbit.maxPolarAngle = character ? Math.PI / 2 : Math.PI / 2 - 0.12;
+  orbit.enablePan = character;
   orbit.rotateSpeed = 0.65;
   orbit.update();
   orbit.saveState();
 
+  let studio: Studio | undefined;
+  let focused = false;
   let frame: number | undefined;
   let disposed = false;
   const observer = new ResizeObserver(resize);
@@ -87,7 +101,12 @@ export function mountCourt(canvas: HTMLCanvasElement, meter: FrameMeter): CourtV
     }
     camera.aspect = size.aspect;
     // Keep room for the full length when the phone is held upright.
-    camera.fov = MathUtils.radToDeg(2 * Math.atan(Math.max(0.39, 0.54 / size.aspect)));
+    const controlsHeight = width <= 900 ? 260 : 175;
+    const available = Math.max(0.45, 1 - controlsHeight / height);
+    const tangent = character
+      ? Math.max(0.215 / available, 0.125 / size.aspect)
+      : Math.max(0.39, 0.54 / size.aspect);
+    camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent));
     camera.updateProjectionMatrix();
     renderer.setSize(size.width, size.height, false);
     if (frame === undefined)
@@ -116,18 +135,49 @@ export function mountCourt(canvas: HTMLCanvasElement, meter: FrameMeter): CourtV
   }
 
   try {
-    scene.background = new Color(0xbde3f7);
-    scene.add(sun, new HemisphereLight(0xe5f2ff, 0xffdebc, 1.94));
-    scene.add(createHall());
-    scene.add(createTable());
-    scene.add(createEquipment());
+    scene.add(sun);
+    if (character) {
+      studio = createStudio(scene, sun);
+    } else {
+      scene.background = new Color(0xbde3f7);
+      scene.add(new HemisphereLight(0xe5f2ff, 0xffdebc, 1.94));
+      scene.add(createHall());
+      scene.add(createTable());
+      scene.add(createEquipment());
+    }
     canvas.addEventListener("webglcontextlost", pause);
     canvas.addEventListener("webglcontextrestored", restore);
     document.addEventListener("visibilitychange", resize);
     window.addEventListener("resize", resize);
     observer.observe(canvas);
     restore();
-    return { reset: () => orbit.reset(), dispose };
+    return {
+      pose(stance) {
+        studio?.pose(stance);
+        if (studio && focused) {
+          const offset = studio.focus().sub(orbit.target);
+          camera.position.add(offset);
+          orbit.target.add(offset);
+          orbit.update();
+        }
+        renderer.shadowMap.needsUpdate = true;
+      },
+      skeleton: (visible) => studio?.skeleton(visible),
+      focus() {
+        if (!studio)
+          return;
+        focused = true;
+        orbit.target.copy(studio.focus());
+        camera.position.copy(orbit.target);
+        camera.position.z += 1.08;
+        orbit.update();
+      },
+      reset() {
+        focused = false;
+        orbit.reset();
+      },
+      dispose,
+    };
   } catch (error) {
     dispose();
     throw error;

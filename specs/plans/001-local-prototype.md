@@ -10,8 +10,10 @@ small steps and review the feel of each change before adding another mechanic.
    and compare states.
 2. **Court and camera.** Inspect the [metric table](../../apps/web/src/rendering/court/table.ts)
    in one [practice hall](../../apps/web/src/rendering/court/hall.ts) with an
-   orbit camera. Then use a simple player silhouette and prerecorded ball paths to
-   compare elevated third person and first person at several window sizes.
+   orbit camera. Review the [player model](../../apps/web/src/rendering/character/player.ts)
+   and [rig](../../apps/web/src/rendering/character/rig.ts) in standing and ready
+   poses. Add footwork and paddle control in separate steps. Compare elevated
+   third person and first person using identical ball paths at several window sizes.
 3. **Ball flight.** Replace the sample paths with simulated shots. Test table,
    net and out-of-bounds cases independently of rendering.
 4. **One return.** Repeat a slow central feed. Try the [mouse controls](../design/gameplay.md)
