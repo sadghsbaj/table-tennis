@@ -1,10 +1,13 @@
 import {
   CanvasTexture,
   DirectionalLight,
+  Group,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
-  PerspectiveCamera,
+  OrthographicCamera,
+  PlaneGeometry,
   Scene,
   SphereGeometry,
   SRGBColorSpace,
@@ -13,7 +16,7 @@ import {
 
 export interface PreviewRenderer {
   resize(width: number, height: number, pixelRatio: number): void;
-  render(): void;
+  render(position: number): void;
   dispose(): void;
 }
 
@@ -55,12 +58,38 @@ function ballStamp(): CanvasTexture | null {
   return texture;
 }
 
+interface Disposable {
+  dispose(): void;
+}
+
+function addShadow(group: Group, resources: Disposable[]): void {
+  const surface = document.createElement("canvas");
+  surface.width = surface.height = 128;
+  const ink = surface.getContext("2d");
+  if (!ink)
+    return;
+  const gradient = ink.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, "rgba(0, 0, 0, 0.48)");
+  gradient.addColorStop(1, "transparent");
+  ink.fillStyle = gradient;
+  ink.fillRect(0, 0, 128, 128);
+  const map = new CanvasTexture(surface);
+  resources.push(map);
+  const geometry = new PlaneGeometry(1.7, 0.2);
+  resources.push(geometry);
+  const material = new MeshBasicMaterial({ map, transparent: true });
+  resources.push(material);
+  const shadow = new Mesh(geometry, material);
+  shadow.position.y = -1.12;
+  group.add(shadow);
+}
+
 export function createRenderer(canvas: HTMLCanvasElement): PreviewRenderer | null {
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
   if (!context)
     return null;
 
-  const resources: { dispose(): void }[] = [];
+  const resources: Disposable[] = [];
   function dispose(): void {
     while (resources.length)
       resources.pop()?.dispose();
@@ -70,7 +99,8 @@ export function createRenderer(canvas: HTMLCanvasElement): PreviewRenderer | nul
     const renderer = new WebGLRenderer({ canvas, context, alpha: true });
     resources.push(renderer);
     const scene = new Scene();
-    const camera = new PerspectiveCamera(35, 1, 0.1, 20);
+    // Keep the preview ball round even at the edges of a wide canvas.
+    const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
     camera.position.z = 4;
     const geometry = new SphereGeometry(1, 80, 48);
     resources.push(geometry);
@@ -82,30 +112,40 @@ export function createRenderer(canvas: HTMLCanvasElement): PreviewRenderer | nul
 
     const ball = new Mesh(geometry, material);
     ball.rotation.set(-0.15, 0.24, -0.24);
+    const group = new Group();
+    group.add(ball);
+    addShadow(group, resources);
     const key = new DirectionalLight(0xfff3d9, 3.8);
     key.position.set(-3, 5, 3);
     const rim = new DirectionalLight(0xffe6aa, 3);
     rim.position.set(3, 2, -3);
-    scene.add(ball, key, rim, new HemisphereLight(0xfff5e1, 0xe18054, 1.5));
+    scene.add(group, key, rim, new HemisphereLight(0xfff5e1, 0xe18054, 1.5));
 
-    let ready = false;
+    let travel = 0;
     return {
       resize(width, height, pixelRatio) {
         if (!resources.length)
           return;
         const size = viewport(width, height, pixelRatio);
-        ready = size !== null;
-        if (!size)
+        if (!size) {
+          travel = 0;
           return;
-        camera.aspect = size.aspect;
-        // Keep the sphere inside the shorter axis, including portrait layouts.
-        camera.zoom = Math.min(1, size.aspect);
+        }
+        // Reserve room for horizontal motion on narrow screens.
+        const halfWidth = Math.max(2.15, 1.28 * size.aspect);
+        travel = halfWidth - 1.1;
+        camera.left = -halfWidth;
+        camera.right = halfWidth;
+        camera.top = halfWidth / size.aspect;
+        camera.bottom = -camera.top;
         camera.updateProjectionMatrix();
         renderer.setSize(size.width, size.height, false);
       },
-      render() {
-        if (ready && resources.length)
-          renderer.render(scene, camera);
+      render(position) {
+        if (!travel || !resources.length)
+          return;
+        group.position.x = position * travel;
+        renderer.render(scene, camera);
       },
       dispose,
     };

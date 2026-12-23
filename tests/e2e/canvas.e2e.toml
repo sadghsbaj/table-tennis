@@ -35,6 +35,35 @@ expr = "sized()"
 action = "screenshot"
 out = "landscape.png"
 
+# Read a thin slice after the app draws. A static or empty canvas must fail.
+[[steps]]
+action = "eval"
+expr = """
+window.moved = false;
+const strip = document.createElement('canvas');
+strip.width = 128;
+strip.height = 1;
+const ctx = strip.getContext('2d', { willReadFrequently: true });
+let first;
+function measure() {
+  ctx.drawImage(preview, 0, preview.height / 2, preview.width, 1, 0, 0, 128, 1);
+  const row = ctx.getImageData(0, 0, 128, 1).data;
+  const left = row.findIndex((value, i) => i % 4 === 3 && value > 128);
+  if (left >= 0) {
+    first ??= left;
+    window.moved = Math.abs(left - first) >= 16;
+  }
+  if (!window.moved) requestAnimationFrame(measure);
+}
+requestAnimationFrame(measure);
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.moved"
+
 [[steps]]
 action = "click"
 selector = "label=2v2"

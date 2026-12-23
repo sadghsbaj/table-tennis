@@ -39,7 +39,11 @@ test("uses CSS aspect and caps the drawing buffer at twice the CSS size", () => 
 const canvas = { getContext: () => ({}) } as unknown as HTMLCanvasElement;
 
 test("skips empty frames and releases each resource exactly once", () => {
-  const ink = { fillRect: vi.fn(), fillText: vi.fn() };
+  const ink = {
+    fillRect: vi.fn(),
+    fillText: vi.fn(),
+    createRadialGradient: () => ({ addColorStop: vi.fn() }),
+  };
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => ink }) });
   const geometry = vi.spyOn(SphereGeometry.prototype, "dispose");
   const material = vi.spyOn(MeshStandardMaterial.prototype, "dispose");
@@ -48,23 +52,23 @@ test("skips empty frames and releases each resource exactly once", () => {
   if (!preview)
     throw new Error("Missing renderer");
   preview.resize(300, 600, 2);
-  preview.render();
+  preview.render(1);
   expect(gpu.setSize).toHaveBeenCalledWith(600, 1200, false);
   expect(gpu.render).toHaveBeenCalledWith(
     expect.anything(),
-    expect.objectContaining({ aspect: 0.5, zoom: 0.5 }),
+    expect.objectContaining({ right: 2.15, top: 4.3 }),
   );
   preview.resize(0, 0, 1);
-  preview.render();
+  preview.render(1);
   preview.dispose();
   preview.dispose();
   preview.resize(640, 320, 1);
-  preview.render();
+  preview.render(1);
   expect(gpu.setSize).toHaveBeenCalledTimes(1);
   expect(gpu.render).toHaveBeenCalledTimes(1);
   expect(geometry).toHaveBeenCalledTimes(1);
   expect(material).toHaveBeenCalledTimes(1);
-  expect(texture).toHaveBeenCalledTimes(1);
+  expect(texture).toHaveBeenCalledTimes(2);
   expect(gpu.dispose).toHaveBeenCalledTimes(1);
 });
 

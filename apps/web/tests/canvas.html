@@ -12,12 +12,27 @@
       import GameCanvas from "../src/GameCanvas.svelte";
 
       const target = document.querySelector("main");
-      const nextFrame = () => new Promise(requestAnimationFrame);
+      const request = window.requestAnimationFrame.bind(window);
+      const cancel = window.cancelAnimationFrame.bind(window);
+      const nextFrame = () => new Promise(request);
+      const frames = new Set();
       const observers = new Set();
       const listeners = new Set();
       let lost = 0;
 
       // Track registrations in this test document only.
+      window.requestAnimationFrame = (callback) => {
+        const id = request((time) => {
+          frames.delete(id);
+          callback(time);
+        });
+        frames.add(id);
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => {
+        frames.delete(id);
+        cancel(id);
+      };
       window.ResizeObserver = class extends ResizeObserver {
         observe(element, options) {
           observers.add(this);
@@ -32,7 +47,11 @@
       for (const method of ["addEventListener", "removeEventListener"]) {
         const original = EventTarget.prototype[method];
         EventTarget.prototype[method] = function(type, callback, options) {
-          if (type === "webglcontextrestored" || this instanceof MediaQueryList) {
+          if (
+            type === "webglcontextrestored" ||
+            type === "visibilitychange" ||
+            this instanceof MediaQueryList
+          ) {
             if (method === "addEventListener")
               listeners.add(callback);
             else
@@ -50,11 +69,20 @@
         if (!canvas.dataset.engine || !canvas.getContext("webgl2"))
           throw new Error("Missing renderer");
         canvas.addEventListener("webglcontextlost", () => lost++);
-        if (observers.size !== 1)
-          throw new Error("Expected one resize observer");
+        if (observers.size !== 1 || frames.size !== 1)
+          throw new Error("Expected one resize observer and one pending frame");
+        Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+        if (frames.size)
+          throw new Error("Hidden preview still animating");
+        delete document.hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+        document.dispatchEvent(new Event("visibilitychange"));
+        if (frames.size !== 1)
+          throw new Error("Expected one loop after resuming");
         await unmount(component);
         await nextFrame();
-        if (observers.size || listeners.size || target.childElementCount || lost) {
+        if (frames.size || observers.size || listeners.size || target.childElementCount || lost) {
           throw new Error("Canvas lifecycle failed at cycle " + (i + 1));
         }
       }

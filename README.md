@@ -1,8 +1,9 @@
 # Table Tennis
 
-A browser table tennis game in early development. The preview renders a static
-ball using Three.js and WebGL 2. Switch between singles and doubles to see the
-local lineup. The controls also work when WebGL 2 is unavailable.
+A browser table tennis game in early development. A ball travels back and forth
+in a WebGL 2 preview driven by a [120 Hz simulation](specs/adrs/0003-fixed-step.md).
+Switch between singles and doubles to see the local lineup. The controls also
+work when WebGL 2 is unavailable.
 
 ## Local development
 
