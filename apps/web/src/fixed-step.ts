@@ -1,0 +1,34 @@
+import { SIMULATION_HZ } from "@table-tennis/game";
+
+const MICROS_PER_SECOND = 1_000_000;
+const MAX_FRAME_US = 100_000;
+
+interface FixedStepClock {
+  advance(timestampMs: number): number;
+  pause(): void;
+}
+
+// Accumulate integer microseconds scaled by Hz to avoid rounding a 1/120 s tick.
+export function createFixedStepClock(step: () => void): FixedStepClock {
+  let lastUs: number | undefined;
+  let remainder = 0;
+
+  return {
+    advance(timestampMs) {
+      const nowUs = Math.round(timestampMs * 1000);
+      if (lastUs !== undefined && nowUs > lastUs) {
+        remainder += Math.min(nowUs - lastUs, MAX_FRAME_US) * SIMULATION_HZ;
+        while (remainder >= MICROS_PER_SECOND) {
+          step();
+          remainder -= MICROS_PER_SECOND;
+        }
+      }
+      lastUs = Math.max(lastUs ?? nowUs, nowUs);
+      return remainder / MICROS_PER_SECOND;
+    },
+    pause() {
+      // Keep the fractional step so the first frame back has the same position.
+      lastUs = undefined;
+    },
+  };
+}
