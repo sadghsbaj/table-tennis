@@ -7,6 +7,7 @@ import {
   PlaneGeometry,
   SkinnedMesh,
   SRGBColorSpace,
+  Texture,
   type Material,
   type Object3D,
 } from "three";
@@ -81,6 +82,14 @@ export function panel(
   return mesh;
 }
 
+function collectMaterial(material: Material, resources: Set<{ dispose(): void }>): void {
+  resources.add(material);
+  for (const value of Object.values(material)) {
+    if (value instanceof Texture)
+      resources.add(value);
+  }
+}
+
 // Cloned assemblies share their geometry, finishes and maps.
 export function disposeModel(root: Object3D): void {
   const resources = new Set<{ dispose(): void }>();
@@ -90,9 +99,10 @@ export function disposeModel(root: Object3D): void {
     if (part instanceof SkinnedMesh)
       resources.add(part.skeleton);
     resources.add(part.geometry);
-    resources.add(part.material);
-    if (part.material.map)
-      resources.add(part.material.map);
+    const materials = Array.isArray(part.material) ? part.material : [part.material];
+    for (const material of materials) {
+      collectMaterial(material, resources);
+    }
   });
   for (const resource of resources)
     resource.dispose();

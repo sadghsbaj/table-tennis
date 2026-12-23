@@ -76,10 +76,7 @@ function stage(scene: Scene): void {
   panel(scene, shadow, 6, 6, [0, -0.001, 0]).rotation.x = -Math.PI / 2;
 }
 
-export function createStudio(scene: Scene, sun: DirectionalLight): Studio {
-  const rig = createPlayer();
-  scene.add(rig.root);
-  const parts = markers(rig.root);
+export function lightStage(scene: Scene, sun: DirectionalLight): void {
   stage(scene);
   sun.position.set(-2.2, 5, 3.1);
   sun.intensity = 2.15;
@@ -87,6 +84,13 @@ export function createStudio(scene: Scene, sun: DirectionalLight): Studio {
   const rim = new DirectionalLight(0xb9ecff, 2.6);
   rim.position.set(1, 2, -3);
   scene.add(rim, new HemisphereLight(0xfffaff, 0xffe0d9, 1.95));
+}
+
+export function createStudio(scene: Scene, sun: DirectionalLight): Studio {
+  const rig = createPlayer();
+  scene.add(rig.root);
+  const parts = markers(rig.root);
+  lightStage(scene, sun);
   return {
     pose: (stance) => setStance(rig, stance),
     skeleton(visible) {

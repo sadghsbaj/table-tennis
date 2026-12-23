@@ -12,6 +12,30 @@ the playing pose with standing upright. **Skeleton** shows the joints and
 **Face** frames the head. Drag to orbit, right-drag to pan and use **Reset**
 to restore the full-body camera. The two poses are static.
 
+## Review artwork
+
+With `pnpm dev` running, open **Character → Review** or visit `/review/`.
+Leave that tab open to follow the highest numbered export. Choose a filename
+to pin it in the URL, for example `/review/#001-Paddle.glb`. Open a second
+tab for another version. Drag to rotate, right-drag to pan and scroll to zoom.
+Use the camera presets for comparisons. Rigged models can show their skeleton.
+Models with clips also have an animation selector and playback controls.
+
+Keep editable Blender drafts in `art/work/`. To publish a candidate, run
+this command from the repo root with the desired file.
+
+```sh
+blender --background --factory-startup --disable-autoexec art/work/001-Paddle.blend \
+  --python-exit-code 1 --python tools/blender/export_review.py
+```
+
+The script exports the visible objects to a self-contained GLB with the same
+stem. Vite reloads the review when files change. Reuse a name for corrections
+or increment the number to keep a previous version. The review also accepts
+standalone `.glb`, `.png`, `.jpg` and `.webp` files in `apps/web/review/exports/`.
+Both folders are local and ignored by Git. The review page and drafts stay out
+of the production build. Integrate approved assets separately.
+
 ## Try the paddle
 
 Choose **Paddle test** to open the [120 Hz preview](specs/adrs/0003-fixed-step.md).

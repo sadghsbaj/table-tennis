@@ -1,0 +1,43 @@
+name = "Open the local art review and return to the player"
+viewport = "mobile"
+
+[[steps]]
+action = "goto"
+url = "/#character"
+
+[[steps]]
+action = "click"
+selector = "a[href='/review/']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "text=Asset review"
+
+# Local previews are optional. A fresh checkout has an empty review folder.
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+Boolean(document.querySelector('section h2') ||
+  document.querySelector('section img')?.naturalWidth > 0 ||
+  (document.querySelector('.views') && document.querySelector('canvas[data-engine]')))
+"""
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "click"
+selector = "a[aria-label='Back to character']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Player model'][data-engine]"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"
