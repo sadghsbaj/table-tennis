@@ -1,28 +1,39 @@
 import type { BallPreview } from "@table-tennis/game";
 
 import { createFixedStepClock } from "./fixed-step";
+import type { Controls } from "./input/controls";
 import type { PreviewRenderer } from "./rendering/renderer";
 
 // The browser owns scheduling. Only the fixed-step clock advances game state.
 export function startPreviewLoop(
   canvas: HTMLCanvasElement,
   renderer: PreviewRenderer,
+  controls: Controls,
   getPreview: () => BallPreview,
   onError: (error: unknown) => void,
 ): () => void {
-  const clock = createFixedStepClock(() => getPreview().step());
+  let preview = getPreview();
+  const clock = createFixedStepClock(
+    (endMs) => {
+      controls.step(endMs);
+      preview.step();
+    },
+    controls.skipTo,
+  );
   let observer: ResizeObserver | undefined;
   let density: MediaQueryList | undefined;
   let frame: number | undefined;
   let contextLost = false;
   let disposed = false;
-  let position = getPreview().sampleX(0);
+  let position = preview.sampleX(0);
 
   function pause(): void {
     if (frame !== undefined)
       cancelAnimationFrame(frame);
     frame = undefined;
     clock.pause();
+    if (!disposed)
+      controls.reset();
   }
 
   function dispose(): void {
@@ -35,6 +46,7 @@ export function startPreviewLoop(
     document.removeEventListener("visibilitychange", resize);
     canvas.removeEventListener("webglcontextlost", onLost);
     canvas.removeEventListener("webglcontextrestored", onRestored);
+    controls.dispose();
     renderer.dispose();
   }
 
@@ -42,9 +54,15 @@ export function startPreviewLoop(
     if (frame === undefined)
       return;
     try {
+      const current = getPreview();
+      if (current !== preview) {
+        controls.reset();
+        preview = current;
+      }
       const alpha = clock.advance(timestamp);
-      position = getPreview().sampleX(alpha);
-      renderer.render(position);
+      position = preview.sampleX(alpha);
+      if (!controls.active)
+        renderer.render(position);
       if (frame !== undefined)
         frame = requestAnimationFrame(draw);
     } catch (error) {
@@ -64,7 +82,8 @@ export function startPreviewLoop(
     try {
       renderer.resize(width, height, window.devicePixelRatio);
       // Changing the backing buffer clears it, sometimes after this frame's draw.
-      renderer.render(position);
+      if (!controls.active)
+        renderer.render(position);
       if (frame === undefined)
         frame = requestAnimationFrame(draw);
     } catch (error) {

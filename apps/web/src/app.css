@@ -48,7 +48,7 @@ legend {
   background: #051d204d;
 }
 
-label {
+.formats label {
   position: relative;
   padding: 0.7rem 2rem;
   border-radius: 2rem;
@@ -56,7 +56,7 @@ label {
   cursor: pointer;
 }
 
-input {
+.formats input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -66,16 +66,16 @@ input {
   cursor: pointer;
 }
 
-label:hover {
+.formats label:hover {
   background: #ffffff10;
 }
 
-label:has(:checked) {
+.formats label:has(:checked) {
   color: #103c37;
   background: #ffad63;
 }
 
-label:has(:focus-visible) {
+.formats label:has(:focus-visible) {
   outline: 2px solid #fff9e8;
   outline-offset: 2px;
 }

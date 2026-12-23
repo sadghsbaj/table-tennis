@@ -1,0 +1,98 @@
+name = "Capture mouse and keyboard for the paddle test"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "eval"
+expr = """
+window.canvas = document.querySelector('canvas');
+window.paddle = () => document.querySelector('.paddle');
+window.centered = () => paddle()?.style.left === '50%' && paddle().style.top === '50%';
+window.neutral = () => centered() && !document.querySelector('.held, kbd.on');
+const slider = document.querySelector('input[type=range]');
+slider.value = '1.5';
+slider.dispatchEvent(new Event('input', { bubbles: true }));
+true
+"""
+
+[[steps]]
+action = "click"
+selector = "canvas"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement === canvas && neutral()"
+
+# Chrome delivers a real relative move while locked, even beyond the canvas.
+[[steps]]
+action = "hover"
+selector = "output"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "paddle().style.top === '100%'"
+
+# Apply sensitivity exactly once to the samples, ignoring the aggregate.
+[[steps]]
+action = "eval"
+expr = """
+const move = (movementX, movementY) => new PointerEvent('pointermove', {
+  pointerType: 'mouse', movementX, movementY
+});
+const aggregate = move(52, -78);
+aggregate.getCoalescedEvents = () => [move(26, -39), move(26, -39)];
+canvas.dispatchEvent(aggregate);
+canvas.dispatchEvent(new MouseEvent('mousedown', { button: 0 }));
+for (const code of ['ArrowRight', 'KeyW'])
+  window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+paddle().style.left === '65%' && paddle().style.top === '55%' &&
+paddle().classList.contains('held') &&
+Array.from(document.querySelectorAll('kbd.on'), el => el.textContent).join('') === 'WD'
+"""
+
+[[steps]]
+action = "screenshot"
+out = "paddle.png"
+
+[[steps]]
+action = "eval"
+expr = "window.dispatchEvent(new Event('blur'))"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.pointerLockElement && !paddle()"
+
+[[steps]]
+action = "click"
+selector = "canvas"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement === canvas && neutral()"
+
+[[steps]]
+action = "eval"
+expr = "document.exitPointerLock(); true"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "input[type=range]"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

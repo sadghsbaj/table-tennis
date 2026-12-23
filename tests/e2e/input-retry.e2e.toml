@@ -1,0 +1,74 @@
+name = "A denied mouse request leaves the menu usable and allows a retry"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "eval"
+expr = """
+window.canvas = document.querySelector('canvas');
+canvas.requestPointerLock = () => Promise.reject(new DOMException('Blocked', 'NotAllowedError'));
+true
+"""
+
+[[steps]]
+action = "click"
+selector = "canvas"
+
+[[steps]]
+action = "expect"
+assert = "text_contains"
+selector = "button"
+text = "Click to retry"
+
+[[steps]]
+action = "click"
+selector = "label=2v2"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output"
+text = "You + Bot vs Bot + Bot"
+
+# Reproduce the delayed error from a rejected raw request on any platform.
+[[steps]]
+action = "eval"
+expr = """
+canvas.requestPointerLock = async (options) => {
+  if (options?.unadjustedMovement)
+    throw new DOMException('Raw mouse unsupported', 'NotSupportedError');
+  await Element.prototype.requestPointerLock.call(canvas);
+  document.dispatchEvent(new Event('pointerlockerror'));
+};
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "text_contains"
+selector = "button"
+text = "Click to test paddle"
+
+[[steps]]
+action = "click"
+selector = "canvas"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".paddle"
+
+[[steps]]
+action = "eval"
+expr = "document.querySelector('input[value=singles]').click(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.pointerLockElement && !document.querySelector('.paddle')"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

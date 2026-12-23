@@ -2,8 +2,15 @@
 
 A browser table tennis game in early development. A ball travels back and forth
 in a WebGL 2 preview driven by a [120 Hz simulation](specs/adrs/0003-fixed-step.md).
-Switch between singles and doubles to see the local lineup. The controls also
-work when WebGL 2 is unavailable.
+Switch between singles and doubles to see the local lineup, even without WebGL 2.
+
+## Try the paddle
+
+Adjust sensitivity and click the ball preview to capture the mouse. Move freely
+to steer the paddle. Hold the left mouse button to light up the ring and use
+WASD or arrow keys to see the movement direction. Press Esc to return to the
+ball preview. The [input test](specs/plans/003-input.md) has no hits or player
+movement yet.
 
 ## Local development
 

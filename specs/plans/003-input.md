@@ -1,6 +1,6 @@
 # 1.4 Keyboard and mouse input
 
-**Proposed.** Test free paddle movement first. Keep the left button available
+**Implemented.** Test free paddle movement first. Keep the left button available
 for the [hybrid and drag experiments](../design/gameplay.md). Leave contact,
 power, spin and character movement for later.
 
@@ -36,4 +36,8 @@ change or unmount.
   per-tick inputs, including a quick tap and a mouse reversal.
 - In a test view, show a paddle marker and movement axes. Verify a stationary
   mouse stays still, focus loss stops movement and re-entry causes no jump.
-  Check real mouse feel on Linux and Windows.
+
+[Replay tests](../../apps/web/src/input/buffer.test.ts) cover the tick data.
+Chrome scenarios cover [capture and reset](../../tests/e2e/input.e2e.toml)
+and [denial and retry](../../tests/e2e/input-retry.e2e.toml). Real mouse feel
+on Linux and Windows still needs a playtest.

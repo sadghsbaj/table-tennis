@@ -1,0 +1,163 @@
+import type { TickInput } from "@table-tennis/game";
+
+import { InputBuffer, movementKeys } from "./buffer";
+
+export type Capture = "idle" | "pending" | "active" | "denied";
+
+export interface Controls {
+  readonly active: boolean;
+  activate(): void;
+  step(endMs: number): void;
+  skipTo(time: number): void;
+  reset(): void;
+  dispose(): void;
+}
+
+interface InputView {
+  sensitivity(): number;
+  status(state: Capture): void;
+  tick(input: TickInput): void;
+}
+
+async function requestLock(canvas: HTMLCanvasElement, legacyError: () => void): Promise<void> {
+  try {
+    const request: Promise<void> | undefined = canvas.requestPointerLock({
+      unadjustedMovement: true,
+    });
+    // Only legacy browsers need the error event. A failed raw request can
+    // dispatch it after a successful ordinary lock in promise-based browsers.
+    if (request === undefined)
+      document.addEventListener("pointerlockerror", legacyError, { once: true });
+    await request;
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "NotSupportedError"))
+      throw error;
+    await canvas.requestPointerLock();
+  }
+}
+
+function listenForSamples(
+  canvas: HTMLCanvasElement,
+  buffer: InputBuffer,
+  sensitivity: () => number,
+  signal: AbortSignal,
+): void {
+  function key(event: KeyboardEvent): void {
+    if (!movementKeys.has(event.code))
+      return;
+    event.preventDefault();
+    if (!event.repeat)
+      buffer.push({
+        kind: "key",
+        time: event.timeStamp,
+        code: event.code,
+        down: event.type === "keydown",
+      });
+  }
+
+  function button(event: MouseEvent): void {
+    if (event.button === 0)
+      buffer.push({ kind: "primary", time: event.timeStamp, down: event.type === "mousedown" });
+  }
+
+  function move(event: PointerEvent): void {
+    if (event.pointerType !== "mouse")
+      return;
+    const samples = typeof event.getCoalescedEvents === "function"
+      ? event.getCoalescedEvents()
+      : [];
+    const scale = sensitivity();
+    for (const sample of samples.length ? samples : [event]) {
+      buffer.push({
+        kind: "motion",
+        time: sample.timeStamp,
+        dx: sample.movementX * scale,
+        dy: sample.movementY * scale,
+      });
+    }
+  }
+
+  window.addEventListener("keydown", key, { signal });
+  window.addEventListener("keyup", key, { signal });
+  canvas.addEventListener("mousedown", button, { signal });
+  canvas.addEventListener("mouseup", button, { signal });
+  canvas.addEventListener("pointermove", move, { signal });
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault(), { signal });
+}
+
+export function bindControls(canvas: HTMLCanvasElement, view: InputView): Controls {
+  const buffer = new InputBuffer();
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  let session: AbortController | undefined;
+  let pending = false;
+
+  function reset(): void {
+    document.removeEventListener("pointerlockerror", denied);
+    pending = false;
+    session?.abort();
+    session = undefined;
+    buffer.clear();
+    if (document.pointerLockElement === canvas)
+      document.exitPointerLock();
+    view.status("idle");
+  }
+
+  function changed(): void {
+    if (document.pointerLockElement !== canvas) {
+      if (session)
+        reset();
+      return;
+    }
+    if (!pending || document.hidden) {
+      reset();
+      return;
+    }
+    document.removeEventListener("pointerlockerror", denied);
+    pending = false;
+    session = new AbortController();
+    listenForSamples(canvas, buffer, view.sensitivity, session.signal);
+    view.status("active");
+  }
+
+  function denied(): void {
+    if (pending) {
+      pending = false;
+      view.status("denied");
+    }
+  }
+
+  document.addEventListener("pointerlockchange", changed, { signal });
+  window.addEventListener("blur", reset, { signal });
+
+  return {
+    get active() {
+      return session !== undefined;
+    },
+    activate() {
+      if (session || pending || signal.aborted)
+        return;
+      pending = true;
+      view.status("pending");
+      requestLock(canvas, denied).then(
+        () => {
+          if (signal.aborted && document.pointerLockElement === canvas)
+            document.exitPointerLock();
+        },
+        denied,
+      );
+    },
+    step(endMs: number) {
+      if (session)
+        view.tick(buffer.consume(endMs));
+    },
+    skipTo(time: number) {
+      buffer.skipTo(time);
+    },
+    reset,
+    dispose() {
+      lifetime.abort();
+      reset();
+    },
+  };
+}
