@@ -1,0 +1,115 @@
+# mimir-template-sha256: c8c1744a977815de4efa9403fb27d6c9f38ed034837d9f4951fa6d79af5914b3
+[workspace]
+include = ["apps/**", "packages/**"]
+ignore = [".git/**", "node_modules/**", "dist/**", "build/**"]
+cache_dir = ".mimir/cache"
+respect_gitignore = true
+# Mimir 0.1.0 intermittently crashes during parallel linting in this workspace.
+threads = 1
+
+[check]
+tsconfig = ""
+# TypeScript 7 ships lib.*.d.ts in its platform package (Fedora x64).
+lib_dir = "node_modules/.pnpm/node_modules/@typescript/typescript-linux-x64/lib"
+svelte = true
+astro = true
+jsx = true
+skip_lib_check = true
+warnings_as_errors = false
+
+[fmt]
+line_width = 100
+indent_style = "space"
+indent_width = 2
+quotes = "double"
+semicolons = "always"
+trailing_commas = "all"
+html_whitespace = "css"
+import_order = ".mimir/fmt/import-order.toml"
+css_order = ".mimir/fmt/css-order.toml"
+
+[lint]
+type_aware = true
+typos = true
+unused = true
+entry_points = []
+ignore_words = []
+plugins = []
+warnings_as_errors = false
+
+[lint.complexity]
+cognitive_warn = 15
+cognitive_error = 25
+nesting_warn = 4
+nesting_error = 6
+
+[map]
+include_locals = false
+max_file_size = 4194304
+test_patterns = ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"]
+entry_points = []
+
+[test]
+runner = "auto"
+runner_cmd = []
+test_patterns = ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"]
+timeout_ms = 30000
+coverage_provider = "mimir-v8"
+setup_files = []
+
+[test.mutate]
+include = ["apps/*/src/**", "packages/*/src/**"]
+exclude = ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/*.d.ts", "**/*.config.*"]
+mutators = ["all"]
+budget = 0
+timeout_ms = 5000
+timeout_factor = 3
+workers = 0
+type_check = true
+cache = true
+dry_run_timeout_ms = 60000
+
+[test.fuzz]
+patterns = ["**/*.fuzz.*", "**/*.prop.*"]
+default_time_ms = 5000
+default_runs = 5000
+timeout_ms = 250
+allow_throws = "custom"
+loader = "auto"
+stub_assets = false
+
+[test.e2e]
+dir = "tests/e2e"
+pattern = ["**/*.e2e.toml"]
+url = "http://127.0.0.1:{port}"
+start_command = ["pnpm", "dev", "--host", "127.0.0.1", "--port", "{port}", "--strictPort"]
+ready_path = "/"
+ready_contains = ""
+ready_url_pattern = ""
+ready_timeout_ms = 30000
+reuse_existing_server = false
+browser = ""
+headless = true
+no_sandbox = "auto"
+viewport = "1280x720"
+testid_attr = "data-testid"
+action_timeout_ms = 5000
+expect_timeout_ms = 5000
+navigation_timeout_ms = 30000
+launch_timeout_ms = 15000
+fail_on_console_error = true
+fail_on_network_error = false
+ignore_console_errors = []
+ignore_network_urls = []
+screenshot_on_failure = true
+max_runs = 20
+idle_timeout_s = 900
+
+[test.e2e.chaos]
+profiles = ["double-click", "network-race", "interrupt", "input-edge"]
+steps = 40
+hold_ms = 600
+duplicate_post = "error"
+duplicate_post_window_ms = 1000
+ignore_selectors = []
+ignore_duplicate_post_urls = []

@@ -1,0 +1,39 @@
+# mimir-template-sha256: 195469390a01d4f6b475676863d1f76fdeabbfbecb64a41562901e4109f7d54d
+# Mimir JS/TS/JSX/TSX Import Order Configuration
+# Explicit, deterministic group ordering (zero hidden presets).
+#
+# Matching rules:
+# - Each import specifier is matched against the most specific matching pattern.
+# - The catch-all bare-package pattern ("*") in `external` matches any specifier
+#   not claimed by a more specific group (`builtins`, `framework`, `alias`,
+#   `parent`, `sibling`).
+# - Within each group, imports are sorted lexicographically by specifier.
+# - Side-effect imports (e.g. `import "./polyfill.css"`) stay anchored in place.
+
+sort_specifiers = true
+blank_lines_between_groups = true
+type_imports = "separate-after"
+
+[[group]]
+name = "builtins"
+patterns = ["node:*"]
+
+[[group]]
+name = "external"
+patterns = ["*"]
+
+[[group]]
+name = "framework"
+patterns = ["$app/*", "$env/*", "$lib/*", "$service-worker", "astro:*", "virtual:*"]
+
+[[group]]
+name = "alias"
+patterns = ["@/*", "~/*"]
+
+[[group]]
+name = "parent"
+patterns = ["../*", ".."]
+
+[[group]]
+name = "sibling"
+patterns = ["./*", "."]
