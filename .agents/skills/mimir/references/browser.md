@@ -22,7 +22,7 @@ mimir test e2e [files/dirs...] [flags]
 - **Dynamic Dev-Server Lifecycle:** If `[test.e2e].start_command` is set (and `--url` does not override to a different URL), supports three safe modes (always direct `execve`, no shell, `-PGID` teardown on exit):
   1. **Ephemeral `{port}` mode:** Include `"{port}"` in `start_command` (e.g. `["pnpm", "exec", "vite", "--host", "127.0.0.1", "--port", "{port}", "--strictPort"]`) or `url` -> Mimir reserves a free loopback port, expands `{port}`, injects `MIMIR_E2E_PORT=<port>`, and **never** reuses an existing server.
   2. **Stdout/Stderr Auto-Detect mode (`url = "auto"` or `ready_url_pattern`):** Captures combined stdout+stderr, strips ANSI codes, extracts the loopback URL (`http://127.0.0.1:<port>`, `localhost`, `[::1]`) printed by `--port 0` servers (e.g. Vite/Astro) with loopback-only SSRF validation, and probes readiness.
-  3. **Static URL mode:** Defaults to `reuse_existing_server = false` (isolated fresh start). When opting into `reuse_existing_server = true`, configure `ready_contains = "<app-marker>"` so Mimir fails closed if a foreign app occupies the port.
+  3. **Static URL mode:** Defaults to `reuse_existing_server = false` (isolated fresh start). If a dev server (e.g. Vite) is already running on the configured port, `mimir test e2e` reports `X9477` with a concise `--url <running-url>` hint so you can target it directly (bypassing `start_command`) or switch `start_command` to `{port}`. When opting into `reuse_existing_server = true`, configure `ready_contains = "<app-marker>"` so Mimir fails closed if a foreign app occupies the port.
 - **Isolation:** Shares one Chrome process across all scenarios in a run; each scenario runs in its own isolated `BrowserContext` (fresh cookies/storage).
 
 ### `mimir test e2e` Flags
@@ -63,7 +63,7 @@ Maintains a live persistent tab/session (cookies, DOM, SPA state, `@eN` snapshot
 | `mimir browser stop` | `[--session <name>] [--config <path>] [--json]` | Gracefully shut down daemon and Chrome and wait for clean teardown. |
 
 ### `mimir browser run` Shorthand Actions
-`goto <url>`, `reload`, `back`, `forward`, `viewport <preset|WxH>`, `click <sel>`, `dblclick <sel>`, `hover <sel>`, `drag <src> <dst>`, `fill <sel> <val>`, `type <sel> <text>`, `press <key> [sel]`, `select <sel> <val>`, `check <sel>`, `uncheck <sel>`, `set_cookie <name> <val> [url]`, `clear_cookies`, `get_cookies`, `set_storage <local|session> <key> <val>`, `remove_storage <local|session> <key>`, `clear_storage [local|session|all]`, `wait <ms|networkidle|sel>`, `wait_download [filename_contains]`, `wait_popup`, `switch_tab <index|latest|url_substr|url=...|title=...>`, `close_tab`, `tabs`, `eval <expr>`, `snapshot [scope]`, `screenshot [out]`, `expect <kind> [args...]`.
+`goto <url>`, `reload`, `back`, `forward`, `viewport <preset|WxH>`, `click <sel>`, `dblclick <sel>`, `hover <sel>`, `drag <src> (<dst> | <dx> <dy> | dx=<px> [dy=<px>]) [button=left|right|middle] [steps=<N>]`, `fill <sel> <val>`, `type <sel> <text>`, `press <key> [sel]`, `select <sel> <val>`, `check <sel>`, `uncheck <sel>`, `set_cookie <name> <val> [url]`, `clear_cookies`, `get_cookies`, `set_storage <local|session> <key> <val>`, `remove_storage <local|session> <key>`, `clear_storage [local|session|all]`, `wait <ms|networkidle|sel>`, `wait_download [filename_contains]`, `wait_popup`, `switch_tab <index|latest|url_substr|url=...|title=...>`, `close_tab`, `tabs`, `eval <expr>`, `snapshot [scope]`, `screenshot [out]`, `expect <kind> [args...]`.
 
 ## 4. Locator Grammar
 
@@ -88,7 +88,7 @@ Locators support strict single-match enforcement (multiple matches fail with `X9
 |---|---|
 | Navigation | `goto` (`url`, `wait_until`: `load\|domcontentloaded\|networkidle\|commit`), `reload` (`wait_until`), `back`, `forward` |
 | Emulation | `viewport` (`preset` or `width`+`height`), `media` (`color_scheme`: `dark\|light\|no-preference`, `reduced_motion`: `reduce\|no-preference`) |
-| Pointer & Form | `click` (`selector`), `dblclick` (`selector`), `hover` (`selector`), `drag` (`selector` = source, `target` = destination; dispatches smooth 8-step mouse drag supporting HTML5 DnD & pointer libs), `fill` (`selector`, `value`), `type` (`selector`, `text`, `delay_ms`), `press` (`key`, optional `selector`), `select` (`selector`, `value`), `check` (`selector`), `uncheck` (`selector`), `upload` (`selector`, `files` or `file`), `scroll` (`dx`, `dy`, optional `selector`) |
+| Pointer & Form | `click` (`selector`), `dblclick` (`selector`), `hover` (`selector`), `drag` (`selector` = source; EITHER `target`/`to` = destination selector OR relative pixel offset `dx`/`dy` [at least one non-zero, mutually exclusive with `target`/`to`, ideal for 3D WebGL/OrbitControls & sliders]; optional `button`: `"left"` default \| `"right"` \| `"middle"`, optional `steps`: `1..200` interpolated `mouseMoved` events, default `8` for element drag / `10` for relative drag; always dispatches `mouseReleased`), `fill` (`selector`, `value`), `type` (`selector`, `text`, `delay_ms`), `press` (`key`, optional `selector`), `select` (`selector`, `value`), `check` (`selector`), `uncheck` (`selector`), `upload` (`selector`, `files` or `file`), `scroll` (`dx`, `dy`, optional `selector`) |
 | Cookies & Storage | `set_cookie` (`name`, `value`, optional `url`, `domain`, `path`, `http_only`/`httpOnly`, `secure`, `same_site`/`sameSite`: `Strict\|Lax\|None`, `expires`), `clear_cookies`, `get_cookies` (optional `url`; outputs JSON array), `set_storage` (`kind`: `local\|session`, `key`, `value`), `remove_storage` (`kind`: `local\|session`, `key`), `clear_storage` (`kind`: `local\|session\|all`) |
 | Tabs, Popups & Downloads | `wait_download` (optional `filename_contains`, `min_bytes`, `timeout_ms`; confines file to `<run_dir>/downloads/` and outputs JSON metadata), `wait_popup` (optional `timeout_ms`; attaches & switches to new tab in isolated `BrowserContext`), `switch_tab` (`index` \| `url_contains` \| `title_contains` \| `latest`), `close_tab` (refuses closing last tab with `X9464`), `tabs` (outputs JSON array of open tabs) |
 | Dialogs & Waits | `dialog` (`accept` bool, `prompt_text`), `wait` (`ms` \| `selector` + `state`: `visible\|attached\|hidden\|detached` \| `url` + `exact` \| `text` \| `state="networkidle"`) |
@@ -153,6 +153,21 @@ selector = "role=button[name=\"Sign in\"]"
 action = "expect"
 assert = "url_contains"
 url = "/dashboard"
+```
+
+### Relative 3D Canvas Drag (`.e2e.toml` & Interactive CLI)
+```toml
+[[steps]]
+action = "drag"
+selector = "canvas"
+dx = 160
+dy = -40
+button = "left"  # "left" (orbit), "right" (pan), "middle" (zoom)
+steps = 12       # smooth interpolated pointermove steps (default: 10)
+```
+```bash
+mimir browser run drag "canvas" 160 -40
+mimir browser run drag "canvas" -80 30 button=right steps=15
 ```
 
 ### Inline E2E & Interactive Agent Session
