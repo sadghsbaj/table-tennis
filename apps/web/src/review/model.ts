@@ -6,6 +6,7 @@ import {
   PerspectiveCamera,
   Scene,
   SkeletonHelper,
+  SkinnedMesh,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -54,7 +55,12 @@ export function inspectModel(
   root.scale.setScalar(scale);
   root.position.copy(pivot).addScaledVector(center, -scale);
   root.add(model.scene);
-  root.traverse((part) => part.castShadow = true);
+  root.traverse((part) => {
+    part.castShadow = true;
+    // Close-ups can move animated details outside their first-frame bounds.
+    if (model.animations.length && part instanceof SkinnedMesh)
+      part.frustumCulled = false;
+  });
 
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   const scene = new Scene();

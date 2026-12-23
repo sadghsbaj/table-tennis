@@ -38,6 +38,11 @@ right leg, torso turn and trailing wrist. Pause around 1.0 s and switch to
 planted. The slow return completes the 2.7 s review loop. Contact and
 follow-through are still open.
 
+Compare [007-Forehand.glb](http://localhost:5173/review/#007-Forehand.glb)
+at 1.1 s from above the playing arm. More of the turn comes from the arm.
+The peak angle between the forearm and hand bones drops from 55° to 20°.
+The blade center stays within 1.3 cm of the original position at that pose.
+
 The [forehand drive guide](https://www.activesgcircle.gov.sg/learn/table-tennis/how-to-execute-a-table-tennis-forehand-and-backhand)
 informed the compact turn. The local draft in `art/work/forehand/` starts from
 the male grip source and adds one forearm twist bone. It keeps the paddle
