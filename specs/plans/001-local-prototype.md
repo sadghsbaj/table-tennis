@@ -6,7 +6,8 @@ small steps and review the feel of each change before adding another mechanic.
 1. **Rendering and simulation.** Start with the [WebGL 2 canvas](002-webgl-canvas.md).
    Move a ball with a [fixed time step](../adrs/0003-fixed-step.md) in
    [world coordinates](../adrs/0004-world-and-state.md). Replay identical
-   inputs at different render frame rates and compare states.
+   [keyboard and mouse input](003-input.md) at different render frame rates
+   and compare states.
 2. **Court and camera.** Use a simple player silhouette and prerecorded ball
    paths to compare elevated third person and first person at several window sizes.
 3. **Ball flight.** Replace the sample paths with simulated shots. Test table,
