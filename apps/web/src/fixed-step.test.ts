@@ -67,3 +67,19 @@ test("bounds catch-up to twelve ticks and discards the backlog", () => {
   clock.advance(2001);
   expect(step).toHaveBeenCalledTimes(12);
 });
+
+test("tick deadlines stay on the browser timeline across a pause and stall", () => {
+  const deadlines: number[] = [];
+  const skip = vi.fn();
+  const clock = createFixedStepClock((end) => deadlines.push(end), skip);
+  clock.advance(1000);
+  clock.advance(1012.5);
+  clock.pause();
+  clock.advance(6012.5);
+  clock.advance(6025);
+  expect(deadlines).toEqual([1000 + 1000 / 120, 6000 + 2000 / 120, 6025]);
+  expect(skip).not.toHaveBeenCalled();
+  clock.advance(7025);
+  expect(skip).toHaveBeenCalledExactlyOnceWith(6925);
+  expect(deadlines.at(-1)).toBe(7025);
+});

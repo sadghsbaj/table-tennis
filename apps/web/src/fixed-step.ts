@@ -9,7 +9,10 @@ interface FixedStepClock {
 }
 
 // Accumulate integer microseconds scaled by Hz to avoid rounding a 1/120 s tick.
-export function createFixedStepClock(step: () => void): FixedStepClock {
+export function createFixedStepClock(
+  step: (endMs: number) => void,
+  skipTo?: (timeMs: number) => void,
+): FixedStepClock {
   let lastUs: number | undefined;
   let remainder = 0;
 
@@ -17,10 +20,13 @@ export function createFixedStepClock(step: () => void): FixedStepClock {
     advance(timestampMs) {
       const nowUs = Math.round(timestampMs * 1000);
       if (lastUs !== undefined && nowUs > lastUs) {
-        remainder += Math.min(nowUs - lastUs, MAX_FRAME_US) * SIMULATION_HZ;
+        const elapsed = nowUs - lastUs;
+        if (elapsed > MAX_FRAME_US)
+          skipTo?.((nowUs - MAX_FRAME_US) / 1000);
+        remainder += Math.min(elapsed, MAX_FRAME_US) * SIMULATION_HZ;
         while (remainder >= MICROS_PER_SECOND) {
-          step();
           remainder -= MICROS_PER_SECOND;
+          step((nowUs * SIMULATION_HZ - remainder) / (1000 * SIMULATION_HZ));
         }
       }
       lastUs = Math.max(lastUs ?? nowUs, nowUs);

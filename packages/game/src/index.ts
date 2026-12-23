@@ -1,3 +1,4 @@
+export type { TickInput } from "./input";
 export { localLineup, type MatchFormat } from "./lineup";
 export { createBallPreview, type BallPreview } from "./preview";
 export { createGameState, type GameState } from "./state";
