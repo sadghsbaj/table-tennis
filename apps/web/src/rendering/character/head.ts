@@ -1,59 +1,9 @@
-import { Group, MeshStandardMaterial, type Bone } from "three";
+import { Group, type Bone } from "three";
 
-import { finish, paint } from "../court/model";
+import { finish } from "../court/model";
 
+import { addFace } from "./face";
 import { contour, oval } from "./shape";
-
-const ink = "#192133";
-
-function eye(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = "#fff9ec";
-  const opening = new Path2D("M15 12 Q31 -5 62 4 Q57 27 35 25 Q21 23 15 12");
-  ctx.fill(opening);
-  ctx.save();
-  ctx.clip(opening);
-  ctx.fillStyle = ink;
-  ctx.beginPath();
-  ctx.ellipse(36, 11, 13, 16, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#268787";
-  ctx.beginPath();
-  ctx.arc(36, 12, 10.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = ink;
-  ctx.beginPath();
-  ctx.ellipse(36, 9, 6, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#fff";
-  ctx.beginPath();
-  ctx.arc(31, 7, 3.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = ink;
-  ctx.fill(new Path2D("M14 13 Q24 -4 57 1 L68 -2 L60 9 Q45 0 29 6 Q20 9 14 13"));
-  ctx.fill(new Path2D("M12 -11 Q42 -28 60 -21 L71 -15 Q50 -21 19 -6 Q14 -6 12 -11"));
-  ctx.fillStyle = "#a85c4c";
-  ctx.fill(new Path2D("M39 26 Q54 25 58 16 Q55 26 39 26"));
-  const blush = ctx.createRadialGradient(57, 39, 0, 57, 39, 27);
-  blush.addColorStop(0, "#f2755860");
-  blush.addColorStop(1, "#f2755800");
-  ctx.fillStyle = blush;
-  ctx.fillRect(29, 11, 56, 56);
-}
-
-function face(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = "#ffb78b";
-  ctx.fillRect(0, 0, 2048, 840);
-  ctx.translate(1024, 420);
-  ctx.scale(2.94, 840 / 296);
-  eye(ctx);
-  ctx.scale(-1, 1);
-  eye(ctx);
-  ctx.fillStyle = "#743941";
-  ctx.fill(new Path2D("M-24 81 Q-5 87 23 77 Q4 91 -24 81"));
-  ctx.fillStyle = "#d47b64";
-  ctx.fill(new Path2D("M-8 92 Q1 95 8 91 Q4 97 -8 92"));
-}
 
 function hair(parent: Bone): void {
   const dark = finish(0x152037, 0.87);
@@ -93,7 +43,17 @@ function hair(parent: Bone): void {
     );
   }
   for (const side of [-1, 1]) {
-    oval(parent, dark, [side * 0.112, 0.013, 0.035], [0.014, 0.05, 0.025]);
+    contour(
+      parent,
+      dark,
+      [
+        [-0.03, 0, 0, 0.051, side * 0.103],
+        [-0.014, 0.009, 0.013, 0.048, side * 0.105],
+        [0.014, 0.015, 0.023, 0.042, side * 0.11],
+        [0.053, 0.019, 0.041, 0.027, side * 0.106],
+        [0.07, 0, 0, 0.02, side * 0.09],
+      ],
+    );
   }
   for (let i = -2; i <= 2; i++) {
     const x = i * 0.039;
@@ -113,41 +73,37 @@ function hair(parent: Bone): void {
   }
 }
 
-export function addHead(parent: Bone): void {
-  const skin = finish(0xffb78b);
-  const faceMaterial = new MeshStandardMaterial({ map: paint(2048, 840, face), roughness: 0.9 });
-  contour(
-    parent,
-    faceMaterial,
-    [
-      [-0.148, 0, 0, 0.05],
-      [-0.141, 0.032, 0.038, 0.051],
-      [-0.121, 0.062, 0.071, 0.026],
-      [-0.095, 0.086, 0.092, 0.012],
-      [-0.051, 0.107, 0.112],
-      [-0.016, 0.113, 0.117],
-      [0.032, 0.116, 0.121],
-      [0.078, 0.114, 0.117],
-      [0.121, 0.09, 0.093],
-      [0.148, 0, 0],
-    ],
-    64,
-  );
-  contour(
-    parent,
-    skin,
-    [
-      [-0.056, 0, 0, 0.11],
-      [-0.049, 0.01, 0.01, 0.114],
-      [-0.043, 0.009, 0.012, 0.116],
-      [-0.014, 0.005, 0.004, 0.114],
-    ],
-    12,
-  );
-  const inner = finish(0xd97b60);
+function ears(parent: Bone): void {
+  const skin = finish(0xffb38a, 0.9);
+  const fold = finish(0xdf856a, 0.9);
   for (const side of [-1, 1]) {
-    oval(parent, skin, [side * 0.113, -0.038, 0], [0.022, 0.036, 0.019]);
-    oval(parent, inner, [side * 0.12, -0.038, 0.013], [0.01, 0.021, 0.006]);
+    const ear = new Group();
+    ear.position.set(side * 0.111, -0.024, -0.003);
+    ear.rotation.set(Math.PI / 2, side * 0.89, 0, "YXZ");
+    parent.add(ear);
+    // Outer rim folds back into the recessed centre.
+    contour(
+      ear,
+      skin,
+      [
+        [-0.012, 0, 0],
+        [-0.008, 0.015, 0.026],
+        [-0.002, 0.019, 0.035],
+        [0.005, 0.019, 0.034, -0.002],
+        [0.01, 0.016, 0.029, -0.004],
+        [0.011, 0.013, 0.025, -0.004],
+        [0.007, 0.01, 0.021, -0.004],
+        [0.003, 0.006, 0.015],
+        [0.002, 0, 0],
+      ],
+    );
+    oval(ear, fold, [0, 0.0045, -0.005], [0.011, 0.002, 0.021]);
+    oval(ear, skin, [-side * 0.006, 0.008, 0.004], [0.005, 0.0035, 0.008]);
   }
+}
+
+export function addHead(parent: Bone): void {
+  addFace(parent);
+  ears(parent);
   hair(parent);
 }

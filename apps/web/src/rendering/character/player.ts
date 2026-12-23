@@ -5,7 +5,7 @@ import { box, cylinder, finish, paint } from "../court/model";
 
 import { addHead } from "./head";
 import { createRig, type PlayerRig } from "./rig";
-import { contour, oval } from "./shape";
+import { contour, limbSkin, oval } from "./shape";
 
 type Kit = Record<"skin" | "navy" | "blue" | "teal" | "chalk" | "coral", MeshStandardMaterial>;
 
@@ -62,7 +62,7 @@ function torso({ spine, pelvis }: PlayerRig, colors: Kit): void {
       [0.043, 0, 0],
     ],
   );
-  cylinder(spine, colors.skin, 0.063, 0.144, [0, 0.514, 0]);
+  cylinder(spine, colors.skin, 0.052, 0.144, [0, 0.514, 0]);
   const shirt = new MeshStandardMaterial({ map: paint(1024, 512, jersey), roughness: 0.9 });
   contour(
     spine,
@@ -76,9 +76,9 @@ function torso({ spine, pelvis }: PlayerRig, colors: Kit): void {
       [0.123, 0.156, 0.117],
       [0.235, 0.166, 0.119],
       [0.34, 0.199, 0.143, 0.008],
-      [0.404, 0.217, 0.135, 0.004],
-      [0.46, 0.213, 0.099],
-      [0.49, 0.15, 0.082],
+      [0.404, 0.206, 0.129, 0.004],
+      [0.46, 0.218, 0.094],
+      [0.482, 0.168, 0.082],
       [0.508, 0.069, 0.07],
       [0.51, 0.055, 0.055],
     ],
@@ -123,10 +123,29 @@ function shoe(ankle: Bone, colors: Kit): void {
 }
 
 function legs({ leg }: LimbPair, colors: Kit): void {
-  contour(
+  limbSkin(
     leg.upper,
+    leg.lower,
     colors.skin,
-    [[-0.449, 0.058, 0.061], [-0.389, 0.069, 0.071], [-0.265, 0.085, 0.092], [-0.13, 0.097, 0.104]],
+    [
+      [-0.29, 0.037, 0.043],
+      [-0.233, 0.043, 0.05, -0.006],
+      [-0.185, 0.052, 0.061, -0.012],
+      [-0.143, 0.058, 0.068, -0.014],
+      [-0.113, 0.057, 0.067, -0.012],
+      [-0.078, 0.051, 0.059, -0.006],
+      [-0.047, 0.046, 0.052, 0.002],
+      [-0.025, 0.046, 0.05, 0.006],
+      [-0.012, 0.048, 0.051, 0.009],
+      [0, 0.049, 0.052, 0.009],
+      [0.016, 0.05, 0.053, 0.007],
+      [0.032, 0.052, 0.056, 0.004],
+      [0.06, 0.058, 0.063, 0.002],
+      [0.106, 0.067, 0.076, 0.003],
+      [0.165, 0.076, 0.088, 0.004],
+      [0.21, 0.086, 0.096, 0.004],
+    ],
+    -1,
   );
   contour(
     leg.upper,
@@ -144,19 +163,6 @@ function legs({ leg }: LimbPair, colors: Kit): void {
     ],
   );
   cylinder(leg.upper, colors.teal, 0.108, 0.013, [0, -0.276, 0]).scale.z = 1.095;
-  oval(leg.lower, colors.skin, [0, 0, 0.005], [0.06, 0.064, 0.061]);
-  contour(
-    leg.lower,
-    colors.skin,
-    [
-      [-0.33, 0.036, 0.043],
-      [-0.218, 0.049, 0.055, -0.008],
-      [-0.153, 0.062, 0.07, -0.012],
-      [-0.109, 0.061, 0.067, -0.009],
-      [-0.05, 0.058, 0.062],
-      [0.002, 0.06, 0.061],
-    ],
-  );
   contour(
     leg.lower,
     colors.chalk,
@@ -176,19 +182,71 @@ function legs({ leg }: LimbPair, colors: Kit): void {
 
 function hand(wrist: Bone, colors: Kit, side: number): void {
   const holding = side < 0;
-  oval(wrist, colors.skin, [0, -0.042, 0], [0.033, 0.065, 0.045]);
+  contour(
+    wrist,
+    colors.skin,
+    [
+      [-0.097, 0, 0],
+      [-0.09, 0.015, 0.036],
+      [-0.077, 0.021, 0.043],
+      [-0.055, 0.026, 0.043],
+      [-0.025, 0.025, 0.036],
+      [0.008, 0.025, 0.032],
+      [0.022, 0, 0],
+    ],
+  );
   for (let i = 0; i < 4; i++) {
-    const reach = holding ? 0.032 : 0.043 - (i - 1) ** 2 * 0.003;
-    const finger = oval(
+    const z = 0.03 - 0.02 * i;
+    const finger = contour(
       wrist,
       colors.skin,
-      [holding ? 0.003 : -side * 0.013, holding ? -0.098 : -0.08 - reach * 0.7, 0.03 - 0.02 * i],
-      [0.013, reach, 0.011],
+      holding
+        ? [
+          [-0.027, 0, 0, 0, 0.019],
+          [-0.029, 0.007, 0.008, 0, 0.012],
+          [-0.027, 0.009, 0.009, 0, 0.004],
+          [-0.018, 0.01, 0.01],
+          [0.012, 0.011, 0.01],
+          [0.025, 0.012, 0.011, 0, 0.006],
+          [0.031, 0.009, 0.009, 0, 0.014],
+          [0.031, 0, 0, 0, 0.022],
+        ]
+        : [
+          [-0.081, 0, 0, 0, -0.025],
+          [-0.078, 0.006, 0.007, 0, -0.023],
+          [-0.071, 0.008, 0.008, 0, -0.019],
+          [-0.052, 0.009, 0.009, 0, -0.009],
+          [-0.033, 0.01, 0.01, 0, -0.003],
+          [-0.008, 0.011, 0.01],
+          [0.009, 0.011, 0.01],
+          [0.018, 0, 0],
+        ],
+      12,
     );
-    finger.rotation.z = -side * (holding ? 1.7 : 0.32);
+    if (holding) {
+      finger.position.set(0.004 - z * 0.36, -0.096, z);
+      finger.rotation.z = Math.PI / 2;
+    } else {
+      finger.position.set(0, -0.081, z);
+      finger.rotation.set(-z * 1.65, 0, -0.12 - 0.06 * i);
+      finger.scale.y = 1 - (i - 1) ** 2 * 0.065;
+    }
   }
-  oval(wrist, colors.skin, [-side * 0.031, -0.06, 0.03], [0.018, 0.046, 0.018]).rotation.z = -side *
-    0.48;
+  const thumb = contour(
+    wrist,
+    colors.skin,
+    [
+      [-0.054, 0, 0, 0, side * 0.009],
+      [-0.05, 0.009, 0.009, 0, side * 0.007],
+      [-0.036, 0.012, 0.012],
+      [-0.014, 0.014, 0.013],
+      [0.009, 0.017, 0.018],
+      [0.031, 0, 0],
+    ],
+    16,
+  );
+  thumb.position.set(-side * 0.018, -0.042, 0.022);
+  thumb.rotation.set(-0.45, 0, -side * (holding ? 0.23 : 0.57));
   if (holding) {
     const paddle = createRacket();
     paddle.name = "Racket";
@@ -208,32 +266,39 @@ function arms({ arm, side }: LimbPair, colors: Kit): void {
       [-0.145, 0.078, 0.084],
       [-0.044, 0.078, 0.098],
       [-0.004, 0.075, 0.091],
-      [0.025, 0.062, 0.078],
-      [0.044, 0.044, 0.054],
-      [0.053, 0, 0],
+      [0.025, 0.061, 0.078, 0, -side * 0.013],
+      [0.043, 0.046, 0.061, 0, -side * 0.037],
+      [0.052, 0, 0, 0, -side * 0.08],
     ],
   );
   cylinder(arm.upper, colors.coral, 0.078, 0.02, [0, -0.166, 0]).scale.z = 1.06;
   cylinder(arm.upper, colors.chalk, 0.079, 0.006, [0, -0.147, 0]).scale.z = 1.075;
-  contour(
+  limbSkin(
     arm.upper,
-    colors.skin,
-    [[-0.307, 0.046, 0.047], [-0.225, 0.054, 0.061], [-0.145, 0.062, 0.066]],
-  );
-  oval(arm.lower, colors.skin, [0, 0, 0], [0.047, 0.051, 0.05]);
-  contour(
     arm.lower,
     colors.skin,
     [
-      [-0.264, 0.029, 0.034],
-      [-0.185, 0.037, 0.044],
-      [-0.092, 0.048, 0.055],
-      [-0.057, 0.049, 0.054],
-      [0, 0.045, 0.048],
+      [-0.27, 0.026, 0.032],
+      [-0.221, 0.029, 0.035],
+      [-0.17, 0.033, 0.039],
+      [-0.122, 0.04, 0.045],
+      [-0.092, 0.044, 0.049],
+      [-0.065, 0.045, 0.049],
+      [-0.044, 0.043, 0.046, -0.002],
+      [-0.022, 0.04, 0.041, -0.003],
+      [-0.012, 0.039, 0.039, -0.004],
+      [0, 0.038, 0.038, -0.005],
+      [0.012, 0.038, 0.039, -0.004],
+      [0.024, 0.038, 0.04, -0.002],
+      [0.05, 0.042, 0.047],
+      [0.08, 0.048, 0.055, 0.003],
+      [0.118, 0.054, 0.061, 0.002],
+      [0.156, 0.057, 0.063],
     ],
+    1,
   );
-  cylinder(arm.lower, colors.teal, 0.043, 0.066, [0, -0.222, 0]).scale.z = 1.13;
-  cylinder(arm.lower, colors.chalk, 0.044, 0.009, [0, -0.239, 0]).scale.z = 1.13;
+  cylinder(arm.lower, colors.teal, 0.038, 0.062, [0, -0.222, 0]).scale.z = 1.13;
+  cylinder(arm.lower, colors.chalk, 0.039, 0.009, [0, -0.239, 0]).scale.z = 1.13;
   hand(arm.end, colors, side);
 }
 

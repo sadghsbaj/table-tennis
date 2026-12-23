@@ -5,6 +5,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
+  SkinnedMesh,
   SRGBColorSpace,
   type Material,
   type Object3D,
@@ -86,6 +87,8 @@ export function disposeModel(root: Object3D): void {
   root.traverse((part) => {
     if (!(part instanceof Mesh))
       return;
+    if (part instanceof SkinnedMesh)
+      resources.add(part.skeleton);
     resources.add(part.geometry);
     resources.add(part.material);
     if (part.material.map)

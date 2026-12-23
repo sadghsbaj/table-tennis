@@ -1,8 +1,14 @@
 import {
   BufferGeometry,
   Float32BufferAttribute,
+  Matrix4,
   Mesh,
+  Skeleton,
+  SkinnedMesh,
+  Sphere,
   SphereGeometry,
+  Uint16BufferAttribute,
+  type Bone,
   type Material,
   type Object3D,
 } from "three";
@@ -20,7 +26,7 @@ export function oval(parent: Object3D, material: Material, center: Point, radii:
 }
 
 // Join horizontal elliptical sections from bottom to top. Front is at U = 0.5.
-export function contour(parent: Object3D, material: Material, rings: Ring[], segments = 32): Mesh {
+function surface(rings: Ring[], segments: number): BufferGeometry {
   const geometry = new BufferGeometry();
   const positions: number[] = [];
   const uv: number[] = [];
@@ -44,8 +50,47 @@ export function contour(parent: Object3D, material: Material, rings: Ring[], seg
   geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const part = new Mesh(geometry, material);
+  return geometry;
+}
+
+export function contour(parent: Object3D, material: Material, rings: Ring[], segments = 32): Mesh {
+  const part = new Mesh(surface(rings, segments), material);
   part.castShadow = true;
   parent.add(part);
   return part;
+}
+
+// Rings are in the straight limb's rest space, centred at the hinge.
+// Blend over a wider area inside the bend to leave room for the crease.
+export function limbSkin(
+  upper: Bone,
+  hinge: Bone,
+  material: Material,
+  rings: Ring[],
+  inside: 1 | -1,
+): SkinnedMesh {
+  const geometry = surface(rings, 32);
+  const position = geometry.getAttribute("position");
+  const indices: number[] = [];
+  const weights: number[] = [];
+  let radius = 0;
+  for (let i = 0; i < position.count; i++) {
+    radius = Math.max(radius, Math.hypot(position.getX(i), position.getY(i), position.getZ(i)));
+    const depth = inside * position.getZ(i);
+    const span = 0.035 + 1.65 * Math.max(0, depth);
+    const t = Math.max(0, Math.min(1, 0.5 + position.getY(i) / (2 * span)));
+    const weight = t * t * (3 - 2 * t);
+    indices.push(0, 1, 0, 0);
+    weights.push(weight, 1 - weight, 0, 0);
+  }
+  geometry.setAttribute("skinIndex", new Uint16BufferAttribute(indices, 4));
+  geometry.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
+  const mesh = new SkinnedMesh(geometry, material);
+  const toUpper = new Matrix4().makeTranslation(hinge.position);
+  mesh.bind(new Skeleton([upper, hinge], [toUpper, new Matrix4()]), new Matrix4());
+  // Rotating either segment preserves distance to the hinge in every pose.
+  mesh.boundingSphere = new Sphere(undefined, radius + 1e-6);
+  mesh.castShadow = true;
+  hinge.add(mesh);
+  return mesh;
 }
