@@ -38,3 +38,8 @@ The reproduction passed at `8de2173` with Mimir 0.1.0 on Linux x86-64
 (binary SHA-256 prefix `0114af89291a`). The same check also passed with a
 second glob omitting `eager`, assigned to `Record<string, () => Promise<string>>`.
 The review page now uses eager URL imports and loads only the selected model.
+
+At `29f4cfd`, the previous binary (`c2e8d167a637`) reproduced the eager glob
+error. With `0114af89291a`, the eager and lazy assignments passed with
+`--threads 0` and `--threads 1`. Swapping their expected types correctly
+triggered `T3131` for both assignments in both modes.

@@ -36,3 +36,8 @@ The explicit `ImportMeta` assertion passes in the same file.
 The reproduction passed at `8de2173` with Mimir 0.1.0 on Linux x86-64
 (binary SHA-256 prefix `0114af89291a`). The review link and file discovery
 now pass `mimir verify --threads 0` without either type assertion.
+
+At `29f4cfd`, the previous binary (`c2e8d167a637`) reproduced both errors.
+With `0114af89291a`, checks passed with `--threads 0` and `--threads 1`.
+Explicitly assigning the URL to a number and the DEV flag to a string
+correctly triggered `T3131` for both assignments in both modes.

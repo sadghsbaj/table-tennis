@@ -1,6 +1,6 @@
 # 0001 Mimir rejects a Vite build option after a fourth Vitest import
 
-Open · 2026-12-23 · Mimir `check` and `verify` · `T3136`
+Verified fixed · 2026-12-23 · Mimir `check` and `verify` · `T3136`
 
 In the same workspace, `defineConfig({ build: {} })` passes alone and alongside
 three identical Vitest files. Adding a fourth copy causes Mimir to reject the
@@ -59,3 +59,12 @@ Full verification fails at `apps/web/vite.config.ts:4:16` with both
 production build, 28 unit tests and seven browser scenarios. We kept the Vite
 config unchanged. To confirm a fix, run both checks above and then run
 `mimir verify` across the workspace.
+
+## Verification
+
+Retested at `29f4cfd` with Mimir 0.1.0 on Linux x86-64. The previous binary
+(SHA-256 prefix `c2e8d167a637`) reproduced `T3136` with four Vitest imports.
+The installed binary (`0114af89291a`) passed with three and four imports and
+passed full workspace verification with both `--threads 0` and `--threads 1`.
+Changing the fourth-import case to `build: { minify: 42 }` correctly triggered
+`T3136` in both modes.
