@@ -19,7 +19,9 @@ Leave that tab open to follow the highest numbered export. Choose a filename
 to pin it in the URL, for example `/review/#001-Paddle.glb`. Open a second
 tab for another version. Drag to rotate, right-drag to pan and scroll to zoom.
 Use the camera presets for comparisons. Rigged models can show their skeleton.
-Models with clips also have an animation selector and playback controls.
+For animated models, choose a clip and play it at full, half or quarter
+speed. Drag the timeline to pause on a pose. Change views while paused,
+then press **Play** to resume at the selected speed.
 
 Keep editable Blender drafts in `art/work/`. To publish a candidate, run
 this command from the repo root with the desired file.

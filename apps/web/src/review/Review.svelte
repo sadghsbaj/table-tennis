@@ -17,9 +17,11 @@
   let meter: FrameMeter;
   let viewer = $state.raw<ModelViewer>();
   let error = $state("");
-  let clips = $state<string[]>([]);
+  let clips = $state<{ name: string; duration: number }[]>([]);
   let clip = $state(0);
   let playing = $state(true);
+  let time = $state(0);
+  let speed = $state(1);
   let bones = $state(false);
 
   $effect(() => {
@@ -36,14 +38,17 @@
           return;
         }
         try {
-          instance = inspectModel(canvas, gltf, meter);
+          instance = inspectModel(canvas, gltf, meter, (seconds) => time = seconds);
           clips = gltf.animations.map(
-            (animation, index) => animation.name || "Clip " + (index + 1),
+            (animation, index) => ({
+              name: animation.name || "Clip " + (index + 1),
+              duration: animation.duration,
+            }),
           );
           clip = 0;
+          speed = 1;
           playing = true;
           bones = false;
-          instance.clip(0);
           viewer = instance;
         } catch (reason) {
           disposeModel(gltf.scene);
@@ -112,24 +117,50 @@
   {#if viewer}
     <footer>
       {#if clips.length}
-        <div class="glass">
+        <div class="glass playback">
           <select
             aria-label="Animation"
             value={clip}
             onchange={(event) => {
               clip = Number(event.currentTarget.value);
-              viewer?.clip(clip);
+              viewer?.playback.clip(clip);
               playing = true;
-              viewer?.play(true);
             }}
           >
-            {#each clips as name, index (index)}
-              <option value={index}>{name}</option>
+            {#each clips as animation, index (index)}
+              <option value={index}>{animation.name}</option>
             {/each}
           </select>
-          <button onclick={() => viewer?.play(playing = !playing)}>
+          <button onclick={() => viewer?.playback.play(playing = !playing)}>
             {playing ? "Pause" : "Play"}
           </button>
+          <select
+            aria-label="Playback speed"
+            value={speed}
+            onchange={(event) => {
+              speed = Number(event.currentTarget.value);
+              viewer?.playback.speed(speed);
+            }}
+          >
+            {#each [0.25, 0.5, 1] as rate (rate)}
+              <option value={rate}>{rate}×</option>
+            {/each}
+          </select>
+          <div class="timeline">
+            <input
+              type="range"
+              aria-label="Animation time"
+              min="0"
+              max={clips[clip].duration}
+              step="0.001"
+              value={time}
+              oninput={(event) => {
+                playing = false;
+                viewer?.playback.seek(event.currentTarget.valueAsNumber);
+              }}
+            />
+            <span>{time.toFixed(2)} / {clips[clip].duration.toFixed(2)} s</span>
+          </div>
         </div>
       {/if}
       <div class="views">
@@ -214,7 +245,32 @@
   }
 
   .glass button {
+    min-width: 5.3em;
     background: #e2f2ef;
+  }
+
+  .playback {
+    box-sizing: border-box;
+    width: min(100%, 44rem);
+  }
+
+  .timeline {
+    display: flex;
+    flex: 1;
+    gap: 0.8rem;
+    align-items: center;
+    padding-right: 1rem;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 1.8rem;
+    accent-color: #087c78;
+    cursor: pointer;
   }
 
   svg {
@@ -252,7 +308,7 @@
     justify-content: center;
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 680px) {
     main {
       font-size: 0.78rem;
     }
@@ -270,6 +326,16 @@
       flex-wrap: wrap;
       gap: 0;
       justify-content: center;
+    }
+    .playback {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 0.1rem;
+      border-radius: 1.4rem;
+    }
+    .timeline {
+      grid-column: 1 / -1;
+      padding: 0 0.55rem;
     }
   }
 </style>

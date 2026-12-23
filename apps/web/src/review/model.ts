@@ -1,5 +1,4 @@
 import {
-  AnimationMixer,
   Box3,
   DirectionalLight,
   Group,
@@ -18,11 +17,13 @@ import { disposeModel } from "../rendering/court/model";
 import { viewport } from "../rendering/renderer";
 import type { FrameMeter } from "../frame-rate";
 
+import { createPlayback, type Playback } from "./playback";
+
 const initialAngle = 0.54;
 export const angles: { name: string; angle: number }[] = [
   { name: "Reset", angle: initialAngle },
   { name: "Front", angle: 0 },
-  { name: "Side", angle: Math.PI / 2 },
+  { name: "Side", angle: -Math.PI / 2 },
   { name: "Back", angle: Math.PI },
 ];
 
@@ -30,8 +31,7 @@ export interface ModelViewer {
   view(angle: number): void;
   hasBones: boolean;
   bones(visible: boolean): void;
-  clip(index: number): void;
-  play(playing: boolean): void;
+  playback: Playback;
   dispose(): void;
 }
 
@@ -39,6 +39,7 @@ export function inspectModel(
   canvas: HTMLCanvasElement,
   model: GLTF,
   meter: FrameMeter,
+  onTime: (seconds: number) => void,
 ): ModelViewer {
   // Scale a parent so animation tracks keep their original local coordinates.
   const bounds = new Box3().setFromObject(model.scene, true);
@@ -80,7 +81,11 @@ export function inspectModel(
   orbit.minDistance = 0.22;
   orbit.maxDistance = 17;
   orbit.rotateSpeed = 0.65;
-  const mixer = new AnimationMixer(model.scene);
+  const playback = createPlayback(model.scene, model.animations, (seconds) => {
+    renderer.shadowMap.needsUpdate = true;
+    onTime(seconds);
+  });
+  playback.clip(0);
   let previous = 0;
 
   function view(angle: number): void {
@@ -105,10 +110,8 @@ export function inspectModel(
   observer.observe(canvas);
   resize();
   renderer.setAnimationLoop((now) => {
-    if (model.animations.length && mixer.timeScale > 0) {
-      mixer.update(Math.min((now - previous) / 1000, 0.1));
-      renderer.shadowMap.needsUpdate = true;
-    }
+    if (previous)
+      playback.advance(Math.min((now - previous) / 1000, 0.1));
     previous = now;
     renderer.render(scene, camera);
     meter.frame(now);
@@ -120,22 +123,12 @@ export function inspectModel(
     bones(visible: boolean) {
       skeleton.visible = visible;
     },
-    clip(index: number) {
-      mixer.stopAllAction();
-      const clip = model.animations.at(index);
-      if (clip)
-        mixer.clipAction(clip).play();
-      renderer.shadowMap.needsUpdate = true;
-    },
-    play(playing: boolean) {
-      mixer.timeScale = playing ? 1 : 0;
-    },
+    playback,
     dispose() {
       renderer.setAnimationLoop(null);
       observer.disconnect();
       orbit.dispose();
-      mixer.stopAllAction();
-      mixer.uncacheRoot(model.scene);
+      playback.dispose();
       skeleton.dispose();
       disposeModel(scene);
       sun.shadow.dispose();

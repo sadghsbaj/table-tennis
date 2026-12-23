@@ -29,10 +29,25 @@ The paddle is attached to `hand_r`. For animation, use the local
 `art/work/grip/*-Grip-source.blend` files with the original rest pose.
 The static review copies use the ready stance as their bind pose.
 
+## Forehand preparation
+
+Open [006-Forehand.glb](http://localhost:5173/review/#006-Forehand.glb)
+locally. Use **Front** at half speed to follow the weight shift onto the
+right leg, torso turn and trailing wrist. Pause around 1.0 s and switch to
+**Side** to check the bent elbow and paddle height. Both soles should stay
+planted. The slow return completes the 2.7 s review loop. Contact and
+follow-through are still open.
+
+The [forehand drive guide](https://www.activesgcircle.gov.sg/learn/table-tennis/how-to-execute-a-table-tennis-forehand-and-backhand)
+informed the compact turn. The local draft in `art/work/forehand/` starts from
+the male grip source and adds one forearm twist bone. It keeps the paddle
+attached to the right hand. The review timing is independent of gameplay.
+
 ## Next small tests
 
-1. Once the grip looks right, try a slow forehand and then a backhand on both
-   rigs. Keep the gameplay contact point and reach independent of appearance.
+1. Once the preparation feels right, try contact, follow-through and recovery.
+   Adapt the forehand to the second rig before testing the backhand. Keep the
+   gameplay contact point and reach independent of appearance.
 2. Try two hairstyles on one head. Fit hair to each head shape, then change
    hair and jersey colors on individual players. Mask the iris before tinting
    it so the whites and highlights stay intact.
