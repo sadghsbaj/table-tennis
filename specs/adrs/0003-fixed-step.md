@@ -16,7 +16,7 @@ ticks across frames without rounding the duration of a single step.
 
 Render once per animation frame. Interpolate between the last two completed
 positions using the remaining fraction. Only the renderer maps the preview's
-normalized position to the available canvas width.
+[world position](0004-world-and-state.md) to the available canvas width.
 
 Pause when the document is hidden, the canvas has zero area or the WebGL
 context is lost. Preserve the partial tick and discard the old timestamp.

@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { localLineup, type MatchFormat } from "@table-tennis/game";
+  import { createBallPreview, type MatchFormat } from "@table-tennis/game";
 
   import GameCanvas from "./GameCanvas.svelte";
 
   const names = { player: "You", bot: "Bot" };
   let format = $state<MatchFormat>("singles");
-  const lineup = $derived(localLineup(format));
+  const preview = $derived(createBallPreview(format));
 </script>
 
 <main>
   <h1>Table Tennis</h1>
-  <GameCanvas />
+  <GameCanvas {preview} />
   <fieldset>
     <legend>Local match preview</legend>
     <div class="formats">
@@ -19,7 +19,7 @@
     </div>
   </fieldset>
   <output>
-    {lineup.home.map((slot) => names[slot]).join(" + ")} <span>vs</span>
-    {lineup.away.map((slot) => names[slot]).join(" + ")}
+    {preview.state.home.map((slot) => names[slot.controller]).join(" + ")} <span>vs</span>
+    {preview.state.away.map((slot) => names[slot.controller]).join(" + ")}
   </output>
 </main>

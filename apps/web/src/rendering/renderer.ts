@@ -1,3 +1,4 @@
+import { TABLE } from "@table-tennis/game";
 import {
   CanvasTexture,
   DirectionalLight,
@@ -16,7 +17,7 @@ import {
 
 export interface PreviewRenderer {
   resize(width: number, height: number, pixelRatio: number): void;
-  render(position: number): void;
+  render(xMeters: number): void;
   dispose(): void;
 }
 
@@ -141,10 +142,11 @@ export function createRenderer(canvas: HTMLCanvasElement): PreviewRenderer | nul
         camera.updateProjectionMatrix();
         renderer.setSize(size.width, size.height, false);
       },
-      render(position) {
+      render(xMeters) {
         if (!travel || !resources.length)
           return;
-        group.position.x = position * travel;
+        // Only this close-up maps the real table width to the available screen space.
+        group.position.x = xMeters / (TABLE.width / 2) * travel;
         renderer.render(scene, camera);
       },
       dispose,

@@ -1,4 +1,4 @@
-import { createBallPreview } from "@table-tennis/game";
+import type { BallPreview } from "@table-tennis/game";
 
 import { createFixedStepClock } from "./fixed-step";
 import type { PreviewRenderer } from "./rendering/renderer";
@@ -7,16 +7,16 @@ import type { PreviewRenderer } from "./rendering/renderer";
 export function startPreviewLoop(
   canvas: HTMLCanvasElement,
   renderer: PreviewRenderer,
+  getPreview: () => BallPreview,
   onError: (error: unknown) => void,
 ): () => void {
-  const ball = createBallPreview();
-  const clock = createFixedStepClock(ball.step);
+  const clock = createFixedStepClock(() => getPreview().step());
   let observer: ResizeObserver | undefined;
   let density: MediaQueryList | undefined;
   let frame: number | undefined;
   let contextLost = false;
   let disposed = false;
-  let position = ball.sample(0);
+  let position = getPreview().sampleX(0);
 
   function pause(): void {
     if (frame !== undefined)
@@ -43,7 +43,7 @@ export function startPreviewLoop(
       return;
     try {
       const alpha = clock.advance(timestamp);
-      position = ball.sample(alpha);
+      position = getPreview().sampleX(alpha);
       renderer.render(position);
       if (frame !== undefined)
         frame = requestAnimationFrame(draw);

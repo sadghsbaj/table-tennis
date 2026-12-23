@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { createBallPreview, type BallPreview } from "@table-tennis/game";
   import { onMount } from "svelte";
 
   import { startPreviewLoop } from "./preview-loop";
   import { createRenderer } from "./rendering/renderer";
 
+  let { preview = createBallPreview("singles") }: { preview?: BallPreview } = $props();
   let canvas: HTMLCanvasElement;
   let message = $state("");
 
@@ -20,7 +22,7 @@
         return;
       }
 
-      return startPreviewLoop(canvas, renderer, fail);
+      return startPreviewLoop(canvas, renderer, () => preview, fail);
     } catch (error) {
       fail(error);
     }

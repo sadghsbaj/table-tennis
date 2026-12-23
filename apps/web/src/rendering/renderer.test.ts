@@ -1,3 +1,4 @@
+import { TABLE } from "@table-tennis/game";
 import { CanvasTexture, MeshStandardMaterial, SphereGeometry } from "three";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -52,18 +53,22 @@ test("skips empty frames and releases each resource exactly once", () => {
   if (!preview)
     throw new Error("Missing renderer");
   preview.resize(300, 600, 2);
-  preview.render(1);
+  preview.render(TABLE.width / 2);
   expect(gpu.setSize).toHaveBeenCalledWith(600, 1200, false);
   expect(gpu.render).toHaveBeenCalledWith(
     expect.anything(),
     expect.objectContaining({ right: 2.15, top: 4.3 }),
   );
+  const scene = gpu.render.mock.calls[0]?.[0];
+  const centerX = scene.children[0].position.x;
+  expect(centerX + 1).toBeLessThan(2.15);
+  expect(centerX).toBeGreaterThan(0);
   preview.resize(0, 0, 1);
-  preview.render(1);
+  preview.render(TABLE.width / 2);
   preview.dispose();
   preview.dispose();
   preview.resize(640, 320, 1);
-  preview.render(1);
+  preview.render(TABLE.width / 2);
   expect(gpu.setSize).toHaveBeenCalledTimes(1);
   expect(gpu.render).toHaveBeenCalledTimes(1);
   expect(geometry).toHaveBeenCalledTimes(1);

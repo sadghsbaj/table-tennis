@@ -7,8 +7,8 @@ test(
   "the same five seconds produce 600 ticks and the same positions at different frame rates",
   () => {
     for (const fps of [30, 60, 120, 144, 240]) {
-      const ball = createBallPreview();
-      const step = vi.fn(ball.step);
+      const preview = createBallPreview("singles");
+      const step = vi.fn(preview.step);
       const clock = createFixedStepClock(step);
       const positions = [];
       for (let frame = 0; frame <= 5 * fps; frame++) {
@@ -16,21 +16,22 @@ test(
         expect(alpha).toBeGreaterThanOrEqual(0);
         expect(alpha).toBeLessThan(1);
         if (frame % fps === 0)
-          positions.push(ball.sample(1));
+          positions.push(preview.state.ball.position.x);
       }
       expect(step).toHaveBeenCalledTimes(600);
-      expect(positions).toEqual([0, 1, 0, -1, 0, 1]);
+      expect(preview.state.tick).toBe(600);
+      expect(positions).toEqual([0, 0.7625, 0, -0.7625, 0, 0.7625]);
     }
   },
 );
 
 test("interpolates between completed steps without advancing the simulation", () => {
-  const ball = createBallPreview();
-  const clock = createFixedStepClock(ball.step);
+  const preview = createBallPreview("singles");
+  const clock = createFixedStepClock(preview.step);
   clock.advance(0);
-  expect(ball.sample(clock.advance(12.5))).toBeCloseTo(0.5 / 120, 9);
-  expect(ball.sample(clock.advance(15))).toBeCloseTo(0.8 / 120, 9);
-  expect(ball.sample(1)).toBeCloseTo(1 / 120, 9);
+  expect(preview.sampleX(clock.advance(12.5))).toBeCloseTo(0.5 * 0.7625 / 120, 9);
+  expect(preview.sampleX(clock.advance(15))).toBeCloseTo(0.8 * 0.7625 / 120, 9);
+  expect(preview.state.ball.position.x).toBeCloseTo(0.7625 / 120, 9);
 });
 
 test("uneven frame intervals preserve both the completed steps and the remainder", () => {
