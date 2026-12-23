@@ -3,6 +3,7 @@ node_modules/
 dist/
 coverage/
 /art/work/
+/videos/
 .vite/
 *.tsbuildinfo
 *.log

@@ -48,11 +48,26 @@ informed the compact turn. The local draft in `art/work/forehand/` starts from
 the male grip source and adds one forearm twist bone. It keeps the paddle
 attached to the right hand. The review timing is independent of gameplay.
 
+## First forehand drive
+
+Open [008-Drive.glb](http://localhost:5173/review/#008-Drive.glb) at quarter
+speed. In **Front**, watch the player load the right leg at 0.54 s. Pause
+at **0.70 s** to check the orange ball against the middle of the black rubber.
+Switch to **Side** to see how far in front of the body contact happens. The
+paddle finishes near eye level around 0.89 s. The player returns to the
+ready stance by 1.60 s.
+
+The two local videos and pose data in `videos/` informed the timing and
+balance. The male rig has shorter arms, so the draft uses its own reach
+and grip. The weight transfer and compact finish follow the
+[Table Tennis England guide](https://newsarchive.tabletennisengland.co.uk/news/archived/developing-forehand-strokes/).
+The 40 mm ball is an animated guide for this review. Gameplay will determine
+the actual ball path and contact time.
+
 ## Next small tests
 
-1. Once the preparation feels right, try contact, follow-through and recovery.
-   Adapt the forehand to the second rig before testing the backhand. Keep the
-   gameplay contact point and reach independent of appearance.
+1. Once the drive feels right, adapt it to the second rig before testing the
+   backhand. Keep the gameplay contact point and reach independent of appearance.
 2. Try two hairstyles on one head. Fit hair to each head shape, then change
    hair and jersey colors on individual players. Mask the iris before tinting
    it so the whites and highlights stay intact.
