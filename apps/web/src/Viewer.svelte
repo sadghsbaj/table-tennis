@@ -55,7 +55,7 @@
       </svg>
       <span class="title">Table Tennis</span>
     </h1>
-    {#if (import.meta as ImportMeta).env.DEV && character}
+    {#if import.meta.env.DEV && character}
       <a class="glass" href="/review/" aria-label="Asset review">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10" />

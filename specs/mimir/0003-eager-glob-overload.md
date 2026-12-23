@@ -1,6 +1,6 @@
 # 0003 Mimir infers lazy loaders for an eager Vite glob
 
-Open · 2026-12-23 · Mimir `check` · `T3131`
+Verified fixed · 2026-12-23 · Mimir `check` · `T3131`
 
 Reproduced with Mimir 0.1.0 on Linux x86-64, both the installed CLI and a
 build from `f137389`. The workspace uses Vite 8.4.5 and TypeScript 7.1.2.
@@ -32,6 +32,9 @@ Vite's `types/importGlob.d.ts` declares a generic overload that returns
 `Record<string, M>` for `eager: true`. With `M = string` the assignment should pass.
 Mimir reports `T3131` with `got="{ [key: string]: () => Promise<string> }"`.
 
-The review page currently uses the lazy overload and resolves the URL modules
-with `Promise.all`. Once fixed, check that eager URL imports pass and lazy
-imports still return loader functions.
+## Verification
+
+The reproduction passed at `8de2173` with Mimir 0.1.0 on Linux x86-64
+(binary SHA-256 prefix `0114af89291a`). The same check also passed with a
+second glob omitting `eager`, assigned to `Record<string, () => Promise<string>>`.
+The review page now uses eager URL imports and loads only the selected model.
