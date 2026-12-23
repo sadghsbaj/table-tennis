@@ -15,12 +15,12 @@ pnpm dev
 
 Open the local URL printed by Vite. No game server or credentials are required.
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm test` | Run all colocated Vitest tests once |
-| `pnpm test:watch` | Rerun tests as files change |
-| `pnpm build` | Build the browser app into `apps/web/dist` |
-| `pnpm preview` | Serve the last production build locally |
+| Command           | Purpose                                    |
+| ----------------- | ------------------------------------------ |
+| `pnpm test`       | Run all colocated Vitest tests once        |
+| `pnpm test:watch` | Rerun tests as files change                |
+| `pnpm build`      | Build the browser app into `apps/web/dist` |
+| `pnpm preview`    | Serve the last production build locally    |
 
 ## Project layout
 
@@ -28,4 +28,4 @@ Open the local URL printed by Vite. No game server or credentials are required.
 - [packages/game](packages/game) contains the TypeScript game model shared by the UI and tests.
 - [specs](specs) tracks [decisions](specs/adrs), [plans](specs/plans) and [reviews](specs/reviews).
 
-Start with the [local prototype plan](specs/plans/001-local-prototype.md).
+Start with the [roadmap](specs/roadmap.md) and [gameplay proposal](specs/design/gameplay.md).
