@@ -1,8 +1,8 @@
 # Player model comparison
 
 **Local review only.** Compare `002-Male.glb` and `003-Female.glb` in
-[`/review/`](../../README.md#review-artwork). Keep `001-Paddle.glb` separate
-until the hand grip is ready. The current in-game prototype stays unchanged.
+[`/review/`](../../README.md#review-artwork). The standalone `001-Paddle.glb`
+and the current in-game prototype stay unchanged.
 
 ## What to check first
 
@@ -18,10 +18,21 @@ It includes the two Superhero bodies used here. Both rigs have the same 65
 joint names and hierarchy. Limb lengths differ. The draft uses shared pose
 targets with separate foot placement per rig.
 
+## Static grip review
+
+Open `004-Male-Grip.glb` and `005-Female-Grip.glb` side by side. Both hold
+the same paddle in the right hand. Check the index finger along the lower
+edge of the red backhand face, the thumb on the black forehand face and the
+three fingers around the handle. Turn the view edge-on to check contact.
+
+The paddle is attached to `hand_r`. For animation, use the local
+`art/work/grip/*-Grip-source.blend` files with the original rest pose.
+The static review copies use the ready stance as their bind pose.
+
 ## Next small tests
 
-1. Attach the paddle to the dominant hand. Check the grip and a slow forehand
-   on both rigs. Keep the gameplay contact point and reach independent of appearance.
+1. Once the grip looks right, try a slow forehand and then a backhand on both
+   rigs. Keep the gameplay contact point and reach independent of appearance.
 2. Try two hairstyles on one head. Fit hair to each head shape, then change
    hair and jersey colors on individual players. Mask the iris before tinting
    it so the whites and highlights stay intact.
