@@ -1,0 +1,56 @@
+body {
+  margin: 0;
+  background: #103c37;
+  color: #fff9e8;
+  font: 1.125rem system-ui, sans-serif;
+}
+
+main {
+  display: grid;
+  min-height: 100svh;
+  place-content: center;
+  text-align: center;
+  gap: 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 11vw, 6rem);
+  font-style: italic;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+legend {
+  margin: 0 auto 1rem;
+}
+
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 2rem;
+  cursor: pointer;
+}
+
+input {
+  margin: 0;
+  accent-color: #103c37;
+}
+
+label:has(:checked) {
+  background: #ffad63;
+  color: #103c37;
+}
+
+output span {
+  margin: 0 0.5rem;
+  color: #ffad63;
+}
