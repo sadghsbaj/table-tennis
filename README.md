@@ -26,16 +26,15 @@ Open the local URL printed by Vite. No game server or credentials are required.
 
 ## Browser checks
 
-Run `mimir test e2e` with Mimir and a WebGL 2 capable Chrome or Chromium.
-Mimir starts Vite on a free local port. On Linux without GPU access, run
-the local scenarios with Chrome's software renderer instead.
+Run `mimir test e2e` with Chrome or Chromium. Mimir starts Vite on a free
+local port and enables GPU access for WebGL 2 in headless Chrome. On machines
+without GPU access, opt into software rendering for the local scenarios.
 
 ```sh
-mimir test e2e --browser "$PWD/tests/e2e/chrome-software.sh"
+mimir test e2e --chrome-arg --use-gl=angle --chrome-arg --use-angle=swiftshader
 ```
 
-The launcher defaults to `google-chrome-stable`. Set `CHROME_BIN` to select
-another Chromium executable. Screenshots are in `.mimir/cache/e2e/runs/`.
+Screenshots are in `.mimir/cache/e2e/runs/`.
 
 ## Project layout
 

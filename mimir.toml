@@ -4,8 +4,7 @@ include = ["apps/**", "packages/**"]
 ignore = [".git/**", "node_modules/**", "dist/**", "build/**"]
 cache_dir = ".mimir/cache"
 respect_gitignore = true
-# Mimir 0.1.0 intermittently crashes during parallel linting in this workspace.
-threads = 1
+threads = 0
 
 [check]
 tsconfig = ""
@@ -89,6 +88,7 @@ ready_url_pattern = ""
 ready_timeout_ms = 30000
 reuse_existing_server = false
 browser = ""
+chrome_args = ["--enable-gpu"]
 headless = true
 no_sandbox = "auto"
 viewport = "1280x720"

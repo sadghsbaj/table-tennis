@@ -133,6 +133,7 @@ Unified configuration for test execution, coverage, AST mutation testing (`[test
 | `ready_timeout_ms` | `int[500..300000]` | `30000` | Server readiness timeout in milliseconds. |
 | `reuse_existing_server` | `bool` | `false` | Reuse an already listening static-URL server (never reused when `{port}` or `url = "auto"` is active; fails closed if `ready_contains` does not match). |
 | `browser` | `string` | `""` | Chrome/Chromium binary path (`""` = auto-detect). |
+| `chrome_args` | `string[]` | `[]` | Extra Chrome CLI flags passed directly to `exec` (e.g. `["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]`). Must start with `-`; rejects Mimir-managed flags (`--remote-debugging-port`, `--remote-debugging-pipe`, `--remote-debugging-address`, `--user-data-dir`, `--headless`). Automatically omits default `--disable-gpu` when GL/ANGLE/WebGL/GPU flags are present. |
 | `headless` | `bool` | `true` | Launch browser in headless mode. |
 | `no_sandbox` | `"auto"\|"always"\|"never"` | `"auto"` | Chromium `--no-sandbox` policy. |
 | `viewport` | `string` | `"1280x720"` | Preset `"desktop"\|"laptop"\|"tablet"\|"mobile"` or `"<W>x<H>"` (`1..=16384`). |

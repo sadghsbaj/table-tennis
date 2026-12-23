@@ -63,7 +63,7 @@ export const benchJoin = {
 
 ## 3. Browser E2E Profiling: `mimir perf e2e`
 
-Runs native Chrome-CDP performance passes against a `.e2e.toml` scenario or a direct `--url <url>` (reuses `[test.e2e]` `start_command`, `browser`, `viewport`, `no_sandbox`, and timeouts when present).
+Runs native Chrome-CDP performance passes against a `.e2e.toml` scenario or a direct `--url <url>` (reuses `[test.e2e]` `start_command`, `browser`, `chrome_args`, `viewport`, `no_sandbox`, and timeouts when present).
 
 ### 3-Pass Browser Methodology
 1. **Pass 1 — Web Vitals & Render Metrics (`--runs <N>`, def `1`; `>= 5` enables MWU `--compare`):** Captures `TTFB`, `DCL`, `Load`, `FCP`, `LCP`, session-window `CLS`, `longtask` count/max, `TBT`, and CDP `Performance.getMetrics` deltas (`LayoutCount`/`LayoutDuration`, `RecalcStyleCount`/`RecalcStyleDuration`, `ScriptDuration`, `TaskDuration`, `JSHeapUsedSize`, `Nodes`, `JSEventListeners`). Flags `LAYOUT_THRASHING_SUSPECT` when `LayoutCount >= 20 && LayoutDuration >= 16ms`. Emits advisory `W[X19210]` (`dev_server_caveat`) if Vite/Astro/webpack dev-server markers are detected.
@@ -82,7 +82,7 @@ Runs native Chrome-CDP performance passes against a `.e2e.toml` scenario or a di
 | `--leak-mode <m>` | `auto\|full` (def `auto`) | Leak loop setup boundary (`auto` skips initial setup/navigation; `full` repeats all steps). |
 | `--leak-from-step <N>` | `>= 1` | Start repeated leak loop at 1-based step `N` (implies `--leak`). |
 | `--top <N>` | `1..50` (def `5`) | Top-N CPU hotspots reported. |
-| `--browser <path>` / `--viewport <v>` / `--headed\|--headless` / `--no-sandbox <m>` / `--timeout-ms <N>` | same as `mimir test e2e` | Browser launch & execution overrides (see [browser.md](./browser.md)). |
+| `--browser <path>` / `--chrome-arg <flag>` / `--viewport <v>` / `--headed\|--headless` / `--no-sandbox <m>` / `--timeout-ms <N>` | same as `mimir test e2e` | Browser launch & execution overrides (see [browser.md](./browser.md)). |
 | `--save <name>` / `--compare <name>` / `--threshold <pct>` / `--fail-on-regression` / `--fail-on-leak` | same as `perf run` | SQLite baseline save, Mann-Whitney U comparison, and opt-in CI gates. |
 | `--config <path>` / `--json` | path / bool | Explicit `mimir.toml` path / strict RFC 8259 JSONL output. |
 

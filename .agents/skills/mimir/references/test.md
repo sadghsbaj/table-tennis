@@ -111,7 +111,7 @@ Two UI chaos stages run on the native Chrome-CDP engine with deterministic Split
 | `--ignore-selector <sel>` | CSS selector (repeatable) | Skip matching elements during exploration. |
 | `--replay <seed\|file>` | seed or `.e2e.toml` path | Deterministically replay a saved chaos repro from `<cache_dir>/e2e/chaos-repros/` or explicit path. |
 | `--no-shrink` | bool | Report raw failing trace without ddmin shrinking. |
-| `--viewport <v>` / `--browser <p>` / `--headed\|--headless` / `--no-sandbox <m>` / `--config <p>` / `--json` | same as `mimir test e2e` | Browser & output options (JSONL emits `chaos_finding`, `chaos_error`, `chaos_summary`). |
+| `--viewport <v>` / `--browser <p>` / `--chrome-arg <f>` / `--headed\|--headless` / `--no-sandbox <m>` / `--config <p>` / `--json` | same as `mimir test e2e` | Browser & output options (JSONL emits `chaos_finding`, `chaos_error`, `chaos_summary`). |
 
 - **UI Chaos Oracles (`X9480..=X9488`):**
   - `X9480` uncaught JS exception or `console.error`
