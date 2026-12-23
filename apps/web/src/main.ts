@@ -1,8 +1,10 @@
-import { mount } from 'svelte'
-import App from './App.svelte'
-import './app.css'
+import { mount } from "svelte";
 
-const target = document.getElementById('app')
-if (!target) throw new Error('Missing app mount point')
+import App from "./App.svelte";
+import "./app.css";
 
-mount(App, { target })
+const target = document.getElementById("app");
+if (!target)
+  throw new Error("Missing app mount point");
+
+mount(App, { target });
