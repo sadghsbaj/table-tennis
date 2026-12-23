@@ -58,3 +58,30 @@ test("shared table resources are released once across all cloned parts", () => {
   expect(geometry).toHaveBeenCalledTimes(1);
   expect(material).toHaveBeenCalledTimes(1);
 });
+
+test("all four diagonal braces connect the upright to a mount on the apron", () => {
+  const table = model();
+  table.updateMatrixWorld();
+  const apron = table.getObjectByName("Apron");
+  if (!apron)
+    throw new Error("Missing apron");
+  const frame = new Box3().setFromObject(apron);
+  const braces = table.getObjectsByProperty("name", "Brace");
+  expect(braces).toHaveLength(4);
+  for (const brace of braces) {
+    const upright = brace.parent?.getObjectByName("Upright");
+    const mount = brace.parent?.getObjectByName("Brace mount");
+    if (!upright || !mount || !(brace instanceof Mesh))
+      throw new Error("Incomplete brace assembly");
+
+    // Check both end centres, not the much larger bounds of the tilted beam.
+    const local = new Box3().setFromBufferAttribute(brace.geometry.getAttribute("position"));
+    const bottom = brace.localToWorld(new Vector3(0, local.min.y, 0));
+    const top = brace.localToWorld(new Vector3(0, local.max.y, 0));
+    const bracket = new Box3().setFromObject(mount);
+    expect(new Box3().setFromObject(upright).containsPoint(bottom)).toBe(true);
+    expect(bracket.containsPoint(top)).toBe(true);
+    expect(frame.intersectsBox(bracket)).toBe(true);
+  }
+  disposeModel(table);
+});

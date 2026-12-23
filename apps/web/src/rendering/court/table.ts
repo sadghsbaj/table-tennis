@@ -46,7 +46,13 @@ function addTop(table: Group): void {
 function apron(): Group {
   const frame = new Group();
   const trim = finish(orange);
-  box(frame, finish(navy), [width - 0.018, 0.09, length - 0.018], [0, height - 0.077, 0], 0.009);
+  box(
+    frame,
+    finish(navy),
+    [width - 0.018, 0.09, length - 0.018],
+    [0, height - 0.077, 0],
+    0.009,
+  ).name = "Apron";
   box(frame, trim, [width - 0.012, 0.008, length - 0.012], [0, height - 0.036, 0], 0.003);
 
   const map = paint(1024, 128, (ctx) => {
@@ -86,16 +92,32 @@ function stand(): Group {
   const silver = finish(0x9aafbe, 0.35);
   box(support, steel, [1.18, 0.065, 0.074], [0, 0.22, 0], 0.006);
   const leg = new Group();
-  box(leg, steel, [0.083, 0.59, 0.095], [0, 0.365, 0], 0.009);
+  box(leg, steel, [0.083, 0.59, 0.095], [0, 0.365, 0], 0.009).name = "Upright";
   box(leg, rubber, [0.089, 0.104, 0.101], [0, 0.106, 0], 0.007);
   box(leg, accent, [0.09, 0.018, 0.102], [0, 0.158, 0], 0.004);
   cylinder(leg, silver, 0.021, 0.042, [0, 0.045, 0]);
   cylinder(leg, rubber, 0.065, 0.032, [0, 0.016, 0]);
   box(leg, rubber, [0.11, 0.086, 0.18], [0, 0.606, 0], 0.006);
-  box(leg, steel, [0.045, 0.475, 0.05], [0, 0.458, -0.217], 0.005).rotation.x = -0.88;
+
+  // Fit the brace between the bolt centres in the leg's local YZ plane.
+  const lowerY = 0.31;
+  const upperY = height - 0.162;
+  const upperZ = -0.41;
+  const rise = upperY - lowerY;
+  box(leg, rubber, [0.076, 0.084, 0.112], [0, upperY + 0.006, upperZ], 0.006).name = "Brace mount";
+  const brace = box(
+    leg,
+    steel,
+    [0.045, Math.hypot(rise, upperZ), 0.05],
+    [0, lowerY + rise / 2, upperZ / 2],
+    0.005,
+  );
+  brace.name = "Brace";
+  brace.rotation.x = Math.atan2(upperZ, rise);
   for (const face of [-1, 1]) {
     cylinder(leg, silver, 0.014, 0.005, [face * 0.055, 0.598, 0]).rotation.z = Math.PI / 2;
-    cylinder(leg, silver, 0.011, 0.005, [face * 0.042, 0.31, 0]).rotation.z = Math.PI / 2;
+    cylinder(leg, silver, 0.011, 0.005, [face * 0.042, lowerY, 0]).rotation.z = Math.PI / 2;
+    cylinder(leg, silver, 0.011, 0.005, [face * 0.038, upperY, upperZ]).rotation.z = Math.PI / 2;
   }
   for (const side of [-1, 1]) {
     const copy = leg.clone();
