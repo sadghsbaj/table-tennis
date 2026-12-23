@@ -11,6 +11,7 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import { viewport } from "../renderer";
+import type { FrameMeter } from "../../frame-rate";
 
 import { createEquipment } from "./equipment";
 import { createHall } from "./hall";
@@ -34,7 +35,7 @@ function sunlight(): DirectionalLight {
   return sun;
 }
 
-export function mountCourt(canvas: HTMLCanvasElement): CourtViewer | null {
+export function mountCourt(canvas: HTMLCanvasElement, meter: FrameMeter): CourtViewer | null {
   const context = canvas.getContext("webgl2", { antialias: true });
   if (!context)
     return null;
@@ -62,26 +63,35 @@ export function mountCourt(canvas: HTMLCanvasElement): CourtViewer | null {
   let disposed = false;
   const observer = new ResizeObserver(resize);
 
-  function invalidate(): void {
-    if (disposed || frame !== undefined || document.hidden)
-      return;
-    frame = requestAnimationFrame(() => {
-      frame = undefined;
-      renderer.render(scene, camera);
-    });
+  function pause(): void {
+    if (frame !== undefined)
+      cancelAnimationFrame(frame);
+    frame = undefined;
+    meter.reset();
+  }
+
+  function draw(timestamp: number): void {
+    renderer.render(scene, camera);
+    meter.frame(timestamp);
+    frame = requestAnimationFrame(draw);
   }
 
   function resize(): void {
+    if (disposed)
+      return;
     const { width, height } = canvas.getBoundingClientRect();
     const size = viewport(width, height, window.devicePixelRatio);
-    if (!size || disposed)
+    if (!size || document.hidden || renderer.getContext().isContextLost()) {
+      pause();
       return;
+    }
     camera.aspect = size.aspect;
     // Keep room for the full length when the phone is held upright.
     camera.fov = MathUtils.radToDeg(2 * Math.atan(Math.max(0.39, 0.54 / size.aspect)));
     camera.updateProjectionMatrix();
     renderer.setSize(size.width, size.height, false);
-    invalidate();
+    if (frame === undefined)
+      frame = requestAnimationFrame(draw);
   }
 
   function restore(): void {
@@ -93,10 +103,9 @@ export function mountCourt(canvas: HTMLCanvasElement): CourtViewer | null {
     if (disposed)
       return;
     disposed = true;
-    if (frame !== undefined)
-      cancelAnimationFrame(frame);
+    pause();
     observer.disconnect();
-    orbit.removeEventListener("change", invalidate);
+    canvas.removeEventListener("webglcontextlost", pause);
     orbit.dispose();
     canvas.removeEventListener("webglcontextrestored", restore);
     document.removeEventListener("visibilitychange", resize);
@@ -112,7 +121,7 @@ export function mountCourt(canvas: HTMLCanvasElement): CourtViewer | null {
     scene.add(createHall());
     scene.add(createTable());
     scene.add(createEquipment());
-    orbit.addEventListener("change", invalidate);
+    canvas.addEventListener("webglcontextlost", pause);
     canvas.addEventListener("webglcontextrestored", restore);
     document.addEventListener("visibilitychange", resize);
     window.addEventListener("resize", resize);

@@ -2,7 +2,8 @@ name = "The lineup remains usable without WebGL 2"
 
 [[steps]]
 action = "mock"
-url = "*/src/main.ts"
+# Vite appends a timestamp after hot updates. Only intercept the first request.
+url = "*/src/main.ts*"
 content_type = "text/javascript"
 body = """
 const getContext = HTMLCanvasElement.prototype.getContext;

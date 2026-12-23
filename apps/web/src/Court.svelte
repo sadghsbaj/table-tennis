@@ -1,9 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
+  import FpsOverlay from "./FpsOverlay.svelte";
   import { mountCourt, type CourtViewer } from "./rendering/court/viewer";
+  import type { FrameMeter } from "./frame-rate";
 
   let canvas: HTMLCanvasElement;
+  let meter: FrameMeter;
   let viewer: CourtViewer | null;
   let message = $state("");
   let fullscreen = $state(!!document.fullscreenElement);
@@ -19,7 +22,7 @@
 
   onMount(() => {
     try {
-      viewer = mountCourt(canvas);
+      viewer = mountCourt(canvas, meter);
       if (!viewer)
         message = "Court unavailable. This browser needs WebGL 2.";
     } catch (error) {
@@ -32,6 +35,7 @@
 
 <svelte:document onfullscreenchange={() => fullscreen = !!document.fullscreenElement} />
 
+<FpsOverlay bind:this={meter} />
 <main class="court">
   <canvas bind:this={canvas} hidden={!!message} aria-label="Table tennis court"></canvas>
   <header>
@@ -127,7 +131,7 @@
 
   header {
     position: absolute;
-    inset: var(--edge) var(--edge) auto;
+    inset: 2.15rem var(--edge) auto;
     pointer-events: none;
   }
 

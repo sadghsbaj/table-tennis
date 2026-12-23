@@ -10,6 +10,25 @@ action = "expect"
 assert = "visible"
 selector = "canvas[data-engine]"
 
+[[steps]]
+action = "eval"
+expr = """
+window.fpsVisible = () => {
+  const label = document.querySelector('.fps');
+  if (!label || !(parseInt(label.textContent, 10) > 0)) return false;
+  const rect = label.getBoundingClientRect();
+  const header = document.querySelector('header');
+  return rect.right <= innerWidth && rect.left > innerWidth / 2 &&
+    (!header || rect.bottom < header.getBoundingClientRect().top);
+};
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "fpsVisible()"
+
 # Sample the blue playing surface on the next draw, before buffer clearing.
 [[steps]]
 action = "eval"
@@ -103,6 +122,11 @@ assert = "no_overflow"
 axis = "both"
 
 [[steps]]
+action = "expect"
+assert = "eval"
+expr = "fpsVisible()"
+
+[[steps]]
 action = "screenshot"
 out = "phone.png"
 
@@ -114,6 +138,11 @@ selector = "a[href='#controls']"
 action = "expect"
 assert = "visible"
 selector = "input[type=range]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "fpsVisible()"
 
 [[steps]]
 action = "click"

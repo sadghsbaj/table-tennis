@@ -1,6 +1,7 @@
 import type { BallPreview } from "@table-tennis/game";
 
 import { createFixedStepClock } from "./fixed-step";
+import type { FrameMeter } from "./frame-rate";
 import type { Controls } from "./input/controls";
 import type { PreviewRenderer } from "./rendering/renderer";
 
@@ -9,6 +10,7 @@ export function startPreviewLoop(
   canvas: HTMLCanvasElement,
   renderer: PreviewRenderer,
   controls: Controls,
+  meter: FrameMeter,
   getPreview: () => BallPreview,
   onError: (error: unknown) => void,
 ): () => void {
@@ -32,6 +34,7 @@ export function startPreviewLoop(
       cancelAnimationFrame(frame);
     frame = undefined;
     clock.pause();
+    meter.reset();
     if (!disposed)
       controls.reset();
   }
@@ -63,6 +66,7 @@ export function startPreviewLoop(
       position = preview.sampleX(alpha);
       if (!controls.active)
         renderer.render(position);
+      meter.frame(timestamp);
       if (frame !== undefined)
         frame = requestAnimationFrame(draw);
     } catch (error) {

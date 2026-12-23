@@ -2,13 +2,16 @@
   import { createBallPreview, type BallPreview, type TickInput } from "@table-tennis/game";
   import { onMount } from "svelte";
 
+  import FpsOverlay from "./FpsOverlay.svelte";
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import InputField from "./InputField.svelte";
   import { startPreviewLoop } from "./preview-loop";
   import { createRenderer } from "./rendering/renderer";
+  import type { FrameMeter } from "./frame-rate";
 
   let { preview = createBallPreview("singles") }: { preview?: BallPreview } = $props();
   let canvas: HTMLCanvasElement;
+  let meter: FrameMeter;
   let controls: Controls | undefined;
   let message = $state("");
   let capture = $state<Capture>("idle");
@@ -51,13 +54,14 @@
       }
 
       controls = bindControls(canvas, { sensitivity: () => sensitivity, status, tick });
-      return startPreviewLoop(canvas, renderer, controls, () => preview, fail);
+      return startPreviewLoop(canvas, renderer, controls, meter, () => preview, fail);
     } catch (error) {
       fail(error);
     }
   });
 </script>
 
+<FpsOverlay bind:this={meter} />
 <div class="preview">
   <button
     type="button"
