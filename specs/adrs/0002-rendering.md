@@ -21,6 +21,7 @@ and still requires explicit resource cleanup.
 
 ## Validation
 
-Add the dependency with the first court experiment. Check ball visibility,
-frame times and repeated scene creation and disposal on Windows and Linux.
-Record the results before accepting this decision.
+Start with the [canvas experiment](../plans/002-webgl-canvas.md) in phase 1.1.
+Check repeated scene creation and disposal, then assess ball visibility and
+frame times on the first court in phase 2. Record results on Windows and Linux
+before accepting this decision.

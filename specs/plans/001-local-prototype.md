@@ -3,8 +3,9 @@
 The first playable milestone is one repeatable rally against a bot. Work in
 small steps and review the feel of each change before adding another mechanic.
 
-1. **Simulation.** Move a ball at constant speed with a fixed time step.
-   Replay identical inputs at different render frame rates and compare states.
+1. **Rendering and simulation.** Start with the [WebGL 2 canvas](002-webgl-canvas.md).
+   Then move a ball at constant speed with a fixed time step. Replay identical
+   inputs at different render frame rates and compare states.
 2. **Court and camera.** Use a simple player silhouette and prerecorded ball
    paths to compare elevated third person and first person at several window sizes.
 3. **Ball flight.** Replace the sample paths with simulated shots. Test table,

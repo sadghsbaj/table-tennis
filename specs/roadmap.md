@@ -19,6 +19,7 @@ of the previous step before adding another mechanic.
 | 7     | Depth and doubles                                  | Spin, bot difficulty and 2v2 with a bot partner hold up in playtests.                                   |
 | 8     | Online play                                        | Friends can invite each other, finish 1v1 and 2v2 matches and agree on the score under realistic delay. |
 
-Use the [local prototype plan](plans/001-local-prototype.md) for phases 1–5.
+Use the [local prototype plan](plans/001-local-prototype.md) for phases 1–5,
+starting with [1.1 WebGL 2 canvas](plans/002-webgl-canvas.md).
 Test simulated latency as soon as returns work. Decide on transport and hosting
 after measuring the real connection. Revisit 2v1, shared pauses and statistics later.
