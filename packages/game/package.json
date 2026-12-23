@@ -1,6 +1,1 @@
-{
-  "name": "@table-tennis/game",
-  "private": true,
-  "type": "module",
-  "exports": "./src/index.ts"
-}
+{ "name": "@table-tennis/game", "private": true, "type": "module", "exports": "./src/index.ts" }
