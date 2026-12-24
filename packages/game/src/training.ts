@@ -102,15 +102,18 @@ function observe(state: Training, hit: CourtContact): void {
 function checkMiss(state: Training): void {
   const ball = state.ball.position;
   const miss = !state.bounced && missedTable(ball);
-  if (miss) {
-    const reason = miss === "long" ? "Long" : "Wide";
-    return finish(state, state.struck ? reason : "Winner");
-  }
-  if (ball.y <= BALL.radius || ball.z > 2.45 || ball.z < -2.05) {
-    // A drive can pass the partner while still above table height.
-    const result = state.bounced ? "Winner" : "Long";
-    finish(state, state.struck ? result : "Miss");
-  }
+  const pastPlayer = ball.y <= BALL.radius || ball.z > 2.45 || ball.z < -2.05;
+  if (!miss && !pastPlayer)
+    return;
+  if (!state.struck)
+    return finish(state, miss ? "Winner" : "Miss");
+  if (state.bounced)
+    return finish(state, "Winner");
+  if (miss === "wide")
+    return finish(state, "Wide");
+  // A drive can pass the partner while still high. A ball deflected
+  // back past the player never made it to the far end.
+  finish(state, ball.z > 0 ? "Too short" : "Long");
 }
 
 /** Play one ball until the rally actually ends. Only the receiver can hit,

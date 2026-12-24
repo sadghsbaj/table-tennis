@@ -205,9 +205,16 @@
       />
       {#if rally}
         <output class="glass score" aria-label="Rally score">
-          <strong>Returns {returns}</strong> <span>Best {best}</span>
+          <small class="count">Run {String(feed).padStart(2, "0")}</small>
+          <strong>Returns <em>{returns}</em></strong>
+          <span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 4h10v5c0 8-10 8-10 0zM7 6H3q0 6 5 6m9-6h4q0 6-5 6M12 15v4m-4 1h8" />
+            </svg>
+            Best {best}
+          </span>
           {#if result}
-            <b>{result}</b>
+            <b class="glass">{result}</b>
           {/if}
         </output>
       {:else if shot}
@@ -378,6 +385,14 @@
     cursor: pointer;
   }
 
+  .machine:has(> :global(footer.active)) header {
+    display: none;
+  }
+
+  .machine:has(> :global(footer.active)) output.glass {
+    top: var(--edge);
+  }
+
   output.glass {
     position: absolute;
     top: 5.55rem;
@@ -396,11 +411,6 @@
     pointer-events: none;
   }
 
-  .score b {
-    padding-left: 0.6rem;
-    border-left: 1px solid #ffffff40;
-  }
-
   output strong {
     color: #7ef1d8;
   }
@@ -413,6 +423,48 @@
   output span {
     margin: 0;
     color: #ffcd91;
+  }
+
+  output.score {
+    gap: 0.9rem;
+    height: 2.8rem;
+    padding: 0 1rem;
+    font-size: 0.85rem;
+  }
+
+  .score small {
+    padding-right: 0.85rem;
+    border-right: 1px solid #ffffff40;
+    color: #d3e2ef;
+    font-size: 0.79rem;
+    font-weight: 650;
+  }
+
+  .score strong, .score span, .score b {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+  }
+
+  .score em {
+    min-width: 1ch;
+    font-size: 1.3rem;
+    font-weight: 850;
+    font-style: normal;
+  }
+
+  .score b.glass {
+    position: absolute;
+    top: calc(100% + 0.45rem);
+    left: 0;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--edge));
+    height: auto;
+    padding: 0.42rem 0.9rem;
+    border-color: #ffffff35;
+    background: #12263de8;
+    font-size: 0.8rem;
+    font-weight: 600;
   }
 
   header, h1, a, button, footer, footer > span {
@@ -539,6 +591,9 @@
       padding: 0.45rem 0.85rem;
       border-radius: 1rem;
     }
+    .score small {
+      padding-right: 0.5rem;
+    }
     .result {
       width: 100%;
       padding-left: 0;
@@ -581,6 +636,12 @@
     }
     a.glass, h1.glass {
       padding: 0 0.55rem;
+    }
+  }
+
+  @media (max-width: 24rem) {
+    .machine:has(> :global(footer.active)) output.glass {
+      top: 2.15rem;
     }
   }
 

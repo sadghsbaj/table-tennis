@@ -20,8 +20,11 @@
   let started = $state(false);
   let capture = $state<Capture>("idle");
   const sounds = new ContactSounds();
-  let muted = $state(false);
-  let sensitivity = $state(1);
+  let muted = $state(readSetting("mute") === "true");
+  const savedSensitivity = Number(readSetting("sensitivity"));
+  let sensitivity = $state(
+    savedSensitivity >= 0.25 && savedSensitivity <= 3 ? savedSensitivity : 1,
+  );
   let settings = $state(false);
   let block = $state(true);
   let alternate = $state(false);
@@ -40,15 +43,27 @@
     controls.activate();
   }
 
+  function readSetting(key: string): string | null {
+    try {
+      return window.localStorage.getItem("practice." + key);
+    } catch {
+      return null;
+    }
+  }
+
+  function remember(key: string, value: boolean | number): void {
+    try {
+      window.localStorage.setItem("practice." + key, String(value));
+    } catch {
+      // Keep playing with the current setting when storage is disabled.
+    }
+  }
+
   function toggleSound(): void {
     muted = !muted;
     if (!muted && capture === "active")
       void sounds.start();
-    try {
-      window.localStorage.setItem("practice.mute", String(muted));
-    } catch {
-      // Keep playing with the current setting when storage is disabled.
-    }
+    remember("mute", muted);
   }
 
   function toggle(): void {
@@ -109,11 +124,6 @@
   }
 
   onMount(() => {
-    try {
-      muted = window.localStorage.getItem("practice.mute") === "true";
-    } catch {
-      muted = false;
-    }
     practice.setImpactListener((event, x) => {
       if (!muted && capture === "active")
         sounds.play(event, x);
@@ -153,10 +163,12 @@
 {/snippet}
 
 <footer class={{ active: capture === "active" }}>
-  <span class="count">{rally ? "Run" : "Ball"} {String(feed).padStart(2, "0")}</span>
+  {#if !rally}
+    <span class="count">Ball {String(feed).padStart(2, "0")}</span>
+  {/if}
   {#if capture === "active"}
-    <span>
-      <kbd>WASD</kbd>Move
+    <span class="move">
+      <kbd>WASD</kbd>
       <svg
         class="stance"
         viewBox="-6 -4 86 38"
@@ -181,15 +193,19 @@
       <span>{left ? "↖ Left" : right ? "Right ↗" : "Stance"}</span>
       <kbd class={{ chosen: right }}>E</kbd>
     </span>
-    <span>
+    <span class="flip">
       <kbd>RMB</kbd>Flip <span class={{ mode: true, manual }}>{manual ? "Manual" : "Auto"}</span>
     </span>
-    <span class="pause"><kbd>Space</kbd>{paused ? "Resume" : "Pause"}</span>
-    <span class="restart"><kbd>R</kbd>Restart</span>
+    <span class="pause"
+      ><kbd class={{ chosen: paused }}>Space</kbd>{paused ? "Resume" : "Pause"}</span
+    >
+    {#if paused}
+      <span class="restart"><kbd>R</kbd>Restart</span>
+    {/if}
     <span class="audio" aria-label={muted ? "Sound off" : "Sound on"}
       ><kbd>M</kbd>{@render speaker()}</span
     >
-    <span class="release"><kbd>Esc</kbd>Release</span>
+    <span class="release"><kbd>Esc</kbd>Menu</span>
   {:else}
     <button class="control" disabled={capture === "pending"} onclick={activate}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -274,6 +290,7 @@
             max="3"
             step="0.05"
             bind:value={sensitivity}
+            onchange={() => remember("sensitivity", sensitivity)}
           />
         </label>
         {#if !rally}
@@ -309,7 +326,8 @@
           {/if}
           <b>Stance</b> Tap Q or E to turn your shoulders and view. Tap the opposite key to square
           up. Aim with the mouse. <b>Sidespin</b> Push diagonally to brush across the ball. A faster
-          sideways stroke adds more spin. Contact is automatic.
+          sideways stroke adds more spin. Contact is automatic. <b>Shortcuts</b> Space pauses the
+          ball. R restarts practice. Esc releases the mouse.
         </div>
         <button class="trace" onclick={saveTrace}>Save last 10 attempts · JSON</button>
       </section>
@@ -516,13 +534,19 @@
   }
 
   .active {
-    gap: 1rem;
-    padding: 0.7rem 1.2rem;
+    gap: 0.9rem;
+    padding: 0.48rem 1rem;
+    font-size: 0.8rem;
     pointer-events: none;
   }
 
+  .pause {
+    padding-left: 0.9rem;
+    border-left: 1px solid #ffffff40;
+  }
+
   .stance {
-    width: 5.5rem;
+    width: 4.65rem;
     stroke: #ffffff65;
     stroke-width: 1;
   }
@@ -573,7 +597,10 @@
   }
 
   @media (max-width: 60rem) {
-    .release, .restart {
+    .pause {
+      padding-left: 0.5rem;
+    }
+    .restart {
       display: none;
     }
   }
@@ -582,13 +609,13 @@
     .turn span {
       min-width: 0;
     }
-    .stance {
+    .stance, .release {
       display: none;
     }
   }
 
   @media (max-width: 36rem) {
-    .mode, .pause {
+    .mode, .move {
       display: none;
     }
   }
@@ -604,7 +631,7 @@
       width: 2.35rem;
       padding: 0;
     }
-    .active span:has(.mode), .active span:has(.stance) {
+    .flip {
       display: none;
     }
   }

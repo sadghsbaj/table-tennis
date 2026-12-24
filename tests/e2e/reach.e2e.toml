@@ -245,6 +245,21 @@ assert = "text"
 selector = "button.play"
 text = "Pause"
 
+# Both practice modes should feel the same with a calibrated mouse.
+[[steps]]
+action = "click"
+selector = "a[href='#rally']"
+
+[[steps]]
+action = "click"
+selector = "button.tune"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "label strong"
+text = "3.00×"
+
 [[steps]]
 action = "expect"
 assert = "console_clean"

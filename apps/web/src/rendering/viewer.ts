@@ -131,6 +131,14 @@ function practiceResult(feed: number, previous: string, miss: string): string {
   return miss || (feed === 1 ? "" : previous);
 }
 
+function rallyResult(training: Training, previous: string, miss: string): string {
+  // Leave the last result up while the partner gets the next ball.
+  // A manual restart goes straight to the first feed and clears it.
+  if (training.age < 0 && training.feed > 1)
+    return previous;
+  return training.outcome === "Miss" && miss ? miss : training.outcome ?? "";
+}
+
 function setupPractice(
   scene: Scene,
   onFeed: OnFeed,
@@ -149,7 +157,8 @@ function setupPractice(
     const position = showBall(path, time);
     showNet(path, time);
     if (training) {
-      onFeed(feed, undefined, training.outcome ?? "", training);
+      result = rallyResult(training, result, log.miss);
+      onFeed(feed, undefined, result, training);
       return;
     }
     const contact = practiceHit(path.contacts, time);
