@@ -43,7 +43,7 @@ const tile = document.createElement('canvas');
 tile.width = tile.height = 9;
 const context = tile.getContext("2d",{willReadFrequently:true});
 requestAnimationFrame(function probe() {
-  context.drawImage(court,0,0,court.width,court.height,-795,-530,1280,720);
+  context.drawImage(court,0,0,court.width,court.height,-788,-502,1280,720);
   const [r,g,b] = context.getImageData(4,4,1,1).data;
   window.moved = r > 15 && r < 65 && g < 65 && b > r && b < 85;
   if (!window.moved) requestAnimationFrame(probe);

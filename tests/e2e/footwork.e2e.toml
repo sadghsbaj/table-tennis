@@ -49,7 +49,7 @@ window.check = (cx, cy, x, y, bladeY) => {
   return true;
 };
 key("KeyW"); key("KeyD");
-check(67, 6, 208, 667, 515)
+check(67, 6, 227, 633, 488)
 """
 
 [[steps]]
@@ -66,7 +66,7 @@ action = "eval"
 expr = """
 key("KeyW", false); key("KeyD", false);
 key("ArrowDown"); key("ArrowLeft");
-check(7, 24, 950, 442, 522)
+check(7, 24, 936, 418, 495)
 """
 
 [[steps]]
@@ -83,13 +83,77 @@ action = "eval"
 expr = """
 key("ArrowDown", false); key("ArrowLeft", false);
 key("KeyR"); key("KeyR", false);
-check(37, 14.47, 450, 542, 487)
+check(37, 14.47, 458, 514, 461)
 """
 
 [[steps]]
 action = "expect"
 assert = "eval"
 expr = "window.aligned"
+
+# Reach back and left at the near limit while looking right. Check the
+# rendered rubber against the actual top of the control bar.
+[[steps]]
+action = "viewport"
+width = 955
+height = 550
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "eval"
+expr = """
+key("KeyW"); key("KeyE"); key("KeyE", false);
+window.move = (dx, dy) => court.dispatchEvent(new PointerEvent("pointermove", {
+  pointerType:"mouse", movementX:dx, movementY:dy
+}));
+move(0, 150)
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "dot.cy.baseVal.value < 6.01"
+
+[[steps]]
+action = "eval"
+expr = """
+key("KeyW", false);
+move(-580, 0);
+const part = document.createElement('canvas');
+part.width = 110;
+part.height = 165;
+const context = part.getContext("2d", {willReadFrequently:true});
+window.clearOfBar = false;
+requestAnimationFrame(function checkReach() {
+  context.drawImage(court, 0, 0, court.width, court.height, -290, -360, 955, 550);
+  const pixels = context.getImageData(0, 0, part.width, part.height).data;
+  let red = 0, bottom = 0;
+  for (let i=0; i<pixels.length; i+=4) {
+    // Exclude the orange stripe on the table leg behind the controls.
+    const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+    if (r > 165 && g < 95 && b < 100 && b > g - 12) {
+      red++;
+      bottom = 360 + Math.floor(i / 4 / part.width);
+    }
+  }
+  const bar = document.querySelector("footer.active").getBoundingClientRect();
+  window.clearOfBar = red > 1500 && bottom + 8 < bar.top;
+  if (!clearOfBar) requestAnimationFrame(checkReach);
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.clearOfBar"
+
+[[steps]]
+action = "screenshot"
+out = "low-reach.png"
 
 [[steps]]
 action = "expect"

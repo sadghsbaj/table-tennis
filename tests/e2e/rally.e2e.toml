@@ -70,12 +70,12 @@ window.watchTurn = (x, y) => {
   window.turned = false;
   requestAnimationFrame(function frame() {
     window.turned = contains(x, y, (r,g,b) => r > 238 && g > 238 && b > 238)
-      && contains(640, 487, (r,g,b) => r > 165 && g < 95 && b < 100);
+      && contains(640, 461, (r,g,b) => r > 165 && g < 95 && b < 100);
     if (!window.turned) requestAnimationFrame(frame);
   });
   return true;
 };
-watchTurn(408, 575)
+watchTurn(418, 545)
 """
 
 [[steps]]
@@ -98,7 +98,7 @@ expr = "document.querySelector('.turn').textContent.includes('Stance') && docume
 
 [[steps]]
 action = "eval"
-expr = "watchTurn(456, 515)"
+expr = "watchTurn(464, 488)"
 
 [[steps]]
 action = "press"
@@ -111,7 +111,7 @@ expr = "window.turned && document.querySelector('.turn').textContent.includes('L
 
 [[steps]]
 action = "eval"
-expr = "watchTurn(429, 542)"
+expr = "watchTurn(438, 514)"
 
 [[steps]]
 action = "press"

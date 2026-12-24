@@ -56,7 +56,7 @@ window.probe = (dx, dy, x, y, red) => {
   });
   return true;
 };
-probe(115, 0, 833, 489, false)
+probe(115, 0, 824, 463, false)
 """
 
 [[steps]]
@@ -72,7 +72,7 @@ out = "forehand.png"
 # the centre line should bring the red face back.
 [[steps]]
 action = "eval"
-expr = "probe(-115, 0, 640, 487, false)"
+expr = "probe(-115, 0, 640, 461, false)"
 
 [[steps]]
 action = "expect"
@@ -85,7 +85,7 @@ ms = 250
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 640, 487, false)"
+expr = "probe(0, 0, 640, 461, false)"
 
 [[steps]]
 action = "expect"
@@ -94,7 +94,7 @@ expr = "window.foundBlade"
 
 [[steps]]
 action = "eval"
-expr = "probe(-45, 0, 565, 489, true)"
+expr = "probe(-45, 0, 568, 463, true)"
 
 [[steps]]
 action = "expect"
@@ -103,7 +103,7 @@ expr = "window.foundBlade"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, -80, 566, 460, true)"
+expr = "probe(0, -80, 569, 436, true)"
 
 [[steps]]
 action = "expect"
@@ -135,7 +135,7 @@ selector = "footer.active"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 566, 460, true)"
+expr = "probe(0, 0, 569, 436, true)"
 
 [[steps]]
 action = "expect"
@@ -148,7 +148,7 @@ key = "r"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 640, 487, true)"
+expr = "probe(0, 0, 640, 461, true)"
 
 [[steps]]
 action = "expect"
@@ -161,7 +161,7 @@ expr = "window.foundBlade"
 action = "eval"
 expr = """
 window.flip = () => court.dispatchEvent(new MouseEvent("mousedown", {button:2}));
-flip(); probe(-65, 0, 531, 491, false)
+flip(); probe(-65, 0, 536, 465, false)
 """
 
 [[steps]]
@@ -177,7 +177,7 @@ expr = "window.foundBlade"
 
 [[steps]]
 action = "eval"
-expr = "flip(); probe(200, 0, 866, 491, true)"
+expr = "flip(); probe(200, 0, 856, 465, true)"
 
 [[steps]]
 action = "expect"
@@ -190,7 +190,7 @@ ms = 300
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 866, 491, true)"
+expr = "probe(0, 0, 856, 465, true)"
 
 [[steps]]
 action = "expect"
@@ -211,7 +211,7 @@ text = "Auto"
 # have completed. Only the pullback should expose the black rubber.
 [[steps]]
 action = "eval"
-expr = "probe(75, -60, 762, 467, true)"
+expr = "probe(75, -60, 757, 442, true)"
 
 [[steps]]
 action = "wait"
@@ -219,7 +219,7 @@ ms = 350
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 762, 467, true)"
+expr = "probe(0, 0, 757, 442, true)"
 
 [[steps]]
 action = "expect"
@@ -228,7 +228,7 @@ expr = "window.foundBlade"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 10, 762, 477, false)"
+expr = "probe(0, 10, 757, 452, false)"
 
 [[steps]]
 action = "expect"

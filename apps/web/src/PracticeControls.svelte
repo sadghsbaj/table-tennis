@@ -534,8 +534,9 @@
   }
 
   .active {
+    bottom: min(var(--edge), 1.5dvh);
     gap: 0.9rem;
-    padding: 0.48rem 1rem;
+    padding: 0.35rem 1rem;
     font-size: 0.8rem;
     pointer-events: none;
   }
@@ -586,7 +587,7 @@
     }
     .active {
       gap: 0.65rem;
-      padding: 0.6rem;
+      padding: 0.35rem 0.6rem;
     }
     .active span {
       gap: 0.25rem;

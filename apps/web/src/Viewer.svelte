@@ -390,7 +390,7 @@
   }
 
   .machine:has(> :global(footer.active)) output.glass {
-    top: var(--edge);
+    top: min(var(--edge), 2dvh);
   }
 
   output.glass {
@@ -636,6 +636,18 @@
     }
     a.glass, h1.glass {
       padding: 0 0.55rem;
+    }
+  }
+
+  @media (max-height: 36rem) {
+    output.score {
+      gap: 0.6rem;
+      height: 2rem;
+      padding: 0 0.7rem;
+    }
+
+    .score small {
+      display: none;
     }
   }
 

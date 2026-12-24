@@ -77,19 +77,19 @@ window.play = (push, duration, deep=false, brush=0, held=false) => {
       requestAnimationFrame(function watch() {
         if (elapsed < target) return requestAnimationFrame(watch);
         if (elapsed === start + 1320) {
-          window.rising = contains(640, 418, (r,g,b) => r > 220 && g < 175 && b < 80);
-          window.shadow = contains(646, 465, (r,g,b) => r < 30 && g < 60 && b < 105);
+          window.rising = contains(640, 395, (r,g,b) => r > 220 && g < 175 && b < 80);
+          window.shadow = contains(646, 440, (r,g,b) => r < 30 && g < 60 && b < 105);
           target = start + 1490;
           return requestAnimationFrame(watch);
         }
         if (elapsed === start + 1490) {
           // The opaque rubber briefly obscures the ball at impact.
-          window.occluded = !contains(640, 510, (r,g,b) => r > 230 && g > 100 && b < 160);
+          window.occluded = !contains(640, 483, (r,g,b) => r > 230 && g > 100 && b < 160);
           target = start + duration;
           return requestAnimationFrame(watch);
         }
-        window.returned = contains(640, 245, (r,g,b) => r > 220 && g < 175 && b < 80);
-        window.throughTable = contains(640, 235, (r,g,b) => r > 150 && r > b + 25);
+        window.returned = contains(640, 230, (r,g,b) => r > 220 && g < 175 && b < 80);
+        window.throughTable = contains(640, 221, (r,g,b) => r > 150 && r > b + 25);
         window.sampled = true;
       });
     });

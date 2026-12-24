@@ -99,9 +99,13 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
   if (mode === "machine" || mode === "rally") {
-    // Keep the far launch visible from the back line
-    // on wide displays. Leave room below the hand for the controls.
-    return Math.max(0.41, 0.75 / camera.aspect, 0.28 / Math.max(0.4, 1 - 174 / height));
+    // At full reach the rubber extends 0.37 units down per unit of depth.
+    // Leave a little extra for the grip and a strip for the control bar.
+    const lift = 20;
+    const controls = 62;
+    camera.setViewOffset(width, height, 0, lift, width, height);
+    const available = Math.max(0.5, 1 - 2 * (controls - lift) / height);
+    return Math.max(0.41, 0.75 / camera.aspect, 0.39 / available);
   }
   if (mode === "flight")
     return frameFlight(camera, width, height);
