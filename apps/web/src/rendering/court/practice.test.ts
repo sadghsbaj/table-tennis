@@ -360,3 +360,29 @@ test(
       expect(rally(fps)).toEqual(reference);
   },
 );
+
+test("rehearsal holds the partner and ball at the same fractional impact frame", () => {
+  const ball = new Vector3();
+  const partner = new Vector3();
+  const practice = createPractice(
+    (path, time) => sampleFlight(path, time, ball),
+    undefined,
+    undefined,
+    { block: true },
+    (from, to, alpha) => partner.lerpVectors(from.position, to.position, alpha),
+  );
+  for (let ms = 0; ms <= 750; ms += 25)
+    practice.advance(ms);
+  practice.advance(753);
+  const before = [ball.clone(), partner.clone()];
+  practice.setPaused(true);
+  practice.advance(800);
+  practice.advance(850);
+  expect([ball, partner]).toEqual(before);
+  practice.setPaused(false);
+  practice.advance(1300);
+  expect([ball, partner]).toEqual(before);
+  practice.advance(1308);
+  expect(ball).not.toEqual(before[0]);
+  expect(partner).not.toEqual(before[1]);
+});

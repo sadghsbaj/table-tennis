@@ -86,7 +86,6 @@ export function createPractice(
   }
 
   function rememberPose(): void {
-    previousPartner = training?.partner;
     previous = current;
     Object.assign(previousFeet, player.position);
     previousYaw = player.yaw;
@@ -105,6 +104,7 @@ export function createPractice(
   }
 
   function step(endMs: number): void {
+    previousPartner = training?.partner;
     move(endMs);
     const feed = machine.feed;
     const outgoing = machine.struck;
@@ -160,8 +160,6 @@ export function createPractice(
 
   function displayPlayer(alpha: number): void {
     drawPaddle?.(previous, current, alpha);
-    if (training && previousPartner)
-      drawPartner?.(previousPartner, training.partner, alpha);
     drawPlayer?.(
       previousFeet.x + (player.position.x - previousFeet.x) * alpha,
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
@@ -172,6 +170,9 @@ export function createPractice(
 
   function display(alpha: number): void {
     displayPlayer(alpha);
+    // Rehearsal has its own clock. Only the ball clock can move the partner.
+    if (training && previousPartner)
+      drawPartner?.(previousPartner, training.partner, alpha);
     const age = machine.age - 1 + alpha;
     const ready = age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
     const time = (training ? age : Math.max(0, age)) / SIMULATION_HZ;
@@ -222,6 +223,7 @@ export function createPractice(
         Object.assign(training, createTraining(), { best: training.best });
       else
         Object.assign(machine, createBallMachine());
+      previousPartner = training?.partner;
       rememberPose();
       track = recordFlight(machine.ball, -loadTicks / SIMULATION_HZ);
       clock = createFixedStepClock(step, skip);
