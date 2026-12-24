@@ -51,3 +51,29 @@ still requires both faces to reach beyond 80 cm at both footwork limits.
 To check the framing, start practice, press Space, walk up to the table,
 tap E, pull back and reach left. The [browser test](../../tests/e2e/footwork.e2e.toml)
 checks the rendered rubber against the control bar at 955 × 550.
+
+## Short angles and power drives
+
+On the opening feed, a steady block used to carry too much forward speed
+into a sideways swipe. The wrist now turns and softens only after the
+blade has settled in the incoming lane. On a fast forward flick the blade
+closes and brushes up. Both strokes use the same contact and flight solver.
+
+| Opening shot                           | [8305d7c](https://github.com/sadghsbaj/table-tennis/tree/8305d7c) |               Revised |
+| -------------------------------------- | ----------------------------------------------------------------: | --------------------: |
+| Clean short angles across 288 swipes   |                                                                11 |                    89 |
+| All legal landings across those swipes |                                                               187 |                   244 |
+| Forward flick, 140 counts per tick     |                                                     9.5 m/s, long | 12.1 m/s, 8 cm inside |
+
+Use the training session above at the default stance. A clean short angle
+clears the net untouched and lands less than 30 cm past it, more than
+40 cm from centre on the intended side. Apply the same smooth step as in
+**Steps** to lateral totals of 45, 60, 75, 90, 105 and 125 in both directions.
+Use 12 or 18 ticks centred on tick 162, 165, 168, 171, 174 or 177. Repeat
+with a face flip on tick 2. Keep forward input at zero.
+
+The [browser replay](../../tests/e2e/return.e2e.toml) checks a short angle
+with eight counts right on ticks 168–175. For the drive, pull back 110 on
+tick 1 and push 140 per tick on ticks 171–194. At 170 per tick the ball
+still goes long. The [training test](../../packages/game/src/training.test.ts)
+also checks a 100 ms accelerating and decelerating flick against the partner.

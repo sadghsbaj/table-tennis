@@ -136,6 +136,16 @@ test("a settled block clears the net from all depths and cannot rescue a clear m
   expect(play({ block: false }).at(2)?.point.z).toBeGreaterThan(0);
 });
 
+test("a late sideways reach from outside the lane still blocks near the middle", () => {
+  for (const direction of [-1, 1]) {
+    const landing = play({ x: -130 * direction, dx: 20 * direction, swipe: 168 }).at(2);
+    if (landing?.kind !== "table")
+      throw new Error("Missing return after late reach");
+    expect(landing.point.z).toBeLessThan(0);
+    expect(Math.abs(landing.point.x)).toBeLessThan(0.25);
+  }
+});
+
 test("a small forward correction through contact keeps a settled block in play", () => {
   for (const start of [165, 170, 173]) {
     for (const power of [1, 2, 6]) {

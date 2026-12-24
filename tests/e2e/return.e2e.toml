@@ -60,7 +60,7 @@ window.play = (push, duration, deep=false, brush=0, held=false) => {
         window.dispatchEvent(key);
       }
     }
-    move(1, 0, 110);
+    if (push) move(1, 0, 110);
     if (held) {
       for (const [type, ms] of [["mousedown", 1100], ["mouseup", 1700]]) {
         const event = new MouseEvent(type, {button:0});
@@ -68,8 +68,12 @@ window.play = (push, duration, deep=false, brush=0, held=false) => {
         court.dispatchEvent(event);
       }
     }
-    const stroke = deep ? 185 : brush ? 165 : 171;
-    for (let k = stroke; k < stroke + 24; k++) move(k, k >= stroke + 6 ? brush : 0, -push);
+    if (push) {
+      const stroke = deep ? 185 : brush ? 165 : 171;
+      for (let k = stroke; k < stroke + 24; k++) move(k, k >= stroke + 6 ? brush : 0, -push);
+    } else {
+      for (let k = 168; k < 176; k++) move(k, brush, 0);
+    }
     requestAnimationFrame(() => {
       const start = elapsed;
       // After the bounce, the ball and its contact shadow should be distinct.
@@ -133,6 +137,21 @@ text = "23 cm past net"
 [[steps]]
 action = "screenshot"
 out = "short.png"
+
+# Brush sideways from a steady block without pushing forward.
+[[steps]]
+action = "eval"
+expr = "play(0, 2010, false, 8); true"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output .result"
+text = "22 cm past net"
+
+[[steps]]
+action = "screenshot"
+out = "short-angle.png"
 
 [[steps]]
 action = "eval"

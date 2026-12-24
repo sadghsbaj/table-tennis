@@ -304,19 +304,34 @@ test.each([140, 142, 144])(
   },
 );
 
+function smoothPush(tick: number, start: number, ticks: number, distance: number): number {
+  const ramp = (at: number): number => {
+    const t = Math.max(0, Math.min(1, (at - start) / ticks));
+    return Math.round(distance * (t * t * (3 - 2 * t)));
+  };
+  return ramp(tick + 1) - ramp(tick);
+}
+
+test("a 100 ms flick can force a return, beat the partner or go long", () => {
+  for (const [push, outcome] of [[960, undefined], [1120, "Winner"], [1280, "Long"]] as const) {
+    const { match, step, hits } = session();
+    for (let tick = 0; tick < 300 && !match.outcome; tick++)
+      step(0, tick === 1 ? -110 : smoothPush(tick, 167, 12, push));
+    expect(match.outcome).toBe(outcome);
+    expect(match.returns).toBe(outcome === "Long" ? 0 : 1);
+    if (!outcome)
+      expect(hits.at(3)?.kind).toBe("paddle");
+  }
+});
+
 test.each([0, 90, 120])("a retreating push from %i counts back keeps a playable range", (
   pull: number,
 ) => {
-  // Accelerate and slow down over 17 ticks as the player steps away.
-  const ramp = (tick: number): number => {
-    const t = Math.max(0, Math.min(1, (tick - 166) / 17));
-    return t * t * (3 - 2 * t);
-  };
   const depths: number[] = [];
   for (const push of [150, 360, 540]) {
     const { match, step, hits } = session();
     for (let tick = 0; tick < 320 && !match.returns && !match.outcome; tick++) {
-      const stroke = Math.round(ramp(tick + 1) * push) - Math.round(ramp(tick) * push);
+      const stroke = smoothPush(tick, 166, 17, push);
       step(0, tick === 5 ? -pull : stroke, tick >= 134 && tick < 185 ? -1 : 0);
     }
     expect(match.returns).toBe(1);

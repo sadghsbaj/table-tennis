@@ -1,4 +1,4 @@
-import { stepFootwork } from "./footwork";
+import { FOOTWORK, stepFootwork } from "./footwork";
 import {
   createPaddle,
   forwardReach,
@@ -25,6 +25,8 @@ export interface RallyControls {
 export interface RallyHand {
   paddle: PaddleState;
   blade: PaddlePose;
+  prepared: number;
+  touch: number;
   settled: number;
   blockSpeed: number;
   extension: number;
@@ -36,6 +38,8 @@ export function createRallyHand(player: PlayerState): RallyHand {
   return {
     paddle,
     blade: placePaddle(paddle.pose, player.position),
+    prepared: 0,
+    touch: 0,
     settled: 0,
     blockSpeed: 0,
     extension: 0,
@@ -44,6 +48,7 @@ export function createRallyHand(player: PlayerState): RallyHand {
 }
 
 export function cancelStroke(hand: RallyHand): void {
+  hand.prepared = 0;
   hand.settled = 0;
   hand.blockSpeed = 0;
 }
@@ -81,6 +86,50 @@ function blockSpeed(player: PlayerState, ready: number, carry: number): number {
   return Math.max(ready * pace, Math.min(pace, carry)) + retreat * brace;
 }
 
+// A late sideways brush can play a short angle once the blade is in
+// position. Freeze preparation for the last 80 ms so that a reach across
+// the court cannot become a drop shot just as the ball arrives.
+function sideBrush(hand: RallyHand, ball: BallState, time: number): number {
+  const { lean, target } = hand.paddle;
+  if (time > 0.082) {
+    const steady = Math.abs(lean.lateral) < 0.24 && Math.abs(lean.forward) < 0.2;
+    const aligned = steady && inLane(hand.blade, ball, time, 0.065);
+    hand.prepared = Math.max(0, Math.min(1, hand.prepared + (aligned ? 0.15 : -0.25)));
+  }
+  const sideways = Math.max(0, 1 - Math.abs(lean.forward) / 0.37);
+  const neutral = Math.max(0, Math.min(1, (target.z + 0.44) / 0.07));
+  return hand.prepared * Math.tanh(lean.lateral * 3) * sideways * neutral;
+}
+
+function updateTouch(hand: RallyHand, ball: BallState | undefined, time: number): void {
+  const brush = ball && time <= 0.25 ? sideBrush(hand, ball, time) : 0;
+  // Carry a slowing wrist through contact. Follow a reversal immediately.
+  const easing = brush * hand.touch >= 0 && Math.abs(brush) < Math.abs(hand.touch);
+  const hold = ball && time < 0.09 && time > 0 && easing && hand.paddle.lean.forward < 0.18;
+  const rate = !ball || time > 0.25 ? 0.22 : hold ? 0.035 : 0.72;
+  hand.touch += (brush - hand.touch) * rate;
+  if (Math.abs(hand.touch) < 0.0001)
+    hand.touch = 0;
+}
+
+// Soften the block as the brush adds speed. Off-centre contact transfers
+// less energy, so leave more support towards the rim.
+function touchAdjustment(hand: RallyHand, player: PlayerState, ball: BallState): number {
+  if (!hand.touch)
+    return 0;
+  const { paddle, blade } = hand;
+  const x = paddle.pose.position.x + player.position.x + paddle.assist.x;
+  const offset = Math.min(1, Math.abs(x - ball.position.x) / 0.08);
+  const swing = Math.min(1.7, Math.abs(x - blade.position.x) * SIMULATION_HZ);
+  const front = Math.max(0, READY_DEPTH - player.position.z);
+  const back = Math.max(0, player.position.z - READY_DEPTH);
+  const cushion = 0.018 +
+    0.34 * swing +
+    1.04 * front +
+    2.8 * back * (FOOTWORK.far - player.position.z);
+  return (0.72 * offset ** 2 - cushion) * Math.abs(hand.touch);
+}
+
 function block(
   hand: RallyHand,
   player: PlayerState,
@@ -101,7 +150,10 @@ function block(
   // Wrist lean already follows recent forward speed. Carry a slowing push
   // through the last few ticks, even when the feet are moving backwards.
   const carry = Math.max(0, paddle.lean.forward * LEAN_SPEED);
-  const target = blockSpeed(player, ready, carry);
+  const target = Math.max(
+    0,
+    blockSpeed(player, ready, carry) + touchAdjustment(hand, player, ball),
+  );
   const ramp = 0.27 + 0.09 * Math.max(0, player.velocity.z);
   hand.blockSpeed = Math.min(target, Math.max(hand.blockSpeed, speed) + ramp);
   if (!hand.blockSpeed)
@@ -147,6 +199,7 @@ export function stepRallyHand(
   const shoulder = -0.4 * Math.sin(player.yaw);
   const receiving = ball && time < KEEP_FACE_SECONDS && inLane(hand.blade, ball, time, REACH_LIMIT);
   stepPaddle(paddle, motion, player, shoulder, receiving);
+  updateTouch(hand, controls.block && motion && paddle.turnSpeed === 0 ? ball : undefined, time);
   const { x, z } = paddle.pose.position;
   const room = Math.max(0, forwardReach(x, shoulder) + z);
   if (controls.block && motion && ball && time <= 0.3)
@@ -155,6 +208,10 @@ export function stepRallyHand(
   hand.extensionStep = hand.extension - previousExtension;
   const blade = placePaddle(paddle.pose, player.position);
   blade.position.z -= hand.extension;
+  // A falling ball from deeper in the court needs a smaller angle.
+  const depth = player.position.z - READY_DEPTH;
+  blade.yaw -= (0.155 - 0.13 * depth) * hand.touch;
+  blade.pitch -= (0.012 + 0.26 * Math.min(0, depth)) * Math.abs(hand.touch);
   stepReach(
     paddle.assist,
     { from: hand.blade, to: blade },

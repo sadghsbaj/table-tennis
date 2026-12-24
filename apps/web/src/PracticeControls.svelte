@@ -320,14 +320,15 @@
           />
         </label>
         <div class="tips">
-          {#if rally}
-            <b>Rally</b> Hold steady to block. Follow the wider returns with your mouse. Push
-            forward for pace.
+          {#if block}
+            <b>Short angle</b> Line up the block early. Just before contact, brush sideways with
+            almost no forward push.
           {/if}
-          <b>Stance</b> Tap Q or E to turn your shoulders and view. Tap the opposite key to square
-          up. Aim with the mouse. <b>Sidespin</b> Push diagonally to brush across the ball. A faster
-          sideways stroke adds more spin. Contact is automatic. <b>Shortcuts</b> Space pauses the
-          ball. R restarts practice. Esc releases the mouse.
+          <b>Power</b> Draw back a little, then flick forward through contact for topspin. Too much
+          speed can send the ball long. <b>Sidespin</b> Push diagonally. A faster sideways stroke
+          adds more spin. <b>Stance</b> Tap Q or E to turn your shoulders and view. Tap the opposite
+          key to square up. <b>Shortcuts</b> Space pauses the ball. R restarts practice. Esc
+          releases the mouse.
         </div>
         <button class="trace" onclick={saveTrace}>Save last 10 attempts · JSON</button>
       </section>
@@ -335,7 +336,8 @@
       <p role="status">Mouse capture blocked. Click to retry.</p>
     {:else if rally && !started}
       <p class="guide">
-        {block ? "Hold steady to block. " : ""}Push forward to drive. Brush diagonally for spin.
+        {block ? "Hold steady to block. Brush sideways for a short angle. " : ""}Flick forward for
+        power. Push diagonally for spin.
       </p>
     {/if}
   {/if}

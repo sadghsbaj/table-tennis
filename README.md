@@ -12,6 +12,13 @@ paddle steady for the first block. Follow the next ball with your mouse.
 Push forward for pace or brush diagonally for sidespin. No click is needed
 at contact. Let the mouse rest after a drive to recover towards centre.
 
+- **Short angle** — With **Soft block** on, line up early. Just before
+  contact, make a small swipe parallel to the net with almost no forward
+  push. A reach from out of position gives you less angle.
+- **Power drive** — Draw back a little and flick forward through contact.
+  The blade closes and brushes up to add topspin. Too much pace still
+  sends the ball long.
+
 The [training partner](specs/plans/008-training-rally.md) starts close to
 centre and then mixes in wider shots. **Returns** counts your shots that
 land on the other half. After a miss, check which way the ball passed

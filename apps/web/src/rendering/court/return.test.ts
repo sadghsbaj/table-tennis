@@ -191,6 +191,30 @@ test(
   },
 );
 
+test.each([-1, 1])("a short sideways brush clears the net and lands wide on side %i", (
+  direction: number,
+) => {
+  for (const flip of [false, true]) {
+    const input = new InputBuffer();
+    if (flip)
+      input.push({ kind: "flip", time: 50 });
+    for (let tick = 168; tick < 176; tick++)
+      input.push({
+        kind: "motion",
+        time: (tick + 0.5) * 1000 / SIMULATION_HZ,
+        dx: direction * 8,
+        dy: 0,
+      });
+    const { contacts } = playFeed(input, 60);
+    const landing = contacts.at(2);
+    if (landing?.kind !== "table")
+      throw new Error("Missing clean drop shot");
+    expect(landing.point.x * direction).toBeGreaterThan(0.5);
+    expect(-landing.point.z).toBeGreaterThan(0);
+    expect(-landing.point.z).toBeLessThan(0.25);
+  }
+});
+
 test("a fast flick lifts the rubber and drives a topspin ball inside the end line", () => {
   for (const face of ["forehand", "backhand"] as const) {
     const reference = replay(120, 140, face);
