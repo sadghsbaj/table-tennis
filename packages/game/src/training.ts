@@ -1,0 +1,143 @@
+import { missedTable, stepCourtFlight, type CourtContact } from "./bounce";
+import { createBallMachine, stepBallMachine, type BallMachine } from "./machine";
+import { recoverPaddle, type PaddlePose } from "./paddle";
+import { partnerPose, planCounter, type Counter } from "./partner";
+import { stepRallyHand, type RallyControls, type RallyHand } from "./rally";
+import { BALL, SIMULATION_HZ } from "./world";
+import type { TickInput } from "./input";
+import type { PaddleSweep } from "./paddle-contact";
+import type { PlayerState } from "./state";
+
+type Outcome = "Miss" | "Too short" | "Net" | "Long" | "Wide" | "Winner" | "Double bounce";
+
+export interface Training extends BallMachine {
+  partner: PaddlePose;
+  counter: Counter | undefined;
+  bounced: boolean;
+  returns: number;
+  best: number;
+  outcome: Outcome | undefined;
+  restartAt: number;
+  recoveryAt: number | undefined;
+}
+
+export function createTraining(): Training {
+  const feed = createBallMachine();
+  return {
+    ...feed,
+    partner: partnerPose(undefined, feed.age),
+    counter: undefined,
+    bounced: false,
+    returns: 0,
+    best: 0,
+    outcome: undefined,
+    restartAt: 0,
+    recoveryAt: undefined,
+  };
+}
+
+function finish(state: Training, outcome: Outcome): void {
+  state.outcome = outcome;
+  state.recoveryAt = state.age + 12;
+  state.restartAt = state.age + Math.round(0.65 * SIMULATION_HZ);
+}
+
+// Allow the follow-through, then bring an idle hand back to centre. A new
+// gesture takes priority for the entire return, even after the mouse stops.
+export function stepTrainingHand(
+  state: Training,
+  hand: RallyHand,
+  player: PlayerState,
+  controls: RallyControls,
+  input?: TickInput,
+): PaddlePose {
+  if (state.recoveryAt !== undefined && state.age >= state.recoveryAt && input) {
+    const { right, forward, flip } = input.paddle;
+    if (right || forward || flip || state.age - state.recoveryAt > 60)
+      state.recoveryAt = undefined;
+    else
+      recoverPaddle(hand.paddle);
+  }
+  const live = state.age >= 0 && !state.struck && !state.outcome;
+  return stepRallyHand(hand, player, controls, input, live ? state.ball : undefined);
+}
+
+function land(state: Training, z: number): void {
+  if (state.bounced)
+    return finish(state, state.struck ? "Winner" : "Double bounce");
+  const away = z < 0;
+  if (away !== state.struck)
+    return finish(state, state.struck ? "Too short" : "Winner");
+  state.bounced = true;
+  if (state.struck) {
+    state.returns++;
+    state.best = Math.max(state.best, state.returns);
+  }
+}
+
+function strike(state: Training): void {
+  state.struck = !state.struck;
+  state.bounced = false;
+  if (state.struck) {
+    state.recoveryAt = state.age + 21;
+    state.counter = planCounter(state.ball, state.partner, state.age, state.returns, state.feed);
+  }
+}
+
+function observe(state: Training, hit: CourtContact): void {
+  if (hit.kind === "paddle")
+    strike(state);
+  else if (hit.kind === "table" || hit.kind === "edge")
+    land(state, hit.point.z);
+  else if (hit.kind === "side")
+    finish(state, state.struck ? "Wide" : "Winner");
+  else {
+    const speed = hit.outgoing.velocity.z;
+    const through = state.struck ? speed < -0.5 : speed > 0.5;
+    if (!through)
+      finish(state, state.struck ? "Net" : "Winner");
+  }
+}
+
+function checkMiss(state: Training): void {
+  const ball = state.ball.position;
+  const miss = !state.bounced && missedTable(ball);
+  if (miss) {
+    const reason = miss === "long" ? "Long" : "Wide";
+    return finish(state, state.struck ? reason : "Winner");
+  }
+  if (ball.y <= BALL.radius || ball.z > 2.45 || ball.z < -2.05) {
+    // A drive can pass the partner while still above table height.
+    const result = state.bounced ? "Winner" : "Long";
+    finish(state, state.struck ? result : "Miss");
+  }
+}
+
+/** Play one ball until the rally actually ends. Only the receiver can hit,
+ * and only after the first bounce on the receiving half. */
+export function stepTraining(state: Training, player?: PaddleSweep): CourtContact[] {
+  if (state.age < 0) {
+    state.partner = partnerPose(undefined, state.age + 1);
+    return stepBallMachine(state);
+  }
+  if (state.outcome && state.age >= state.restartAt) {
+    Object.assign(state, createTraining(), { feed: state.feed + 1, best: state.best });
+    return [];
+  }
+  const from = state.partner;
+  state.age++;
+  state.partner = partnerPose(state.counter, state.age);
+  if (state.ball.position.y <= BALL.radius)
+    return [];
+  const opponent = state.counter ? { from, to: state.partner } : undefined;
+  const receiver = state.struck ? opponent : player;
+  const paddle = state.bounced && !state.outcome ? receiver : undefined;
+  const hits = stepCourtFlight(state.ball, "air", paddle);
+  for (const hit of hits) {
+    if (!state.outcome)
+      observe(state, hit);
+  }
+  if (!state.outcome)
+    checkMiss(state);
+  return hits;
+}

@@ -18,8 +18,8 @@ small steps and review the feel of each change before adding another mechanic.
    independently of rendering. Review the same shots in the hall.
 4. **One return.** Repeat a [slow central feed](006-one-return.md). Try the [mouse controls](../design/gameplay.md)
    before adding wide feeds and footwork. Check whether players understand misses.
-5. **Rally.** Add a bot, a point decision and a quick restart. Play a complete
-   singles game before adding a partner, doubles positioning or more shot types.
+5. **Rally.** Keep one ball in play against a [training partner](008-training-rally.md).
+   Then add serves, scoring and a complete singles game before doubles positioning.
 
 ## Later networking experiment
 

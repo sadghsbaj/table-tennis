@@ -14,11 +14,14 @@
 
   let { mode }: { mode: ViewMode } = $props();
   const character = $derived(mode === "character");
-  const machine = $derived(mode === "machine");
+  const rally = $derived(mode === "rally");
+  const machine = $derived(mode === "machine" || rally);
   const title = $derived(
-    machine ? "Ball machine" : mode === "flight" ? "Ball flight" : "Table Tennis",
+    rally ? "Rally" : machine ? "Ball machine" : mode === "flight" ? "Ball flight" : "Table Tennis",
   );
   let feed = $state(1);
+  let returns = $state(0);
+  let best = $state(0);
   let playerX = $state(0);
   let playerZ = $state(0);
   let manual = $state(false);
@@ -54,7 +57,9 @@
         canvas,
         meter,
         mode,
-        (next, hit, outcome) => {
+        (next, hit, outcome, training) => {
+          returns = training?.returns ?? 0;
+          best = training?.best ?? 0;
           feed = next;
           shot = hit;
           result = outcome;
@@ -83,7 +88,9 @@
   <canvas
     bind:this={canvas}
     hidden={!!message}
-    aria-label={character ? "Player model" : machine ? "Ball machine practice" : "Table tennis court"}
+    aria-label={character
+      ? "Player model"
+      : rally ? "Rally practice" : machine ? "Ball machine practice" : "Table tennis court"}
   ></canvas>
   <header class={{ flight: mode === "flight", home: mode === "court" }}>
     <h1 class="glass" aria-label={title}>
@@ -95,14 +102,24 @@
       </svg>
       <span class="title">{title}</span>
     </h1>
-    {#if mode === "court"}
-      <a class="glass practice" href="#machine" aria-label="Ball machine" title="Ball machine">
+    {#if mode === "court" || mode === "machine"}
+      <a class="glass practice" href="#rally" aria-label="Rally" title="Rally">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 8h17l-4-4M21 16H4l4 4" />
+        </svg>
+        <span>Rally</span>
+      </a>
+    {/if}
+    {#if mode === "court" || rally}
+      <a class="glass" href="#machine" aria-label="Ball machine" title="Ball machine">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 13h16v7H4zM3 8h18l-3 5H6zM7 5V4m5 1V3m5 2V4" />
           <circle cx="12" cy="16.5" r="1.5" />
         </svg>
         <span>Ball machine</span>
       </a>
+    {/if}
+    {#if mode === "court"}
       <a class="glass" href="#flight" aria-label="Ball flight">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M2 17Q9 -3 18 10" stroke-dasharray="2 3" />
@@ -179,13 +196,21 @@
       <PracticeControls
         {canvas}
         practice={viewer.practice}
+        {rally}
         {feed}
         {playerX}
         {playerZ}
         {manual}
         {facing}
       />
-      {#if shot}
+      {#if rally}
+        <output class="glass score" aria-label="Rally score">
+          <strong>Returns {returns}</strong> <span>Best {best}</span>
+          {#if result}
+            <b>{result}</b>
+          {/if}
+        </output>
+      {:else if shot}
         <output class="glass" aria-label="Last shot">
           <strong>Last hit</strong>
           {shot.rim ? "Rim" : shot.offset < 0.45 ? "Centre" : "Off-centre"}
@@ -317,7 +342,16 @@
   }
 
   @media (max-width: 28rem) {
-    .court:not(.machine) .title, .practice span {
+    .court:not(.machine) .title, .practice span, .machine a span {
+      display: none;
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .machine a span {
+      display: none;
+    }
+    .home h1 {
       display: none;
     }
   }
@@ -360,6 +394,11 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
+  }
+
+  .score b {
+    padding-left: 0.6rem;
+    border-left: 1px solid #ffffff40;
   }
 
   output strong {

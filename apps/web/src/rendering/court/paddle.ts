@@ -12,7 +12,7 @@ import {
 import { contactShadow } from "./contact-shadow";
 import { box, finish } from "./model";
 
-function blade(parent: Group): void {
+function blade(parent: Group, partner: boolean): void {
   const { radius, thickness, stretch, rubberRadius, rubberThickness } = BLADE;
   const ply = new CylinderGeometry(radius, radius, thickness, 64);
   const core = new Mesh(ply, finish(0xffcd85));
@@ -21,13 +21,14 @@ function blade(parent: Group): void {
   parent.add(core);
   const sheet = new CylinderGeometry(rubberRadius, rubberRadius, rubberThickness, 64);
   for (const side of [-1, 1]) {
-    const rubber = finish(side > 0 ? 0xf22939 : 0x15233c, 0.83);
+    const red = side > 0 !== partner;
+    const rubber = finish(red ? 0xf22939 : 0x15233c, 0.83);
     const face = new Mesh(sheet, rubber);
     face.rotation.x = Math.PI / 2;
     face.position.z = side * (thickness + rubberThickness) / 2;
     face.scale.z = stretch;
     parent.add(face);
-    const ink = finish(side > 0 ? 0xb41a2e : 0x344862);
+    const ink = finish(red ? 0xb41a2e : partner ? 0x46dfce : 0x344862);
     for (const i of [-1, 0, 1])
       box(
         parent,
@@ -84,9 +85,9 @@ export function poseBlade(
   );
 }
 
-export function createPracticePaddle(parent: Object3D): DrawPaddle {
+export function createPracticePaddle(parent: Object3D, partner = false): DrawPaddle {
   const paddle = new Group();
-  blade(paddle);
+  blade(paddle, partner);
   handle(paddle);
   // The hall bakes its shadow map once. Keep the moving blade out of it.
   paddle.traverse((part) => part.castShadow = false);

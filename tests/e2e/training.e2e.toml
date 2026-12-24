@@ -1,0 +1,163 @@
+name = "Drive across court and keep the same ball in play"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "click"
+selector = "a[href='#rally']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Rally practice'][data-engine]"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "button.control"
+text = "Play rally"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer.active"
+
+# Drive the actual viewer with a diagonal opening stroke, then let the hand
+# recover for the next block. Keep each frame within the fixed clock's cap.
+[[steps]]
+action = "eval"
+expr = """
+const court = document.querySelector("canvas");
+const base = Math.ceil(performance.now()) + 1000;
+const raf = requestAnimationFrame.bind(window);
+let frame;
+window.elapsed = 0;
+window.target = 0;
+window.requestAnimationFrame = fn => raf(now => {
+  if (frame !== now) window.elapsed = Math.min(elapsed + 75, target);
+  frame = now;
+  fn(base + elapsed);
+});
+function move(tick, dx, dy) {
+  const event = new PointerEvent("pointermove", {
+    pointerType: "mouse", movementX: dx, movementY: dy
+  });
+  Object.defineProperty(event, "timeStamp", {value: base + (tick + 0.5) * 1000 / 120});
+  court.dispatchEvent(event);
+}
+requestAnimationFrame(() => {
+  window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyR"}));
+  move(1, 0, 110);
+  for (let k = 165; k < 189; k++) move(k, k >= 171 && k < 180 ? 16 : 0, -32);
+  requestAnimationFrame(() => window.target = 2500);
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 2500 && document.querySelector('.score strong').textContent === 'Returns 1'"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "eval"
+expr = "window.target = 4500; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 4500 && document.querySelector('.score strong').textContent === 'Returns 1'"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "eval"
+expr = "window.target = 7500; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 7500 && document.querySelector('.score strong').textContent === 'Returns 3'"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".count"
+text = "Run 01"
+
+[[steps]]
+action = "screenshot"
+out = "exchange.png"
+
+# The fourth return invites a step. Miss it and watch the next run start.
+[[steps]]
+action = "eval"
+expr = "window.target = 11200; true"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".count"
+text = "Run 02"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".score span"
+text = "Best 4"
+
+[[steps]]
+action = "press"
+key = "r"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".count"
+text = "Run 01"
+
+[[steps]]
+action = "eval"
+expr = "document.exitPointerLock(); true"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "button.control"
+text = "Resume rally"
+
+[[steps]]
+action = "eval"
+expr = "window.target = 14200; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 14200 && document.querySelector('.score strong').textContent === 'Returns 0'"
+
+[[steps]]
+action = "viewport"
+width = 320
+height = 568
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

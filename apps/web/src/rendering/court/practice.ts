@@ -3,11 +3,15 @@ import {
   createBallMachine,
   createGameState,
   createRallyHand,
+  createTraining,
   SIMULATION_HZ,
   stepBallMachine,
   stepRallyHand,
+  stepTraining,
+  stepTrainingHand,
   type PlayerState,
   type RallyControls,
+  type Training,
 } from "@table-tennis/game";
 
 import { createFixedStepClock } from "../../fixed-step";
@@ -34,6 +38,7 @@ type Draw = (
   ready: number,
   feed: number,
   log: PracticeLog,
+  training?: Training,
 ) => void;
 
 export type DrawPlayer = (x: number, z: number, manual: boolean, facing: number) => void;
@@ -51,6 +56,7 @@ export function createPractice(
   drawPaddle?: DrawPaddle,
   drawPlayer?: DrawPlayer,
   controls: RallyControls = { block: true },
+  drawPartner?: DrawPaddle,
 ): Practice {
   const log = new PracticeLog();
   let alternate = false;
@@ -61,7 +67,9 @@ export function createPractice(
   let hand = createRallyHand(player);
   let current = hand.blade;
   let previous = current;
-  let machine = createBallMachine();
+  const training = drawPartner ? createTraining() : undefined;
+  let previousPartner = training?.partner;
+  const machine = training ?? createBallMachine();
   const loadTicks = -machine.age;
   let track = recordFlight(machine.ball);
   let clock = createFixedStepClock(step, skip);
@@ -73,6 +81,7 @@ export function createPractice(
   }
 
   function rememberPose(): void {
+    previousPartner = training?.partner;
     previous = current;
     Object.assign(previousFeet, player.position);
     previousYaw = player.yaw;
@@ -82,6 +91,10 @@ export function createPractice(
     rememberPose();
     const sample = input?.step(endMs);
     log.sample(machine, player, hand, controls, alternate, !!rehearsal, sample);
+    if (training && !rehearsal) {
+      current = stepTrainingHand(training, hand, player, controls, sample);
+      return;
+    }
     const live = sample && !rehearsal && machine.age >= 0 && !machine.struck;
     current = stepRallyHand(hand, player, controls, sample, live ? machine.ball : undefined);
   }
@@ -89,8 +102,14 @@ export function createPractice(
   function step(endMs: number): void {
     move(endMs);
     const feed = machine.feed;
-    const hits = stepBallMachine(machine, { from: previous, to: current }, alternate);
-    if (feed !== machine.feed)
+    const outgoing = machine.struck;
+    const sweep = { from: previous, to: current };
+    const hits = training
+      ? stepTraining(training, sweep)
+      : stepBallMachine(machine, sweep, alternate);
+    if (training)
+      log.result(training.outcome ?? (training.struck && training.bounced ? "In" : ""));
+    if (feed !== machine.feed || outgoing && !machine.struck)
       log.next();
     log.observe(machine, hand, player);
     if (feed !== machine.feed || machine.age === 0)
@@ -101,10 +120,23 @@ export function createPractice(
     for (const hit of hits)
       track.contact(hit, end - 1 / SIMULATION_HZ + hit.time);
     track.record(machine.ball, end);
+    if (training)
+      trimHistory();
+  }
+
+  function trimHistory(): void {
+    // A rally has no fixed end time. Only interpolate the current tick
+    // and retain a short impact history for the net response.
+    if (track.samples.length > 16)
+      track.samples.splice(0, track.samples.length - 8);
+    if (track.contacts.length > 8)
+      track.contacts.shift();
   }
 
   function displayPlayer(alpha: number): void {
     drawPaddle?.(previous, current, alpha);
+    if (training && previousPartner)
+      drawPartner?.(previousPartner, training.partner, alpha);
     drawPlayer?.(
       previousFeet.x + (player.position.x - previousFeet.x) * alpha,
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
@@ -117,7 +149,7 @@ export function createPractice(
     displayPlayer(alpha);
     const age = machine.age - 1 + alpha;
     const ready = age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
-    draw(track, Math.max(0, age / SIMULATION_HZ), ready, machine.feed, log);
+    draw(track, Math.max(0, age / SIMULATION_HZ), ready, machine.feed, log, training);
   }
 
   display(0);
@@ -157,8 +189,11 @@ export function createPractice(
       player = practicePlayer();
       hand = createRallyHand(player);
       current = hand.blade;
+      if (training)
+        Object.assign(training, createTraining(), { best: training.best });
+      else
+        Object.assign(machine, createBallMachine());
       rememberPose();
-      machine = createBallMachine();
       track = recordFlight(machine.ball);
       clock = createFixedStepClock(step, skip);
       rehearsal = undefined;

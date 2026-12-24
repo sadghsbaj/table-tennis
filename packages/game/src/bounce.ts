@@ -7,6 +7,7 @@ import type { BallState } from "./state";
 
 const TICK = 1 / SIMULATION_HZ;
 const INERTIA_RATIO = 2 / 3; // I / (m r²) for a thin spherical shell
+const RUBBER_ELASTICITY = 0.22;
 
 // Restitution and friction. Only the table is calibrated against a drop test.
 const materials = {
@@ -49,9 +50,51 @@ function rubberLip(hit: PaddleCollision, axis: Vector3): { normal: Vector3; grip
   return { normal: { x: x / length, y: y / length, z: z / length }, grip };
 }
 
+function centreRestitution(speed: number): number {
+  return 0.86 - 0.012 * Math.min(speed, 15);
+}
+
 function bladeMaterial(hit: PaddleCollision, speed: number, grip: number): typeof materials.table {
-  const face = 0.86 - 0.012 * Math.min(speed, 15) - 0.17 * hit.offset ** 2;
+  const face = centreRestitution(speed) - 0.17 * hit.offset ** 2;
   return { restitution: 0.5 + grip * (face - 0.5), friction: 0.3 + grip * 0.5 };
+}
+
+// Invert the same impulse law for a planned centre contact on grippy rubber.
+// The sweep still has to meet the live ball and satisfy the friction limit.
+export function planCentreHit(ball: BallState, velocity: Vector3, topspin: number): {
+    normal: Vector3;
+    speed: Vector3;
+  }
+  | undefined {
+  const change = subtract(velocity, ball.velocity);
+  if (change.z < 1)
+    return;
+  // change × normal gives the angular impulse. The component parallel to
+  // change must vanish, so the two requested spin components fix the third.
+  const scale = BALL.radius * INERTIA_RATIO;
+  const x = (topspin - ball.angularVelocity.x) * scale;
+  const y = -ball.angularVelocity.y * scale;
+  const z = -(x * change.x + y * change.y) / change.z;
+  const squared = dot(change, change);
+  const across = cross({ x, y, z }, change);
+  const along = Math.sqrt(squared - dot(across, across) / squared);
+  if (!(along > 0))
+    return;
+  const normal = {
+    x: (across.x + along * change.x) / squared,
+    y: (across.y + along * change.y) / squared,
+    z: (across.z + along * change.z) / squared,
+  };
+  let closing = along / 2;
+  for (let i = 0; i < 4; i++)
+    closing = along / (1 + centreRestitution(closing));
+  const grip = INERTIA_RATIO / (1 + INERTIA_RATIO) * (1 + RUBBER_ELASTICITY);
+  const turn = cross(normal, ball.angularVelocity);
+  function component(axis: keyof Vector3): number {
+    const tangent = change[axis] - along * normal[axis];
+    return ball.velocity[axis] + closing * normal[axis] + BALL.radius * turn[axis] + tangent / grip;
+  }
+  return { normal, speed: { x: component("x"), y: component("y"), z: component("z") } };
 }
 
 function rebound(ball: BallState, hit: Hit): void {
@@ -85,7 +128,7 @@ function applyImpulse(ball: BallState, hit: Hit, n: Vector3, grip: number): void
   const speed = Math.hypot(slip.x, slip.y, slip.z);
   const sticking = INERTIA_RATIO / (1 + INERTIA_RATIO);
   // Grippy rubber can reverse some slip. Sliding still limits the impulse.
-  const elastic = 1 + 0.22 * grip;
+  const elastic = 1 + RUBBER_ELASTICITY * grip;
   const fraction = speed === 0 ? 0 : Math.min(friction * normalChange / speed, sticking * elastic);
   v.x += normalChange * n.x - fraction * slip.x;
   v.y += normalChange * n.y - fraction * slip.y;

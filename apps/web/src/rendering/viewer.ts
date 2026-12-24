@@ -9,7 +9,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { CourtContact } from "@table-tennis/game";
+import type { CourtContact, Training } from "@table-tennis/game";
 
 import type { FrameMeter } from "../frame-rate";
 
@@ -28,7 +28,7 @@ import { createTable } from "./court/table";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
 
-export type ViewMode = "court" | "character" | "flight" | "machine";
+export type ViewMode = "court" | "character" | "flight" | "machine" | "rally";
 
 export interface SceneViewer {
   flight?: FlightPreview;
@@ -58,7 +58,7 @@ function setupCamera(
   canvas: HTMLCanvasElement,
   mode: ViewMode,
 ): OrbitControls | undefined {
-  if (mode === "machine")
+  if (mode === "machine" || mode === "rally")
     return;
   const orbit = new OrbitControls(camera, canvas);
   const character = mode === "character";
@@ -98,7 +98,7 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 }
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
-  if (mode === "machine") {
+  if (mode === "machine" || mode === "rally") {
     // Keep the far launch visible from the back line
     // on wide displays. Leave room below the hand for the controls.
     return Math.max(0.41, 0.75 / camera.aspect, 0.28 / Math.max(0.4, 1 - 174 / height));
@@ -114,7 +114,12 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
 }
 
 export type PracticeHit = Extract<CourtContact, { kind: "paddle" }>;
-type OnFeed = (feed: number, last: PracticeHit | undefined, result: string) => void;
+type OnFeed = (
+  feed: number,
+  last: PracticeHit | undefined,
+  result: string,
+  training?: Training,
+) => void;
 
 function practiceHit(contacts: readonly CourtContact[], time: number): PracticeHit | undefined {
   return contacts.find(
@@ -126,35 +131,42 @@ function practiceResult(feed: number, previous: string, miss: string): string {
   return miss || (feed === 1 ? "" : previous);
 }
 
-function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Practice {
-  const signal = createLauncher(scene);
+function setupPractice(
+  scene: Scene,
+  onFeed: OnFeed,
+  rally: boolean,
+  drawPlayer: DrawPlayer,
+): Practice {
+  const signal = rally ? undefined : createLauncher(scene);
   const showBall = createCourtBall(scene);
   const showNet = createNetMotion(scene);
+  const partner = rally ? createPracticePaddle(scene, true) : undefined;
   let currentFeed = 0;
   let last: PracticeHit | undefined;
   let result = "";
-  return createPractice(
-    (path, time, ready, feed, log) => {
-      signal(ready);
-      const position = showBall(path, time);
-      showNet(path, time);
-      const contact = practiceHit(path.contacts, time);
-      const hit = log.tracking ? contact : undefined;
-      const next = hit ?? (feed === 1 || log.miss ? undefined : last);
-      const label = hit
-        ? returnResult(path.contacts, hit, time, position)
-        : practiceResult(feed, result, log.miss);
-      log.result(hit ? label : log.miss);
-      if (currentFeed !== feed || next !== last || result !== label) {
-        currentFeed = feed;
-        last = next;
-        result = label;
-        onFeed(feed, last, result);
-      }
-    },
-    createPracticePaddle(scene),
-    drawPlayer,
-  );
+  const draw: Parameters<typeof createPractice>[0] = (path, time, ready, feed, log, training) => {
+    signal?.(ready);
+    const position = showBall(path, time);
+    showNet(path, time);
+    if (training) {
+      onFeed(feed, undefined, training.outcome ?? "", training);
+      return;
+    }
+    const contact = practiceHit(path.contacts, time);
+    const hit = log.tracking ? contact : undefined;
+    const next = hit ?? (feed === 1 || log.miss ? undefined : last);
+    const label = hit
+      ? returnResult(path.contacts, hit, time, position)
+      : practiceResult(feed, result, log.miss);
+    log.result(hit ? label : log.miss);
+    if (currentFeed !== feed || next !== last || result !== label) {
+      currentFeed = feed;
+      last = next;
+      result = label;
+      onFeed(feed, last, result);
+    }
+  };
+  return createPractice(draw, createPracticePaddle(scene), drawPlayer, { block: true }, partner);
 }
 
 export function mountViewer(
@@ -253,19 +265,24 @@ export function mountViewer(
       scene.add(new HemisphereLight(0xe5f2ff, 0xffdebc, 1.94));
       scene.add(createHall());
       scene.add(createTable());
-      if (mode === "machine")
-        practice = setupPractice(scene, onFeed, (x, z, manual, facing) => {
-          // Orbit with the shoulders around the ready hand. Looking down
-          // separates the bounce from the rubber without chasing the mouse.
-          const radius = 1.51;
-          camera.rotation.set(-0.522, facing, 0, "YXZ");
-          camera.position.set(
-            x + radius * Math.sin(facing),
-            2.28,
-            z - 0.33 + radius * Math.cos(facing),
-          );
-          onMove(x, z, manual, facing);
-        });
+      if (mode === "machine" || mode === "rally")
+        practice = setupPractice(
+          scene,
+          onFeed,
+          mode === "rally",
+          (x, z, manual, facing) => {
+            // Orbit with the shoulders around the ready hand. Looking down
+            // separates the bounce from the rubber without chasing the mouse.
+            const radius = 1.51;
+            camera.rotation.set(-0.522, facing, 0, "YXZ");
+            camera.position.set(
+              x + radius * Math.sin(facing),
+              2.28,
+              z - 0.33 + radius * Math.cos(facing),
+            );
+            onMove(x, z, manual, facing);
+          },
+        );
       else if (mode === "flight")
         flight = createFlightPreview(scene);
       else

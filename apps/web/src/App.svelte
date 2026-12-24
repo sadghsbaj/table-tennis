@@ -13,7 +13,9 @@
 {:else}
   {#key route}
     <Viewer
-      mode={scene === "character" || scene === "flight" || scene === "machine" ? scene : "court"}
+      mode={scene === "character" || scene === "flight" || scene === "machine" || scene === "rally"
+        ? scene
+        : "court"}
     />
   {/key}
 {/if}

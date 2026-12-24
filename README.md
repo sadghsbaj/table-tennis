@@ -3,7 +3,23 @@
 A browser table tennis game in early development. The first WebGL 2 court
 opens in an inspection view. Drag to orbit, scroll or pinch to zoom, and use
 **Reset** to return to the starting angle. The paddle and ball on the table
-are stationary props for scale. Rallies come later.
+are stationary props for scale.
+
+## Play a rally
+
+Open **Rally** or go to `/#rally` and click **Play rally**. Keep the
+paddle steady for the first block. Follow the next ball with your mouse.
+Push forward for pace or brush diagonally for sidespin. No click is needed
+at contact. Let the mouse rest after a drive to recover towards centre.
+
+The [training partner](specs/plans/008-training-rally.md) starts close to
+centre and then mixes in wider shots. **Returns** counts your shots that
+land on the other half. A miss ends the run and the next ball comes
+automatically. **Best** lasts until you leave the view.
+
+Use the same movement and paddle controls as the ball machine below.
+**Space** pauses for rehearsal, **R** restarts, and **Esc** releases the
+mouse and pauses the rally. Click **Resume rally** to continue.
 
 ## Try the ball machine
 

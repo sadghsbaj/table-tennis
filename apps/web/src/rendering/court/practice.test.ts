@@ -261,3 +261,52 @@ test(
     expect(view.ready).toBeGreaterThan(0);
   },
 );
+
+test(
+  "the same exchange renders identically at different frame rates with bounded history",
+  () => {
+    function rally(fps: number): {
+      position: Vector3;
+      partner: Vector3;
+      returns: number;
+      samples: number;
+      contacts: number;
+    } {
+      const input = new InputBuffer();
+      const view = {
+        position: new Vector3(),
+        partner: new Vector3(),
+        returns: 0,
+        samples: 0,
+        contacts: 0,
+      };
+      const practice = createPractice(
+        (path, time, _ready, _feed, _log, match) => {
+          sampleFlight(path, time, view.position);
+          view.returns = match?.returns ?? 0;
+          view.samples = path.samples.length;
+          view.contacts = path.contacts.length;
+        },
+        undefined,
+        undefined,
+        { block: true },
+        (from, to, alpha) => view.partner.lerpVectors(from.position, to.position, alpha),
+      );
+      practice.setInput({
+        step: (time) => input.consume(time),
+        skipTo: (time) => input.skipTo(time),
+        reset: () => input.clear(),
+      });
+      for (let frame = 0; frame < 6 * fps; frame++)
+        practice.advance(1000 * frame / fps);
+      practice.advance(6000);
+      return view;
+    }
+    const reference = rally(120);
+    expect(reference.returns).toBe(3);
+    expect(reference.contacts).toBeLessThanOrEqual(8);
+    expect(reference.samples).toBeLessThanOrEqual(16);
+    for (const fps of [30, 60, 144, 240])
+      expect(rally(fps)).toEqual(reference);
+  },
+);

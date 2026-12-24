@@ -5,9 +5,10 @@
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import type { Practice } from "./rendering/court/practice";
 
-  let { canvas, practice, feed, playerX, playerZ, manual, facing }: {
+  let { canvas, practice, rally, feed, playerX, playerZ, manual, facing }: {
     canvas: HTMLCanvasElement;
     practice: Practice;
+    rally: boolean;
     feed: number;
     playerX: number;
     playerZ: number;
@@ -15,6 +16,7 @@
     facing: number;
   } = $props();
   let paused = $state(false);
+  let started = $state(false);
   let capture = $state<Capture>("idle");
   let sensitivity = $state(1);
   let settings = $state(false);
@@ -39,11 +41,15 @@
   function restart(): void {
     paused = false;
     practice.restart();
+    if (rally && capture !== "active") {
+      started = false;
+      practice.setPaused(true);
+    }
   }
 
   function updateDrill(): void {
     practice.restart({ block }, alternate);
-    if (paused)
+    if (paused || rally)
       practice.setPaused(true);
   }
 
@@ -61,19 +67,35 @@
       return;
     if (event.code === "Space" && !settings) {
       event.preventDefault();
-      toggle();
+      if (rally && capture !== "active")
+        activate();
+      else
+        toggle();
     } else if (event.code === "Escape")
       settings = false;
     else if (event.code === "KeyR")
       restart();
   }
 
+  function setCapture(state: Capture): void {
+    capture = state;
+    if (!rally)
+      return;
+    if (state === "active") {
+      started = true;
+      paused = false;
+    }
+    practice.setPaused(state !== "active");
+  }
+
   onMount(() => {
+    if (rally)
+      practice.setPaused(true);
     controls = bindControls(
       canvas,
       {
         sensitivity: () => sensitivity,
-        status: (state) => capture = state,
+        status: setCapture,
       },
     );
     practice.setInput(controls);
@@ -89,7 +111,7 @@
 <svelte:window onkeydown={shortcut} />
 
 <footer class={{ active: capture === "active" }}>
-  <span class="count">Ball {String(feed).padStart(2, "0")}</span>
+  <span class="count">{rally ? "Run" : "Ball"} {String(feed).padStart(2, "0")}</span>
   {#if capture === "active"}
     <span>
       <kbd>WASD</kbd>Move
@@ -131,23 +153,27 @@
       </svg>
       {capture === "pending"
         ? "Connecting…"
-        : capture === "denied" ? "Retry mouse" : "Control paddle"}
+        : capture === "denied"
+          ? "Retry mouse"
+          : rally ? started ? "Resume rally" : "Play rally" : "Control paddle"}
     </button>
-    <button
-      class="play"
-      aria-keyshortcuts="Space"
-      title="Pause or resume feed (Space)"
-      onclick={toggle}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        {#if paused}
-          <path d="M6 4v16l13-8z" />
-        {:else}
-          <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
-        {/if}
-      </svg>
-      {paused ? "Resume" : "Pause"}
-    </button>
+    {#if !rally}
+      <button
+        class="play"
+        aria-keyshortcuts="Space"
+        title="Pause or resume feed (Space)"
+        onclick={toggle}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {#if paused}
+            <path d="M6 4v16l13-8z" />
+          {:else}
+            <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+          {/if}
+        </svg>
+        {paused ? "Resume" : "Pause"}
+      </button>
+    {/if}
     <button aria-keyshortcuts="r" title="Restart (R)" onclick={restart}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
@@ -189,18 +215,20 @@
             bind:value={sensitivity}
           />
         </label>
-        <div class="line">
-          Feed
-          <button
-            class="feed"
-            onclick={() => {
-              alternate = !alternate;
-              updateDrill();
-            }}
-          >
-            {alternate ? "Alternate" : "Centre"} <span aria-hidden="true">⇄</span>
-          </button>
-        </div>
+        {#if !rally}
+          <div class="line">
+            Feed
+            <button
+              class="feed"
+              onclick={() => {
+                alternate = !alternate;
+                updateDrill();
+              }}
+            >
+              {alternate ? "Alternate" : "Centre"} <span aria-hidden="true">⇄</span>
+            </button>
+          </div>
+        {/if}
         <label class="line">
           Soft block
           <input
@@ -214,6 +242,10 @@
           />
         </label>
         <div class="tips">
+          {#if rally}
+            <b>Rally</b> Hold steady to block. Follow the wider returns with your mouse. Push
+            forward for pace.
+          {/if}
           <b>Stance</b> Tap Q or E to turn your shoulders and view. Tap the opposite key to square
           up. Aim with the mouse. <b>Sidespin</b> Push diagonally to brush across the ball. A faster
           sideways stroke adds more spin. Contact is automatic.
@@ -222,6 +254,10 @@
       </section>
     {:else if capture === "denied"}
       <p role="status">Mouse capture blocked. Click to retry.</p>
+    {:else if rally && !started}
+      <p class="guide">
+        {block ? "Hold steady to block. " : ""}Push forward to drive. Brush diagonally for spin.
+      </p>
     {/if}
   {/if}
 </footer>
@@ -237,6 +273,7 @@
   footer, section, p {
     position: absolute;
     bottom: var(--edge);
+    z-index: 1;
     box-sizing: border-box;
     padding: 0.45rem;
     border: 1px solid #ffffff35;
@@ -313,6 +350,19 @@
     margin: 0;
     padding: 0.8rem 1rem;
     border-radius: 1rem;
+  }
+
+  .guide {
+    right: 50%;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    padding: 0.6rem 1rem;
+    color: #e7f2ef;
+    font-size: 0.8rem;
+    font-weight: 550;
+    text-align: center;
+    white-space: normal;
+    transform: translateX(50%);
   }
 
   section {

@@ -56,12 +56,17 @@ function block(
   speed: number,
 ): void {
   const { paddle, blade } = hand;
-  const quiet = motion.forward >= -1 &&
+  // A ready block can flow into a diagonal brush. Keep the same minimum
+  // forward speed through that stroke while the ball stays in reach.
+  const ready = hand.settled >= 12;
+  const reach = -0.33 - paddle.pose.position.z;
+  const steady = motion.forward >= -1 &&
     !motion.flip &&
-    Math.abs(motion.right) < 3 &&
+    (ready || Math.abs(motion.right) < 3) &&
     paddle.turnSpeed === 0 &&
-    Math.abs(paddle.pose.position.z + 0.33) < 0.035;
-  hand.settled = quiet ? hand.settled + 1 : 0;
+    reach > -0.035 &&
+    reach < (ready ? 0.13 : 0.035);
+  hand.settled = steady ? hand.settled + 1 : 0;
   const time = approach(blade, ball);
   if (hand.settled < 12 || time > 0.068 || !inLane(blade, ball, time)) {
     hand.blockSpeed = 0;
@@ -100,7 +105,7 @@ export function stepRallyHand(
   // Turning opens the reach on one side. The wrist keeps its table-relative aim.
   const shoulder = -0.4 * Math.sin(player.yaw);
   stepPaddle(paddle, motion, player, shoulder);
-  if (controls.block && motion && ball && time <= 0.20)
+  if (controls.block && motion && ball && time <= 0.3)
     block(hand, player, ball, motion, (previousDepth - paddle.pose.position.z) * SIMULATION_HZ);
   const blade = placePaddle(paddle.pose, player.position);
   blade.position.z -= hand.extension;

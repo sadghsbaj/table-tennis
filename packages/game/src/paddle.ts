@@ -119,6 +119,11 @@ function follow(delta: number, speed: number): number {
   return Math.abs(delta) < 0.0001 ? delta : delta * speed;
 }
 
+export function recoverPaddle({ target }: PaddleState): void {
+  target.x += follow(-target.x, 0.1);
+  target.z += follow(REST.z - target.z, 0.1);
+}
+
 function aim(from: number, target: number, motion: number): number {
   // A reversal cancels travel left over from a fast flick.
   return ((target - from) * motion < 0 ? from : target) + motion;
