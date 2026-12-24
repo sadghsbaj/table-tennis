@@ -5,12 +5,13 @@
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import type { Practice } from "./rendering/court/practice";
 
-  let { canvas, practice, feed, playerX, playerZ }: {
+  let { canvas, practice, feed, playerX, playerZ, manual }: {
     canvas: HTMLCanvasElement;
     practice: Practice;
     feed: number;
     playerX: number;
     playerZ: number;
+    manual: boolean;
   } = $props();
   let paused = $state(false);
   let capture = $state<Capture>("idle");
@@ -80,7 +81,11 @@
         />
       </svg>
     </span>
-    <span><kbd>Space</kbd>{paused ? "Resume" : "Pause"}</span> <span><kbd>R</kbd>Restart</span>
+    <span>
+      <kbd>RMB</kbd>Flip <span class={{ mode: true, manual }}>{manual ? "Manual" : "Auto"}</span>
+    </span>
+    <span><kbd>Space</kbd>{paused ? "Resume" : "Pause"}</span>
+    <span class="restart"><kbd>R</kbd>Restart</span>
     <span class="release"><kbd>Esc</kbd>Release</span>
   {:else}
     <button class="control" disabled={capture === "pending"} onclick={activate}>
@@ -262,6 +267,20 @@
     stroke-width: 1;
   }
 
+  .mode {
+    width: 3.8rem;
+    height: 1.35rem;
+    border-radius: 1rem;
+    color: #d3e2ef;
+    background: #ffffff19;
+    font-size: 0.73rem;
+  }
+
+  .manual {
+    color: #112d42;
+    background: #7ef1d8;
+  }
+
   kbd {
     padding: 0.16rem 0.4rem;
     border: 1px solid #ffffff4d;
@@ -270,7 +289,7 @@
     font: inherit;
   }
 
-  @media (max-width: 43rem) {
+  @media (max-width: 53rem) {
     footer, .active {
       gap: 0.3rem;
       font-size: 0.76rem;
@@ -293,14 +312,26 @@
     }
   }
 
-  @media (max-width: 29rem) {
+  @media (max-width: 38rem) {
     .stance {
       display: none;
     }
   }
 
-  @media (max-width: 24rem) {
+  @media (max-width: 33rem) {
     .release {
+      display: none;
+    }
+  }
+
+  @media (max-width: 27rem) {
+    .restart {
+      display: none;
+    }
+  }
+
+  @media (max-width: 22rem) {
+    .mode {
       display: none;
     }
   }

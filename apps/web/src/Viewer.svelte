@@ -21,6 +21,7 @@
   let feed = $state(1);
   let playerX = $state(0);
   let playerZ = $state(0);
+  let manual = $state(false);
   let shot = $state.raw<PracticeHit>();
   let skeleton = $state(false);
   let ready = $state(true);
@@ -55,9 +56,10 @@
           feed = next;
           shot = hit;
         },
-        (x, z) => {
+        (x, z, locked) => {
           playerX = x;
           playerZ = z;
+          manual = locked;
         },
       );
       if (!viewer)
@@ -170,7 +172,7 @@
     <p role="status">{message}</p>
   {:else if machine}
     {#if viewer?.practice && canvas}
-      <PracticeControls {canvas} practice={viewer.practice} {feed} {playerX} {playerZ} />
+      <PracticeControls {canvas} practice={viewer.practice} {feed} {playerX} {playerZ} {manual} />
       {#if shot}
         <output class="glass" aria-label="Last shot">
           <strong>Last hit</strong>

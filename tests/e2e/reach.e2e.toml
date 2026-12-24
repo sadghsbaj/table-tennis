@@ -155,6 +155,58 @@ action = "expect"
 assert = "eval"
 expr = "window.foundBlade"
 
+# Switch manually and reach beyond both automatic thresholds. The feedback
+# and visible rubber must agree even after a turn could have finished.
+[[steps]]
+action = "eval"
+expr = """
+window.flip = () => court.dispatchEvent(new MouseEvent("mousedown", {button:2}));
+flip(); probe(-100, 0, 520, 445, false)
+"""
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "footer .mode"
+text = "Manual"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "eval"
+expr = "flip(); probe(200, 0, 890, 445, true)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "wait"
+ms = 300
+
+[[steps]]
+action = "eval"
+expr = "probe(0, 0, 890, 445, true)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "press"
+key = "r"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "footer .mode"
+text = "Auto"
+
 # Cross the elbow on a diagonal and check the face after a full turn could
 # have completed. Only the pullback should expose the black rubber.
 [[steps]]

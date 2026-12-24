@@ -58,6 +58,8 @@ function listenForSamples(
   function button(event: MouseEvent): void {
     if (event.button === 0)
       buffer.push({ kind: "primary", time: event.timeStamp, down: event.type === "mousedown" });
+    if (event.button === 2 && event.type === "mousedown")
+      buffer.push({ kind: "flip", time: event.timeStamp });
   }
 
   function move(event: PointerEvent): void {

@@ -178,9 +178,9 @@ contact normal, including on high-spin shots.
 
 Check the central feed with a 110-count pullback, lateral offsets from −100
 to 100 mm in 2 mm steps, stroke starts at ticks 170–194 in steps of two from
-reset, and straight pushes of 12, 16, 20 and 24 counts for 24 ticks. Of 5,158
-contacts, 205 left the blade with more than 2 m/s of lateral speed, down from
-460. The same 1,120 shots touched the rim in both runs.
+reset, and straight pushes of 12, 16, 20 and 24 counts for 24 ticks. Both
+runs produced 5,158 contacts and 1,120 rim hits. The number of shots leaving
+the blade with over 2 m/s of lateral speed fell from 460 to 205.
 
 ## 4.2.3 Block · proposed
 
@@ -211,6 +211,16 @@ to reach the short feed.
   R returns to the start. [Browser checks](../../tests/e2e/footwork.e2e.toml)
   track the end line and resting blade. [Replays](../../apps/web/src/rendering/court/return.test.ts)
   compare a moving return at 30–240 FPS.
+
+### Compare automatic and manual switching
+
+Start in Auto. Right-click once to switch away from the face currently
+visible and enter Manual. Keep the same turn animation. Further right-clicks
+reverse the selected side, even mid-turn. Steps, reaches, strokes, pause
+and recapture leave the choice intact. Restart restores Auto.
+
+Try stepping across the central feed and returning from either side. Check
+the same sideways reach with both modes in the [browser test](../../tests/e2e/reach.e2e.toml).
 
 ## Follow-up playtests
 

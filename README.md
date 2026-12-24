@@ -18,8 +18,11 @@ launcher. Every 2.25 seconds it sends the same slow ball down the centre.
   tap left to line up the resting blade with the central feed.
 - Push straight ahead or angle your push left or right to aim with either
   face. Pull back or pause briefly and move sideways to switch again.
+- **Right-click** to flip the paddle and take manual control. Each further
+  right-click switches sides. The **Manual** badge stays on across feeds.
 - **Space** freezes the feed while you practise steps and strokes. Press again
-  to resume. **R** resets your stance and paddle and starts again from ball 01.
+  to resume. **R** starts from ball 01 with the initial stance and automatic
+  switching.
 - **Esc** releases the mouse. Use the sliders button to adjust sensitivity.
 
 For a [first return](specs/plans/006-one-return.md#422-moving-paddle-contact),

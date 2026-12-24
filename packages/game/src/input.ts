@@ -6,7 +6,7 @@ interface Axes {
 
 export interface TickInput {
   movement: Axes; // Direction with length at most one.
-  paddle: Axes; // Relative mouse displacement after sensitivity, not velocity.
+  paddle: Axes & { flip?: boolean }; // Mouse travel and a one-tick request to switch face.
   primary: {
     held: boolean;
     pressed: boolean;

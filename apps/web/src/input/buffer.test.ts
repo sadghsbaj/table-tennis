@@ -10,6 +10,7 @@ type Sample = Parameters<InputBuffer["push"]>[0];
 function replay(fps: number): TickInput[] {
   const events: Sample[] = [
     { time: 1, kind: "key", code: "KeyW", down: true },
+    { time: 3, kind: "flip" },
     { time: 2, kind: "motion", dx: 4, dy: -2 },
     { time: 1000 / 120, kind: "motion", dx: 2, dy: -3 },
     { time: 9, kind: "motion", dx: -6, dy: 5 },
@@ -35,7 +36,7 @@ function replay(fps: number): TickInput[] {
 test("a reversal and a short tap survive zero and multiple steps per frame", () => {
   const ticks = replay(30);
   expect(ticks).toHaveLength(120);
-  expect(ticks[0]?.paddle).toEqual({ right: 6, forward: 5 });
+  expect(ticks[0]?.paddle).toEqual({ right: 6, forward: 5, flip: true });
   expect(ticks[1]).toEqual({
     movement: { right: 0, forward: 1 },
     paddle: { right: -6, forward: -5 },
@@ -69,6 +70,7 @@ test("a stall keeps held controls but drops stale motion and button edges", () =
   clock.advance(1000);
   buffer.push({ time: 1100, kind: "key", code: "KeyD", down: true });
   buffer.push({ time: 1200, kind: "primary", down: true });
+  buffer.push({ time: 1500, kind: "flip" });
   buffer.push({ time: 1905, kind: "motion", dx: 7, dy: 2 });
   buffer.push({ time: 1600, kind: "motion", dx: 200, dy: 50 });
   clock.advance(2000);

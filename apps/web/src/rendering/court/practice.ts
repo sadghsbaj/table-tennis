@@ -33,7 +33,7 @@ type Draw = (
   feed: number,
 ) => void;
 
-export type DrawFeet = (x: number, z: number) => void;
+export type DrawPlayer = (x: number, z: number, manual: boolean) => void;
 
 function practicePlayer(): PlayerState {
   const seat = createGameState("singles").home[0];
@@ -43,7 +43,11 @@ function practicePlayer(): PlayerState {
 }
 
 // Physics and rendering share both world poses and the exact impact times.
-export function createPractice(draw: Draw, drawPaddle?: DrawPaddle, drawFeet?: DrawFeet): Practice {
+export function createPractice(
+  draw: Draw,
+  drawPaddle?: DrawPaddle,
+  drawPlayer?: DrawPlayer,
+): Practice {
   let player = practicePlayer();
   const previousFeet = { ...player.position };
   let input: PracticeInput | undefined;
@@ -89,9 +93,10 @@ export function createPractice(draw: Draw, drawPaddle?: DrawPaddle, drawFeet?: D
 
   function displayPlayer(alpha: number): void {
     drawPaddle?.(previous, current, alpha);
-    drawFeet?.(
+    drawPlayer?.(
       previousFeet.x + (player.position.x - previousFeet.x) * alpha,
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
+      paddle.manual,
     );
   }
 

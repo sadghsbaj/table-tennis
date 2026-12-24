@@ -2,6 +2,7 @@ import type { TickInput } from "@table-tennis/game";
 
 type Sample = { time: number; kind: "key"; code: string; down: boolean }
   | { time: number; kind: "primary"; down: boolean }
+  | { time: number; kind: "flip" }
   | { time: number; kind: "motion"; dx: number; dy: number };
 
 const directions = {
@@ -48,8 +49,15 @@ export class InputBuffer {
     this.consume(time);
   }
 
+  private setKey(code: string, down: boolean): void {
+    if (down)
+      this.keys.add(code);
+    else
+      this.keys.delete(code);
+  }
+
   consume(endMs: number): TickInput {
-    const paddle = { right: 0, forward: 0 };
+    const paddle: TickInput["paddle"] = { right: 0, forward: 0 };
     const primary = { held: this.held, pressed: false, released: false };
     let count = 0;
     for (const sample of this.queue) {
@@ -59,11 +67,10 @@ export class InputBuffer {
       if (sample.kind === "motion") {
         paddle.right += sample.dx;
         paddle.forward -= sample.dy;
+      } else if (sample.kind === "flip") {
+        paddle.flip = !paddle.flip;
       } else if (sample.kind === "key") {
-        if (sample.down)
-          this.keys.add(sample.code);
-        else
-          this.keys.delete(sample.code);
+        this.setKey(sample.code, sample.down);
       } else if (sample.down !== this.held) {
         this.held = sample.down;
         primary.held = this.held;

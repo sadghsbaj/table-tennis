@@ -21,6 +21,7 @@ export interface PaddleState {
   pose: PaddlePose;
   target: { x: number; z: number };
   forehand: boolean;
+  manual: boolean;
   turn: number;
   turnSpeed: number;
   lean: { lateral: number; forward: number };
@@ -67,6 +68,7 @@ export function createPaddle(): PaddleState {
     pose: pose(REST.x, REST.z, 0, lean),
     target: { ...REST },
     forehand: false,
+    manual: false,
     turn: 0,
     turnSpeed: 0,
     lean,
@@ -113,6 +115,12 @@ function isPush(intent: PaddleState["intent"], right: number, forward: number): 
   return forward > 0 && intent.forward >= PUSH_THRESHOLD && intent.forward >= 0.65 * intent.lateral;
 }
 
+function commitFace(state: PaddleState, forehand: boolean): void {
+  state.forehand = forehand;
+  if (forehand ? state.turnSpeed < 0 : state.turnSpeed > 0)
+    state.turnSpeed = 0;
+}
+
 function holdFace(state: PaddleState, right: number, forward: number): boolean {
   const pushing = isPush(state.intent, right, forward);
   if (!state.stroke) {
@@ -120,9 +128,7 @@ function holdFace(state: PaddleState, right: number, forward: number): boolean {
       return false;
     // If the elbow threshold was crossed a moment ago, finish towards the
     // face still visible to the player. Never hold the blade halfway through.
-    state.forehand = state.turn >= 0.5;
-    if (state.forehand ? state.turnSpeed < 0 : state.turnSpeed > 0)
-      state.turnSpeed = 0;
+    commitFace(state, state.turn >= 0.5);
     state.stroke = { remaining: RECOVERY_TICKS, pullback: 0, restX: state.target.x };
   }
   const stroke = state.stroke;
@@ -139,6 +145,13 @@ function holdFace(state: PaddleState, right: number, forward: number): boolean {
     return true;
   state.stroke = null;
   return false;
+}
+
+function flipFace(state: PaddleState): void {
+  // Take over from the face still visible during an automatic turn.
+  commitFace(state, state.manual ? !state.forehand : state.turn < 0.5);
+  state.manual = true;
+  state.stroke = null;
 }
 
 export function stepPaddle(state: PaddleState, input: TickInput["paddle"] | undefined): void {
@@ -165,8 +178,10 @@ export function stepPaddle(state: PaddleState, input: TickInput["paddle"] | unde
   lean.lateral += follow(clamp((x - from.x) * SIMULATION_HZ / 3, -1, 1) - lean.lateral, 0.24);
   lean.forward += follow(clamp((from.z - z) * SIMULATION_HZ / 3, -1, 1) - lean.forward, 0.24);
 
-  // Choose a face on a clear reach. Returning to the centre keeps it.
-  if (!holdFace(state, right, forward)) {
+  // An explicit switch overrides the reach thresholds until a fresh start.
+  if (input?.flip)
+    flipFace(state);
+  if (!state.manual && !holdFace(state, right, forward)) {
     if (x > FOREHAND_AT)
       state.forehand = true;
     else if (x < BACKHAND_AT)

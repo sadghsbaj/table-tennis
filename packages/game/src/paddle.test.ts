@@ -82,6 +82,36 @@ test("releasing capture clears queued forward motion before recapture", () => {
   expect(paddle.pose.position.z).toBe(depth);
 });
 
+test("manual switches keep the chosen face across reaches, strokes and recapture", () => {
+  const paddle = createPaddle();
+  expect(paddle.manual).toBe(false);
+  stepPaddle(paddle, { right: 0, forward: 0, flip: true });
+  expect(paddle.manual).toBe(true);
+  expect(paddle.turn).toBeGreaterThan(0);
+  expect(paddle.turn).toBeLessThan(0.1);
+  settle(paddle, -400);
+  expect(paddle.turn).toBe(1);
+  settle(paddle, 0, 180);
+  settle(paddle, 0, -180);
+  stepPaddle(paddle, undefined);
+  settle(paddle);
+  expect(paddle.turn).toBe(1);
+  stepPaddle(paddle, { right: 0, forward: 0, flip: true });
+  settle(paddle, 800);
+  expect(paddle.turn).toBe(0);
+});
+
+test("manual takeover during an automatic turn switches from the visible face", () => {
+  const paddle = createPaddle();
+  stepPaddle(paddle, { right: 125, forward: 0 });
+  stepPaddle(paddle, { right: 0, forward: 0 });
+  expect(paddle.forehand).toBe(true);
+  expect(paddle.turn).toBeLessThan(0.5);
+  stepPaddle(paddle, { right: 0, forward: 0, flip: true });
+  settle(paddle);
+  expect(paddle.turn).toBe(1);
+});
+
 test("the forehand turns smoothly and small corrections retain the chosen face", () => {
   const paddle = createPaddle();
   settle(paddle, 48);

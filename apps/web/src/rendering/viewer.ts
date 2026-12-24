@@ -22,7 +22,7 @@ import { createLauncher } from "./court/launcher";
 import { disposeModel } from "./court/model";
 import { createNetMotion } from "./court/net-motion";
 import { createPracticePaddle } from "./court/paddle";
-import { createPractice, type DrawFeet, type Practice } from "./court/practice";
+import { createPractice, type DrawPlayer, type Practice } from "./court/practice";
 import { createTable } from "./court/table";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
@@ -116,7 +116,7 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
 export type PracticeHit = Extract<CourtContact, { kind: "paddle" }>;
 type OnFeed = (feed: number, last: PracticeHit | undefined) => void;
 
-function setupPractice(scene: Scene, onFeed: OnFeed, drawFeet: DrawFeet): Practice {
+function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Practice {
   const signal = createLauncher(scene);
   const showBall = createCourtBall(scene, true);
   const showNet = createNetMotion(scene);
@@ -136,7 +136,7 @@ function setupPractice(scene: Scene, onFeed: OnFeed, drawFeet: DrawFeet): Practi
       }
     },
     createPracticePaddle(scene),
-    drawFeet,
+    drawPlayer,
   );
 }
 
@@ -145,7 +145,7 @@ export function mountViewer(
   meter: FrameMeter,
   mode: ViewMode,
   onFeed: OnFeed,
-  onMove: DrawFeet,
+  onMove: DrawPlayer,
 ): SceneViewer | null {
   const character = mode === "character";
   const context = canvas.getContext("webgl2", { antialias: true, alpha: character });
@@ -237,10 +237,10 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine")
-        practice = setupPractice(scene, onFeed, (x, z) => {
+        practice = setupPractice(scene, onFeed, (x, z, manual) => {
           // Keep the hand steady relative to the body through every step.
           camera.position.set(x, 1.82, z + 1.23);
-          onMove(x, z);
+          onMove(x, z, manual);
         });
       else if (mode === "flight")
         flight = createFlightPreview(scene);
