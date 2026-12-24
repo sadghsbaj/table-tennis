@@ -1,7 +1,24 @@
-import { createBallPreview } from "@table-tennis/game";
+import { createBallPreview, stepFreeFlight, type BallState } from "@table-tennis/game";
 import { expect, test, vi } from "vitest";
 
 import { createFixedStepClock } from "./fixed-step";
+
+test("the same half-second flight is identical at different render rates", () => {
+  function replay(fps: number): BallState {
+    const ball = {
+      position: { x: 0.3, y: 1.1, z: 1.2 },
+      velocity: { x: -0.5, y: 2, z: -4 },
+    };
+    const clock = createFixedStepClock(() => stepFreeFlight(ball));
+    for (let frame = 0; frame <= fps / 2; frame++)
+      clock.advance(1000 * frame / fps);
+    return ball;
+  }
+  const reference = replay(120);
+  expect(reference.position.y).toBeCloseTo(0.87375, 12);
+  for (const fps of [30, 60, 144, 240])
+    expect(replay(fps)).toEqual(reference);
+});
 
 test(
   "the same five seconds produce 600 ticks and the same positions at different frame rates",

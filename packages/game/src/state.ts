@@ -6,15 +6,17 @@ interface PlayerState {
   position: Vector3;
 }
 
+export interface BallState {
+  position: Vector3;
+  velocity: Vector3;
+}
+
 export interface GameState {
   tick: number;
   format: MatchFormat;
   home: PlayerState[];
   away: PlayerState[];
-  ball: {
-    position: Vector3;
-    velocity: Vector3;
-  };
+  ball: BallState;
 }
 
 function team(controllers: readonly PlayerState["controller"][], side: 1 | -1): PlayerState[] {
@@ -31,7 +33,7 @@ function team(controllers: readonly PlayerState["controller"][], side: 1 | -1): 
   );
 }
 
-// A fresh, serializable pose for each local game. No serve or physics yet.
+// A fresh, serializable pose for each local game. The ball starts at rest.
 export function createGameState(format: MatchFormat): GameState {
   const lineup = localLineup(format);
   return {
