@@ -94,14 +94,16 @@ function play(stroke: Stroke): CourtContact[] {
   return hits;
 }
 
-test.each([-1, 1])("turning towards %i steers blocks and drives on both faces", (turn: number) => {
+test.each([-1, 1])("turning towards %i preserves central shots on both faces", (turn: number) => {
   for (const flip of [true, false]) {
-    for (const power of [0, 32]) {
-      const bounce = play({ power, turn, flip }).at(2);
-      if (bounce?.kind !== "table")
-        throw new Error("Missing angled return");
-      expect(bounce.point.x * turn).toBeGreaterThan(0.18);
-      expect(bounce.point.z).toBeLessThan(-0.25);
+    for (const stroke of [
+      { power: 0 },
+      { power: 32 },
+      { power: 32, held: true, dx: 16, swipe: 130 },
+    ]) {
+      const square = play({ ...stroke, flip });
+      expect(square.at(1)?.kind).toBe("paddle");
+      expect(play({ ...stroke, turn, flip })).toEqual(square);
     }
   }
 });
@@ -111,13 +113,13 @@ test("turning keeps the centre in reach and opens the outside shoulder", () => {
     const player = home();
     const hand = createRallyHand(player);
     const initial = hand.blade;
-    stepRallyHand(hand, player, { block: true }, { ...input(), turn });
-    for (let n = 0; n < 120; n++)
-      stepRallyHand(hand, player, { block: true }, input());
-    expect(hand.blade.position).toEqual(initial.position);
-    expect(hand.blade.yaw * turn).toBeLessThan(-0.08);
-    expect(Math.abs(hand.blade.roll - initial.roll)).toBeGreaterThan(0.25);
+    for (let n = 0; n < 120; n++) {
+      stepRallyHand(hand, player, { block: true }, { ...input(), turn: n === 0 ? turn : 0 });
+      expect(hand.blade).toEqual(initial);
+    }
+    expect(player.stance).toBe(turn);
     expect(player.yaw).toBeCloseTo(-turn * Math.PI / 15, 4);
+    expect(createRallyHand(player).blade).toEqual(initial);
     const limit = turn > 0 ? 0.72 : -0.5;
     for (let n = 0; n < 25; n++)
       stepRallyHand(hand, player, { block: true }, input(100 * turn));

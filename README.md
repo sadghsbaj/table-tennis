@@ -13,9 +13,9 @@ Hold still for the first ball. The centred blade makes a short forward
 block. Then pull back a little and push as the ball reaches the end line.
 The three lights count down to each feed, 2.5 seconds apart.
 
-- **WASD** or **arrows** move your feet. Tap **Q** or **E** to open your
-  stance left or right and angle the blade that way. Tap the opposite key
-  to square up. The camera follows without turning.
+- **WASD** or **arrows** move your feet. Tap **Q** or **E** to turn your
+  shoulders left or right and reach about 8 cm farther on that side. Tap
+  the opposite key to square up. The camera and blade keep their aim.
 - **Mouse** moves the blade. Push diagonally to aim, faster for depth.
   For **sidespin**, line up a central block. Hold the left mouse button
   as the ball approaches. When the meter appears, swipe sideways once

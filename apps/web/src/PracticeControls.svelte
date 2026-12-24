@@ -114,20 +114,28 @@
   {#if capture === "active"}
     <span>
       <kbd>WASD</kbd>Move
-      <svg class="stance" viewBox="0 0 74 30" role="img" aria-label="Player position">
-        <rect x="1" y="1" width="72" height="28" rx="6" fill="#ffffff0d" />
-        <path d="M37 1v28M1 15h72" stroke-dasharray="2 3" />
-        <circle {cx} {cy} r="3.6" fill="#7ef1d8" stroke="none" />
-        <path
-          d="M{cx} {cy}l{-Math.sin(facing * 3) * 9} {-Math.cos(facing * 3) * 9}"
-          stroke="#fff"
-          stroke-width="2"
-        />
+      <svg
+        class="stance"
+        viewBox="-6 -4 86 38"
+        role="img"
+        aria-label="Player position and shoulders"
+      >
+        <rect x="-5" y="-3" width="84" height="36" rx="6" fill="#ffffff0d" />
+        <path d="M37 -3v36M-5 15h84" stroke-dasharray="2 3" />
+        <g class="body" transform="rotate({-facing * 180 / Math.PI} {cx} {cy})" stroke="#12263d">
+          <path
+            transform="translate({cx} {cy})"
+            d="M-10 2Q-10 -2 -6 -2H6Q10 -2 10 2Q10 5 7 5H-7Q-10 5 -10 2Z"
+            fill="#7ef1d8"
+          />
+          <circle {cx} {cy} r="4.3" fill="#fff4d8" />
+          <path d="M{cx} {cy}m-3 -5 3 -3 3 3" fill="#ff803d" stroke="none" />
+        </g>
       </svg>
     </span>
     <span class="turn">
       <kbd class={{ chosen: left }}>Q</kbd>
-      <span>{left ? "↖ Left" : right ? "Right ↗" : "Turn"}</span>
+      <span>{left ? "↖ Left" : right ? "Right ↗" : "Stance"}</span>
       <kbd class={{ chosen: right }}>E</kbd>
     </span>
     <span class={{ spin: true, holding }}>
@@ -242,9 +250,10 @@
           />
         </label>
         <div class="tips">
-          <b>Depth</b> The ring tracks the ball. The mint brackets mark your paddle. <b>Turn</b> Tap
-          Q or E to aim left or right. Tap the opposite key to centre. <b>Sidespin</b> Hold left
-          mouse as the ball approaches. Swipe sideways once and hold through contact.
+          <b>Depth</b> The ring tracks the ball. The mint brackets mark your paddle. <b>Stance</b>
+          Tap Q or E to turn your shoulders and reach further on that side. Tap the opposite key to
+          square up. Aim with the mouse. <b>Sidespin</b> Hold left mouse as the ball approaches.
+          Swipe sideways once and hold through contact.
         </div>
         <button class="trace" onclick={saveTrace}>Save last 10 attempts · JSON</button>
       </section>
@@ -503,8 +512,7 @@
   }
 
   .stance {
-    width: 4.25rem;
-    overflow: visible;
+    width: 5.5rem;
     stroke: #ffffff65;
     stroke-width: 1;
   }
@@ -531,7 +539,7 @@
     font: inherit;
   }
 
-  @media (max-width: 70rem) {
+  @media (max-width: 74rem) {
     footer, .active {
       gap: 0.3rem;
       font-size: 0.76rem;
@@ -554,11 +562,17 @@
     }
   }
 
-  @media (max-width: 51rem) {
+  @media (max-width: 55rem) {
+    .release, .restart {
+      display: none;
+    }
+  }
+
+  @media (max-width: 44rem) {
     .turn span, .spin {
       min-width: 0;
     }
-    .stance, .release, .restart {
+    .stance {
       display: none;
     }
   }

@@ -27,9 +27,9 @@ blade travels further. Let the player reverse immediately. Avoid a cooldown.
 
 ### How the hand responds
 
-- **Stance.** Each turn opens one shoulder by 12°. The blade pivots around
-  its centre, turning 4.8° towards the chosen side. A central block at the
-  starting depth lands about 20 cm to that side. Steps keep the view level.
+- **Stance.** Turning the body 12° shifts the hand's reach about 8 cm
+  towards that side. The position marker shows the shoulder line. The
+  camera stays level and the mouse controls aim throughout the turn.
 - **Reach.** During the last 160 ms, estimate the crossing from ball flight
   and foot velocity. Move the blade by up to 13.5 cm within its reach.
   In the final 32 ms, stop tracking and absorb 60% of the sideways step
@@ -59,7 +59,8 @@ The [original comparison](../reviews/2026-12-24-rally-controls.md) is archived.
 Use [Ball machine](../../README.md#try-the-ball-machine) to repeat the
 following drills with the current controls.
 
-1. Block three centre balls while facing left, square and right.
+1. Block three centre balls while facing left, square and right. Check that
+   they land in the same spot. Then compare how far the hand reaches wide.
 2. Repeat a straight push while moving left and right. Compare short and deep.
 3. Switch to Alternate. Try to take each wide ball while still moving.
 4. Call a diagonal or a curve before launch. Try early and late swipes on both faces.

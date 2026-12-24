@@ -14,8 +14,8 @@ import { InputBuffer } from "../../input/buffer";
 import { createPractice, type Practice } from "./practice";
 import { sampleFlight } from "./trajectory";
 
-test("a manual turn steers a drive and a counter tap restores the same central shot", () => {
-  function drive(keys: string[]): CourtContact[] {
+test("Q and E turn the player and leave a central drive on target", () => {
+  function drive(keys: string[]): { hits: CourtContact[]; facing: number } {
     const input = new InputBuffer();
     keys.forEach(
       (code, index) => input.push({ kind: "key", time: 5 + index * 100, code, down: true }),
@@ -24,7 +24,12 @@ test("a manual turn steers a drive and a counter tap restores the same central s
     for (let tick = 165; tick < 189; tick++)
       input.push({ kind: "motion", time: (tick + 0.5) * 1000 / SIMULATION_HZ, dx: 0, dy: -32 });
     let hits: CourtContact[] = [];
-    const session = createPractice((path) => hits = path.contacts);
+    let facing = 0;
+    const session = createPractice(
+      (path) => hits = path.contacts,
+      undefined,
+      (_x, _z, _manual, angle) => facing = angle,
+    );
     session.setInput({
       step: (t) => input.consume(t),
       skipTo: (t) => input.skipTo(t),
@@ -32,11 +37,13 @@ test("a manual turn steers a drive and a counter tap restores the same central s
     });
     for (let ms = 0; ms < 2400; ms += 25)
       session.advance(ms);
-    return hits;
+    return { hits, facing };
   }
-  expect(drive(["KeyQ"]).at(2)?.point.x).toBeLessThan(-0.18);
-  expect(drive(["KeyE"]).at(2)?.point.x).toBeGreaterThan(0.18);
-  expect(drive(["KeyQ", "KeyE"])).toEqual(drive([]));
+  const square = drive([]);
+  expect(square.hits.at(2)?.kind).toBe("table");
+  expect(drive(["KeyQ"])).toEqual({ hits: square.hits, facing: Math.PI / 15 });
+  expect(drive(["KeyE"])).toEqual({ hits: square.hits, facing: -Math.PI / 15 });
+  expect(drive(["KeyQ", "KeyE"])).toEqual(square);
 });
 
 test(

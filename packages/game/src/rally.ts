@@ -11,12 +11,10 @@ export interface RallyControls {
 
 // One swipe of about 6 cm in paddle space requests full sidespin.
 const FULL_SWIPE = 48;
-const TURN_ANGLE = Math.PI / 15;
 
 export interface RallyHand {
   paddle: PaddleState;
   blade: PaddlePose;
-  stance: number;
   settled: number;
   blockSpeed: number;
   extension: number;
@@ -30,8 +28,7 @@ export function createRallyHand(player: PlayerState): RallyHand {
   const paddle = createPaddle();
   return {
     paddle,
-    blade: placePaddle(paddle.pose, player.position, player.yaw),
-    stance: 0,
+    blade: placePaddle(paddle.pose, player.position),
     settled: 0,
     blockSpeed: 0,
     extension: 0,
@@ -155,9 +152,8 @@ export function stepRallyHand(
   input?: TickInput,
   ball?: BallState,
 ): PaddlePose {
-  hand.stance = Math.max(-1, Math.min(1, hand.stance + (input?.turn ?? 0)));
   const paddle = hand.paddle;
-  stepFootwork(player, input?.movement, -hand.stance * TURN_ANGLE);
+  stepFootwork(player, input?.movement, input?.turn);
   const time = approach(hand.blade, ball);
   let motion = input?.paddle;
   if (input && ball && Number.isFinite(time))
@@ -165,17 +161,14 @@ export function stepRallyHand(
   else
     followThrough(hand, input);
   const previousDepth = paddle.pose.position.z;
+  // Turning opens the reach on one side. The wrist keeps its table-relative aim.
   const shoulder = -0.4 * Math.sin(player.yaw);
   stepPaddle(paddle, motion, player, shoulder);
   if (controls.block && motion && ball && time <= 0.20)
     block(hand, player, ball, motion, (previousDepth - paddle.pose.position.z) * SIMULATION_HZ);
   if (hand.aiming !== null)
     paddle.pose.yaw = hand.aiming;
-  // Pivot around the blade centre so a turn keeps the ball within reach.
-  // The wrist follows part of the shoulder angle and rolls the handle.
   const blade = placePaddle(paddle.pose, player.position);
-  blade.yaw += player.yaw * 0.4;
-  blade.roll += player.yaw * Math.cos(Math.PI * paddle.turn) * 1.4;
   blade.position.z -= hand.extension;
   stepReach(
     paddle.assist,

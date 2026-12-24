@@ -62,6 +62,7 @@ export function createPractice(
   let alternate = false;
   let player = practicePlayer();
   const previousFeet = { ...player.position };
+  let previousYaw = player.yaw;
   let input: PracticeInput | undefined;
   let hand = createRallyHand(player);
   let current = hand.blade;
@@ -80,6 +81,7 @@ export function createPractice(
   function rememberPose(): void {
     previous = current;
     Object.assign(previousFeet, player.position);
+    previousYaw = player.yaw;
   }
 
   function move(endMs: number): void {
@@ -113,7 +115,7 @@ export function createPractice(
       previousFeet.x + (player.position.x - previousFeet.x) * alpha,
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
       hand.paddle.manual,
-      player.yaw,
+      previousYaw + (player.yaw - previousYaw) * alpha,
       hand.aiming === null ? null : hand.swipe,
     );
   }

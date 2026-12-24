@@ -5,6 +5,7 @@ export interface PlayerState {
   controller: "player" | "bot";
   position: Vector3;
   velocity: Vector3;
+  stance: number; // Selected body turn, from -1 (left) to +1 (right).
   yaw: number; // Radians about world Y, zero looks towards the away end.
 }
 
@@ -34,6 +35,7 @@ function team(controllers: readonly PlayerState["controller"][], side: 1 | -1): 
         z: side * READY_DEPTH,
       },
       velocity: { x: 0, y: 0, z: 0 },
+      stance: 0,
       yaw: side === 1 ? 0 : Math.PI,
     }),
   );

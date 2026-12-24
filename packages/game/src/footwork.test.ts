@@ -106,11 +106,13 @@ test("side steps preserve both headings and a turn is relative to each end", () 
   expect(home.yaw).toBe(0);
   expect(away.yaw).toBe(Math.PI);
   const still = { right: 0, forward: 0 };
-  for (let tick = 0; tick < 160; tick++) {
-    stepFootwork(home, still, 0.2);
-    stepFootwork(away, still, 0.2);
-  }
-  expect(home.yaw).toBeCloseTo(0.2, 4);
+  stepFootwork(home, still, -1);
+  stepFootwork(away, still, -1);
+  expect(home.yaw).toBeGreaterThan(0);
+  expect(home.yaw).toBeLessThan(Math.PI / 15);
+  move(home, 160);
+  move(away, 160);
+  expect(home.yaw).toBeCloseTo(Math.PI / 15, 4);
   expect(away.yaw).toBeCloseTo(Math.PI + home.yaw, 8);
   const pose = createPaddle().pose;
   const a = placePaddle(pose, home.position, home.yaw);
@@ -118,6 +120,7 @@ test("side steps preserve both headings and a turn is relative to each end", () 
   expect(a.position.x).toBeCloseTo(-b.position.x, 8);
   expect(a.position.z).toBeCloseTo(-b.position.z, 8);
   expect(a.pitch).toBe(-b.pitch);
+  stepFootwork(home, still, 1);
   move(home, 160);
   expect(home.yaw).toBe(0);
 });

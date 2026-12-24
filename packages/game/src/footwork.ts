@@ -18,10 +18,12 @@ const STOP = 1 - Math.exp(-DT / 0.024);
 const REVERSE = 1 - Math.exp(-DT / 0.018);
 const APPROACH = 0.06;
 const TURN = 1 - Math.exp(-DT / 0.105);
+const TURN_ANGLE = Math.PI / 15;
 
 // Movement follows the table axes. Only an explicit turn changes stance.
-function faceCourt(player: PlayerState, side: number, stance: number): void {
-  const facing = (side === 1 ? 0 : Math.PI) + stance;
+function faceCourt(player: PlayerState, side: number, turn: number): void {
+  player.stance = Math.max(-1, Math.min(1, player.stance + turn));
+  const facing = (side === 1 ? 0 : Math.PI) - player.stance * TURN_ANGLE;
   const delta = facing - player.yaw;
   player.yaw += Math.abs(delta) < 0.00001 ? delta : TURN * delta;
 }
@@ -55,7 +57,7 @@ function moveAxis(
 export function stepFootwork(
   player: PlayerState,
   input: TickInput["movement"] | undefined,
-  stance = 0,
+  turn = 0,
 ): void {
   if (!input) {
     player.velocity.x = 0;
@@ -73,5 +75,5 @@ export function stepFootwork(
     side > 0 ? near : -far,
     side > 0 ? far : -near,
   );
-  faceCourt(player, side, stance);
+  faceCourt(player, side, turn);
 }

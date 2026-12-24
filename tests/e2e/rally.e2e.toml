@@ -56,7 +56,7 @@ key = "e"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "document.querySelector('.turn').textContent.includes('Right')"
+expr = "document.querySelector('.turn').textContent.includes('Right') && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle > 11"
 
 [[steps]]
 action = "press"
@@ -65,7 +65,25 @@ key = "q"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "document.querySelector('.turn').textContent.includes('Turn') && document.querySelector('footer.active').textContent.includes('Resume')"
+expr = "document.querySelector('.turn').textContent.includes('Stance') && document.querySelector('footer.active').textContent.includes('Resume')"
+
+[[steps]]
+action = "press"
+key = "q"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.turn').textContent.includes('Left') && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle < -11"
+
+[[steps]]
+action = "press"
+key = "e"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.stance .body').transform.baseVal.getItem(0).angle === 0"
 
 [[steps]]
 action = "press"
@@ -85,6 +103,21 @@ expr = "document.querySelector('output').textContent.includes('left of blade cen
 [[steps]]
 action = "screenshot"
 out = "wide-miss.png"
+
+[[steps]]
+action = "viewport"
+width = 820
+height = 600
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".stance .body"
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
 
 [[steps]]
 action = "expect"
