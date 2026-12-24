@@ -1,14 +1,14 @@
 import { BALL, TABLE } from "@table-tennis/game";
 import {
   BackSide,
+  GreaterDepth,
   Mesh,
   MeshBasicMaterial,
-  PlaneGeometry,
   SphereGeometry,
   type Object3D,
 } from "three";
 
-import { finish, paint } from "./model";
+import { finish, paint, softShadow } from "./model";
 import { sampleFlight, type FlightPath } from "./trajectory";
 
 function markedBall(): Mesh {
@@ -35,26 +35,31 @@ function markedBall(): Mesh {
   return ball;
 }
 
-function ballShadow(): Mesh<PlaneGeometry, MeshBasicMaterial> {
-  const map = paint(64, 64, (ctx) => {
-    const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    fade.addColorStop(0, "#00142b");
-    fade.addColorStop(1, "#00142b00");
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, 64, 64);
-  });
-  const material = new MeshBasicMaterial({ map, transparent: true, depthWrite: false });
-  const shadow = new Mesh(new PlaneGeometry(0.085, 0.085), material);
-  shadow.rotation.x = -Math.PI / 2;
-  return shadow;
+// In practice the paddle can hide an approaching ball. Only draw the portion
+// behind another surface. A visible ball keeps its real lighting and markings.
+function showThroughBlade(ball: Mesh): void {
+  const marker = new Mesh(
+    ball.geometry,
+    new MeshBasicMaterial({
+      color: 0xffdf96,
+      transparent: true,
+      opacity: 0.74,
+      depthWrite: false,
+      depthFunc: GreaterDepth,
+    }),
+  );
+  marker.scale.setScalar(1.02);
+  ball.add(marker);
 }
 
-export function createCourtBall(parent: Object3D): (
+export function createCourtBall(parent: Object3D, revealOccluded = false): (
   path: Pick<FlightPath, "samples">,
   time: number,
 ) => void {
   const ball = markedBall();
-  const shadow = ballShadow();
+  if (revealOccluded)
+    showThroughBlade(ball);
+  const shadow = softShadow(0.085, 0.085);
   parent.add(ball, shadow);
   return (path, time) => {
     sampleFlight(path, time, ball.position, ball.quaternion);

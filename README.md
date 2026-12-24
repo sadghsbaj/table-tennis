@@ -9,11 +9,15 @@ are stationary props for scale. Rallies come later.
 
 Open **Ball machine** or go to `/#machine`. Watch the three lights on the
 launcher. Every 2.25 seconds it sends the same slow ball down the centre.
-Use **Space** to pause or resume and **R** to restart from ball 01.
 
-The [first drill](specs/plans/006-one-return.md) tests the fixed home camera
-and incoming pace. Watch the bounce and decide when you would block the ball.
-Paddle contact comes next.
+- Click the court or **Control paddle** to capture the mouse. Sweep left
+  and right to change faces. Push forward to reach over the table.
+- **Space** freezes the feed so you can still move the paddle. Press again
+  to resume. **R** resets the paddle and starts again from ball 01.
+- **Esc** releases the mouse. Use the sliders button to adjust sensitivity.
+
+The [first drill](specs/plans/006-one-return.md) tests movement and visibility.
+The ball passes through the paddle until the contact step is implemented.
 
 ## Inspect ball flight
 

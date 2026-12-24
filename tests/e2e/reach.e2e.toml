@@ -1,0 +1,137 @@
+name = "Move the practice paddle across both faces while the feed is paused"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/#machine"
+
+[[steps]]
+action = "click"
+selector = "button.play"
+
+[[steps]]
+action = "click"
+selector = "button.tune"
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Sensitivity']"
+key = "End"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "label strong"
+text = "3.00×"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer.active"
+
+# Probe the actual WebGL image at the blade centre after each move.
+[[steps]]
+action = "eval"
+expr = """
+window.court = document.querySelector("canvas");
+window.probe = (dx, dy, x, y, red) => {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 1;
+  const brush = tile.getContext("2d", {willReadFrequently:true});
+  window.foundBlade = false;
+  court.dispatchEvent(new PointerEvent("pointermove", {
+    pointerType: "mouse", movementX: dx, movementY: dy
+  }));
+  let attempts = 0;
+  requestAnimationFrame(function sample() {
+    brush.drawImage(court, 0, 0, court.width, court.height, -x, -y, 1280, 720);
+    const [r,g,b] = brush.getImageData(0,0,1,1).data;
+    window.foundBlade = red ? r > 165 && g < 95 && b < 100
+      : r > 15 && r < 65 && g < 65 && b > r && b < 85;
+    if (!window.foundBlade && ++attempts < 300) requestAnimationFrame(sample);
+  });
+  return true;
+};
+probe(80, 0, 913, 462, false)
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement === court && window.foundBlade"
+
+[[steps]]
+action = "screenshot"
+out = "forehand.png"
+
+[[steps]]
+action = "eval"
+expr = "probe(-160, -80, 548, 375, true)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "screenshot"
+out = "backhand.png"
+
+[[steps]]
+action = "eval"
+expr = "window.dispatchEvent(new Event('blur'))"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "button.play"
+text = "Resume"
+
+[[steps]]
+action = "click"
+selector = "canvas"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer.active"
+
+[[steps]]
+action = "eval"
+expr = "probe(0, 0, 548, 375, true)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "press"
+key = "r"
+
+[[steps]]
+action = "eval"
+expr = "probe(0, 0, 722, 462, true)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "eval"
+expr = "document.exitPointerLock(); true"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "button.play"
+text = "Pause"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

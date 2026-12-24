@@ -19,6 +19,7 @@ import { createFlightPreview, type FlightPreview } from "./court/flight";
 import { createHall } from "./court/hall";
 import { createLauncher } from "./court/launcher";
 import { disposeModel } from "./court/model";
+import { createPracticePaddle } from "./court/paddle";
 import { createPractice, type Practice } from "./court/practice";
 import { createTable } from "./court/table";
 import { viewport } from "./renderer";
@@ -98,8 +99,8 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
   if (mode === "machine") {
-    // Fit the near corners horizontally and leave a clear lane above the controls.
-    return Math.max(0.331, 0.432 / camera.aspect, 0.215 / Math.max(0.4, 1 - 144 / height));
+    // Keep the full forehand in frame even when pulled back past the table.
+    return Math.max(0.331, 0.53 / camera.aspect, 0.215 / Math.max(0.4, 1 - 144 / height));
   }
   if (mode === "flight")
     return frameFlight(camera, width, height);
@@ -113,16 +114,19 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
 
 function setupPractice(scene: Scene, onFeed: (feed: number) => void): Practice {
   const signal = createLauncher(scene);
-  const showBall = createCourtBall(scene);
+  const showBall = createCourtBall(scene, true);
   let currentFeed = 0;
-  return createPractice((path, time, ready, feed) => {
-    signal(ready);
-    showBall(path, time);
-    if (currentFeed !== feed) {
-      currentFeed = feed;
-      onFeed(feed);
-    }
-  });
+  return createPractice(
+    (path, time, ready, feed) => {
+      signal(ready);
+      showBall(path, time);
+      if (currentFeed !== feed) {
+        currentFeed = feed;
+        onFeed(feed);
+      }
+    },
+    createPracticePaddle(scene),
+  );
 }
 
 export function mountViewer(

@@ -28,19 +28,32 @@ arrival and repeated feeds. [Playback tests](../../apps/web/src/rendering/court/
 compare 30–240 FPS, suspension and restart. [Chrome](../../tests/e2e/machine.e2e.toml)
 checks for the orange ball on the home half before pausing and resuming.
 
-## 4.2 First block · proposed
+## 4.2.1 Paddle reach
 
-Keep the 4.1 camera and feed. Hold the feet still for this experiment so we
-can judge paddle control in isolation.
+Keep the home camera and feed. The [paddle](../../packages/game/src/paddle.ts)
+moves relative to a stationary right-handed player. Leave the player model
+out for this review. A pale circle keeps the ball visible behind the blade.
 
-1. **Reach.** Use the [existing mouse input](003-input.md) to move a visible
-   paddle sideways and a short distance forward and back relative to the
-   player. Assist height and face angle. Check that the ball stays visible
-   and that pulling the paddle aside lets it pass.
-2. **Contact.** Test the moving paddle face against the ball between ticks.
+- Capture the [mouse](003-input.md) and move across the body. The paddle
+  turns to forehand 24 cm right of centre and back to backhand at 15 cm.
+  The overlap keeps small corrections from repeatedly flipping the blade.
+- Reach forward. The blade lifts and closes slightly. Forward reach shortens
+  at the sides. A reversal cancels any remaining travel from a quick flick.
+  Height follows reach alone so the same motion works with a paused feed.
+- Compare slow sweeps with fast reversals. Check for lag at the limits,
+  unwanted turns near the middle and visibility during the bounce.
+
+[Pose tests](../../packages/game/src/paddle.test.ts) cover reach, settling and
+turns. [Playback tests](../../apps/web/src/rendering/court/practice.test.ts)
+replay mouse samples across render rates. [Chrome](../../tests/e2e/reach.e2e.toml)
+checks both rubber faces, mouse release, recapture and reset.
+
+## 4.2.2 Contact and 4.2.3 block · proposed
+
+1. **Contact.** Test the moving paddle face against the ball between ticks.
    Resolve one contact, then simulate the remaining time. Check centre hits,
    near misses and fast strokes at different render rates.
-3. **Block.** At 0.85 s the current feed travels at about 2.06 m/s, 14 cm
+2. **Block.** At 0.85 s the current feed travels at about 2.06 m/s, 14 cm
    beyond the home edge. Try a short forward stroke for a steady mouse.
    Require actual overlap. Keep the stroke visible and let the physics
    determine the landing. Test several easy blocks without a timed click.

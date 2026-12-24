@@ -1,6 +1,8 @@
-import { MACHINE_OUTLET } from "@table-tennis/game";
+import { createPaddle, MACHINE_OUTLET, type PaddlePose } from "@table-tennis/game";
 import { Quaternion, Vector3 } from "three";
 import { expect, test } from "vitest";
+
+import { InputBuffer } from "../../input/buffer";
 
 import { createPractice, type Practice } from "./practice";
 import { sampleFlight } from "./trajectory";
@@ -17,6 +19,64 @@ function session(): {
   });
   return { practice, view };
 }
+
+test("the same input moves the paddle identically at different render rates", () => {
+  function replay(fps: number): PaddlePose[] {
+    const poses: PaddlePose[] = [];
+    const input = new InputBuffer();
+    for (const [time, dx, dy] of [[4, 176, -111], [296, -280, 46], [770, 36, 12]] as const)
+      input.push({ kind: "motion", time, dx, dy });
+    let latest = createPaddle().pose;
+    const practice = createPractice(() => {}, (_, pose) => latest = pose);
+    practice.setInput({
+      step: (time) => input.consume(time),
+      skipTo: (time) => input.skipTo(time),
+      reset: () => input.clear(),
+    });
+    for (let frame = 0; frame <= fps; frame++) {
+      practice.advance(1000 * frame / fps);
+      if (frame % (fps / 6) === 0)
+        poses.push(latest);
+    }
+    return poses;
+  }
+  const reference = replay(120);
+  expect(reference.at(1)?.yaw).toBeLessThan(-2);
+  expect(reference.at(-1)?.yaw).toBeGreaterThan(-0.3);
+  for (const fps of [30, 60, 144, 240])
+    expect(replay(fps)).toEqual(reference);
+});
+
+test("the paddle can rehearse over a frozen feed and resets independently of capture", () => {
+  const input = new InputBuffer();
+  let latest = createPaddle().pose;
+  let ballTime = 0;
+  const practice = createPractice((_, time) => ballTime = time, (_, pose) => latest = pose);
+  practice.setInput({
+    step: (time) => input.consume(time),
+    skipTo: (time) => input.skipTo(time),
+    reset: () => input.clear(),
+  });
+  for (let frame = 0; frame <= 20; frame++)
+    practice.advance(50 * frame);
+  const frozen = ballTime;
+  expect(frozen).toBeGreaterThan(0);
+  practice.setPaused(true);
+  input.push({ kind: "motion", dx: -160, dy: -75, time: 1020 });
+  for (let frame = 20; frame <= 30; frame++)
+    practice.advance(50 * frame);
+  expect(ballTime).toBe(frozen);
+  expect(latest.position.x).toBeLessThan(0);
+  expect(latest.position.z).toBeLessThan(-0.33);
+  practice.setPaused(false);
+  practice.advance(1500);
+  expect(ballTime).toBe(frozen);
+  practice.advance(1550);
+  expect(ballTime).toBeCloseTo(frozen + 0.05, 10);
+  practice.restart();
+  expect(latest).toEqual(createPaddle().pose);
+  expect(ballTime).toBe(0);
+});
 
 test(
   "the ball and cue repeat across render rates, including the first frame after reload",

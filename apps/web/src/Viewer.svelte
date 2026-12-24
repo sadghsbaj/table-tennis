@@ -3,6 +3,7 @@
 
   import FlightControls from "./FlightControls.svelte";
   import FpsOverlay from "./FpsOverlay.svelte";
+  import PracticeControls from "./PracticeControls.svelte";
   import { mountViewer, type SceneViewer, type ViewMode } from "./rendering/viewer";
   import type { FrameMeter } from "./frame-rate";
 
@@ -13,10 +14,9 @@
     machine ? "Ball machine" : mode === "flight" ? "Ball flight" : "Table Tennis",
   );
   let feed = $state(1);
-  let paused = $state(false);
   let skeleton = $state(false);
   let ready = $state(true);
-  let canvas: HTMLCanvasElement;
+  let canvas = $state<HTMLCanvasElement>();
   let meter: FrameMeter;
   let viewer = $state.raw<SceneViewer | null>(null);
   let message = $state("");
@@ -31,27 +31,9 @@
     });
   }
 
-  function togglePractice(): void {
-    paused = !paused;
-    viewer?.practice?.setPaused(paused);
-  }
-
-  function restartPractice(): void {
-    paused = false;
-    viewer?.practice?.restart();
-  }
-
-  function shortcut(event: KeyboardEvent): void {
-    if (!viewer?.practice || event.altKey || event.ctrlKey || event.metaKey || event.repeat)
-      return;
-    if (event.code === "Space") {
-      event.preventDefault();
-      togglePractice();
-    } else if (event.code === "KeyR")
-      restartPractice();
-  }
-
   onMount(() => {
+    if (!canvas)
+      return;
     try {
       viewer = mountViewer(canvas, meter, mode, (next) => feed = next);
       if (!viewer)
@@ -65,7 +47,6 @@
 </script>
 
 <svelte:document onfullscreenchange={() => fullscreen = !!document.fullscreenElement} />
-<svelte:window onkeydown={shortcut} />
 
 <FpsOverlay bind:this={meter} />
 <main class={["court", { character, machine }]}>
@@ -164,30 +145,9 @@
   {#if message}
     <p role="status">{message}</p>
   {:else if machine}
-    <footer class="drill">
-      <span class="count">Ball {String(feed).padStart(2, "0")}</span>
-      <button
-        class="play"
-        aria-keyshortcuts="Space"
-        title="Pause or resume (Space)"
-        onclick={togglePractice}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          {#if paused}
-            <path d="M6 4v16l13-8z" />
-          {:else}
-            <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
-          {/if}
-        </svg>
-        {paused ? "Resume" : "Pause"}
-      </button>
-      <button aria-keyshortcuts="r" title="Restart (R)" onclick={restartPractice}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
-        </svg>
-        Restart
-      </button>
-    </footer>
+    {#if viewer?.practice && canvas}
+      <PracticeControls {canvas} practice={viewer.practice} {feed} />
+    {/if}
   {:else if mode === "flight"}
     {#if viewer?.flight}
       <FlightControls flight={viewer.flight} />
@@ -324,7 +284,7 @@
   }
 
   .machine canvas {
-    cursor: default;
+    cursor: pointer;
   }
 
   header, h1, a, button, footer, footer > span {
@@ -429,42 +389,6 @@
     background: #ffffff38;
   }
 
-  .drill {
-    gap: 0.45rem;
-  }
-
-  .count {
-    margin-right: 0.6rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .count::before {
-    content: "";
-    width: 0.78rem;
-    height: 0.78rem;
-    border: 2px solid #fff4d8;
-    border-radius: 50%;
-    background: #ff752e;
-  }
-
-  .play {
-    box-sizing: border-box;
-    width: 7rem;
-    padding: 0;
-    color: #112d42;
-    background: #7ef1d8;
-  }
-
-  .play:hover {
-    background: #a4ffea;
-  }
-
-  .drill .play svg {
-    fill: currentColor;
-    stroke: none;
-  }
-
   .touch {
     display: none;
   }
@@ -504,13 +428,6 @@
     }
     footer > span svg {
       display: none;
-    }
-    .play {
-      width: 5.85rem;
-      padding: 0;
-    }
-    .count {
-      margin-right: 0.15rem;
     }
   }
 

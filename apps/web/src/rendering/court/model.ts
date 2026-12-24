@@ -4,6 +4,7 @@ import {
   CylinderGeometry,
   InstancedMesh,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   SkinnedMesh,
@@ -18,6 +19,20 @@ type Point = [number, number, number];
 
 export function finish(color: number, roughness = 0.65): MeshStandardMaterial {
   return new MeshStandardMaterial({ color, roughness });
+}
+
+export function softShadow(width: number, depth: number): Mesh<PlaneGeometry, MeshBasicMaterial> {
+  const map = paint(64, 64, (ctx) => {
+    const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, "#00142b");
+    fade.addColorStop(1, "#00142b00");
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 64, 64);
+  });
+  const material = new MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+  const shadow = new Mesh(new PlaneGeometry(width, depth), material);
+  shadow.rotation.x = -Math.PI / 2;
+  return shadow;
 }
 
 export function paint(

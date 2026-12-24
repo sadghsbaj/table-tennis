@@ -7,7 +7,7 @@ export type Capture = "idle" | "pending" | "active" | "denied";
 export interface Controls {
   readonly active: boolean;
   activate(): void;
-  step(endMs: number): void;
+  step(endMs: number): TickInput | undefined;
   skipTo(time: number): void;
   reset(): void;
   dispose(): void;
@@ -16,7 +16,7 @@ export interface Controls {
 interface InputView {
   sensitivity(): number;
   status(state: Capture): void;
-  tick(input: TickInput): void;
+  tick?(input: TickInput): void;
 }
 
 async function requestLock(canvas: HTMLCanvasElement, legacyError: () => void): Promise<void> {
@@ -148,8 +148,11 @@ export function bindControls(canvas: HTMLCanvasElement, view: InputView): Contro
       );
     },
     step(endMs: number) {
-      if (session)
-        view.tick(buffer.consume(endMs));
+      if (!session)
+        return;
+      const input = buffer.consume(endMs);
+      view.tick?.(input);
+      return input;
     },
     skipTo(time: number) {
       buffer.skipTo(time);
