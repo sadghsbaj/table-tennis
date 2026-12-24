@@ -14,6 +14,10 @@ Start with local singles and doubles against bots. Use 11 points with a
 two-point lead as the default. Allow other targets later. Online matches
 should follow the same rules.
 
+Keep footwork available in ball-machine practice, bot matches and multiplayer.
+Moving the player moves the centre of their reach. Changing opponents keeps
+the same movement and paddle controls.
+
 **The exact controls are open.** Judge each prototype by how reliably players
 can block, place a shot and recover for the next ball.
 
@@ -35,8 +39,9 @@ These are hypotheses for a playtest. Change one variable at a time.
 
 **Try continuous control first.** Move the paddle left and right and a short
 distance forward and back within arm's reach. Assist with height and a neutral
-face angle. The ball meets the paddle without a click. A steady paddle blocks
-an incoming drive, yielding slightly absorbs pace, and a forward push adds it.
+face angle. The ball meets the paddle without a click. Try a short, assisted
+block for a steady mouse on [slow feeds](../plans/006-one-return.md).
+Yielding slightly absorbs pace and a forward push adds it.
 
 Use the paddle's forward velocity around contact to add pace. Smooth brief
 spikes and cap the response so a small flick stays controllable. Start without
