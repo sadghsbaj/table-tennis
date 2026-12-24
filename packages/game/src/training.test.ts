@@ -280,3 +280,27 @@ test("the player can settle a block near the table or while moving back", () => 
     expect(match.returns).toBeGreaterThanOrEqual(3);
   }
 });
+
+test.each([0, 90, 120])("a retreating push from %i counts back keeps a playable range", (
+  pull: number,
+) => {
+  // Accelerate and slow down over 17 ticks as the player steps away.
+  const ramp = (tick: number): number => {
+    const t = Math.max(0, Math.min(1, (tick - 166) / 17));
+    return t * t * (3 - 2 * t);
+  };
+  const depths: number[] = [];
+  for (const push of [150, 360, 540]) {
+    const { match, step, hits } = session();
+    for (let tick = 0; tick < 320 && !match.returns && !match.outcome; tick++) {
+      const stroke = Math.round(ramp(tick + 1) * push) - Math.round(ramp(tick) * push);
+      step(0, tick === 5 ? -pull : stroke, tick >= 134 && tick < 185 ? -1 : 0);
+    }
+    expect(match.returns).toBe(1);
+    expect(hits.at(2)?.kind).toBe("table");
+    depths.push(-(hits.at(2)?.point.z ?? 0));
+  }
+  expect(depths.at(0)).toBeGreaterThan(0.2);
+  expect(depths.at(1)).toBeGreaterThan(depths.at(0) ?? 0);
+  expect(depths.at(2)).toBeGreaterThan(depths.at(1) ?? 0);
+});

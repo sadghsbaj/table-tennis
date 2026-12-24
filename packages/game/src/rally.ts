@@ -1,5 +1,13 @@
 import { stepFootwork } from "./footwork";
-import { createPaddle, placePaddle, stepPaddle, type PaddlePose, type PaddleState } from "./paddle";
+import {
+  createPaddle,
+  forwardReach,
+  LEAN_SPEED,
+  placePaddle,
+  stepPaddle,
+  type PaddlePose,
+  type PaddleState,
+} from "./paddle";
 import { CONTACT_DEPTH, REACH_LIMIT, stepReach } from "./reach";
 import { READY_DEPTH, type BallState, type PlayerState } from "./state";
 import { SIMULATION_HZ } from "./world";
@@ -53,37 +61,57 @@ function inLane(blade: PaddlePose, ball: BallState, seconds: number, reach: numb
   return Math.abs(crossing - blade.position.x) <= reach;
 }
 
-// A settled hand can block an easy feed. Supply only the part of its
-// forward speed the player has not already provided through the paddle.
+// A steady hand blocks the incoming ball. Let the player take pace off by
+// drawing back, fading support between 5.5 and 10 cm behind the ready hand.
+function readiness(hand: RallyHand): number {
+  const reach = -0.33 - hand.paddle.pose.position.z;
+  hand.settled = reach > -0.1 ? Math.min(SETTLE_TICKS, hand.settled + 1) : 0;
+  const settled = Math.max(0, 2 * hand.settled / SETTLE_TICKS - 1);
+  return settled * Math.max(0, Math.min(1, (reach + 0.1) / 0.045));
+}
+
+function blockSpeed(player: PlayerState, ready: number, carry: number): number {
+  const depth = player.position.z - READY_DEPTH;
+  const back = Math.max(0, depth);
+  const pace = 0.9 + 0.5 * depth + 1.1 * back;
+  // The farther back the player is still stepping, the more the forward
+  // swing has to cover before it can return a falling ball.
+  const retreat = Math.max(0, player.velocity.z) * (1 + 0.8 * back);
+  const brace = Math.max(ready, Math.min(1, carry));
+  return Math.max(ready * pace, Math.min(pace, carry)) + retreat * brace;
+}
+
 function block(
   hand: RallyHand,
   player: PlayerState,
   ball: BallState,
   motion: TickInput["paddle"],
   speed: number,
+  room: number,
 ): void {
   const { paddle, blade } = hand;
-  // Judge preparation in depth. The hand can still move across the table.
-  const ready = hand.settled >= SETTLE_TICKS;
-  const reach = -0.33 - paddle.pose.position.z;
-  const steady = motion.forward >= -5 &&
-    !motion.flip &&
-    paddle.turnSpeed === 0 &&
-    reach > -0.055 &&
-    reach < (ready ? 0.15 : 0.055);
-  hand.settled = steady ? hand.settled + 1 : 0;
+  if (motion.forward < -5 || speed < -0.75 || motion.flip || paddle.turnSpeed !== 0)
+    return cancelStroke(hand);
+  const ready = readiness(hand);
   const time = approach(blade, ball);
-  if (hand.settled < SETTLE_TICKS || time > 0.068 || !inLane(blade, ball, time, 0.115)) {
+  if (time > 0.068 || !inLane(blade, ball, time, 0.115)) {
     hand.blockSpeed = 0;
     return;
   }
-  const depth = player.position.z - READY_DEPTH;
-  // Reach a little farther while stepping back so retreating feet do
-  // not absorb the entire block. A deliberate pull still softens the hit.
-  const target = 0.9 + 0.5 * depth + 1.1 * Math.max(0, depth) + Math.max(0, player.velocity.z);
-  hand.blockSpeed = Math.min(target, hand.blockSpeed + 0.27);
+  // Wrist lean already follows recent forward speed. Carry a slowing push
+  // through the last few ticks, even when the feet are moving backwards.
+  const carry = Math.max(0, paddle.lean.forward * LEAN_SPEED);
+  const target = blockSpeed(player, ready, carry);
+  const ramp = 0.27 + 0.09 * Math.max(0, player.velocity.z);
+  hand.blockSpeed = Math.min(target, Math.max(hand.blockSpeed, speed) + ramp);
+  if (!hand.blockSpeed)
+    return;
+  // Supply only the missing speed. Ease out over the final 5 cm of reach
+  // rather than dropping the whole block as the arm straightens.
   const support = Math.max(0, hand.blockSpeed - Math.max(-0.25, speed));
-  hand.extension = Math.min(MAX_EXTENSION, hand.extension + support / SIMULATION_HZ);
+  const reserve = room - hand.extension;
+  const weight = Math.max(0, Math.min(1, reserve / 0.05));
+  hand.extension = Math.min(MAX_EXTENSION, hand.extension + support * weight / SIMULATION_HZ);
 }
 
 function releaseBlock(hand: RallyHand): void {
@@ -119,8 +147,11 @@ export function stepRallyHand(
   const shoulder = -0.4 * Math.sin(player.yaw);
   const receiving = ball && time < KEEP_FACE_SECONDS && inLane(hand.blade, ball, time, REACH_LIMIT);
   stepPaddle(paddle, motion, player, shoulder, receiving);
+  const { x, z } = paddle.pose.position;
+  const room = Math.max(0, forwardReach(x, shoulder) + z);
   if (controls.block && motion && ball && time <= 0.3)
-    block(hand, player, ball, motion, (previousDepth - paddle.pose.position.z) * SIMULATION_HZ);
+    block(hand, player, ball, motion, (previousDepth - z) * SIMULATION_HZ, room);
+  hand.extension = Math.min(hand.extension, room);
   hand.extensionStep = hand.extension - previousExtension;
   const blade = placePaddle(paddle.pose, player.position);
   blade.position.z -= hand.extension;

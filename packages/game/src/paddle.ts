@@ -44,6 +44,7 @@ const REST = { x: 0.13, z: -0.33 };
 const NEW_GESTURE = 5; // sensitivity-adjusted mouse counts, per axis
 const CORRECTION = 0.006; // m per tick
 const MAX_STEP = 8 / SIMULATION_HZ;
+export const LEAN_SPEED = 3; // m/s for full wrist lean
 const TURN_STEP = 1 / (0.15 * SIMULATION_HZ);
 const RECOVERY_TICKS = Math.round(0.15 * SIMULATION_HZ);
 const PUSH_THRESHOLD = 0.007;
@@ -59,6 +60,11 @@ function clamp(value: number, min: number, max: number): number {
 
 export function lateralReach(x: number, shoulder: number): number {
   return clamp(x, shoulder - 0.5, shoulder + 0.72);
+}
+
+export function forwardReach(x: number, shoulder: number): number {
+  const across = x - REST.x - shoulder;
+  return 0.64 - 0.44 * across * across;
 }
 
 // Take the rising ball with a closed face near the table. Further back,
@@ -252,15 +258,20 @@ export function stepPaddle(
   // During a turn the hand stays in table axes. Only its available
   // reach moves with the shoulders, so turning alone cannot steer a drive.
   target.x = lateralReach(aim(from.x, target.x, sweep), shoulder);
-  const reach = target.x - REST.x - shoulder;
-  target.z = clamp(aim(from.z, target.z, -travel), -0.64 + 0.44 * reach * reach, -0.18);
+  target.z = clamp(aim(from.z, target.z, -travel), -forwardReach(target.x, shoulder), -0.18);
   const dx = target.x - from.x;
   const dz = target.z - from.z;
   const speed = Math.min(0.65, MAX_STEP / Math.max(MAX_STEP, Math.hypot(dx, dz)));
   const x = from.x + follow(dx, speed);
   const z = from.z + follow(dz, speed);
-  lean.lateral += follow(clamp((x - from.x) * SIMULATION_HZ / 3, -1, 1) - lean.lateral, 0.24);
-  lean.forward += follow(clamp((from.z - z) * SIMULATION_HZ / 3, -1, 1) - lean.forward, 0.24);
+  lean.lateral += follow(
+    clamp((x - from.x) * SIMULATION_HZ / LEAN_SPEED, -1, 1) - lean.lateral,
+    0.24,
+  );
+  lean.forward += follow(
+    clamp((from.z - z) * SIMULATION_HZ / LEAN_SPEED, -1, 1) - lean.forward,
+    0.24,
+  );
 
   // Leave time to finish a turn before contact. A late reach keeps the
   // current face, and a manual switch still takes priority.

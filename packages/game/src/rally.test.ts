@@ -153,6 +153,20 @@ test("the block adds no extra pace to a prepared push", () => {
   }
 });
 
+test("drawing the hand back gradually takes speed off the block", () => {
+  let previous = 0.9;
+  for (let pull = 48; pull <= 96; pull++) {
+    const hit = play({ pull }).at(1);
+    if (hit?.kind !== "paddle")
+      throw new Error("Missing soft block");
+    const speed = -hit.surfaceVelocity.z;
+    expect(speed).toBeLessThanOrEqual(previous + 1e-6);
+    expect(previous - speed).toBeLessThan(0.03);
+    previous = speed;
+  }
+  expect(previous).toBeCloseTo(0, 5);
+});
+
 test.each([false, true])("a diagonal stroke brushes either way with flip=%s", (flip: boolean) => {
   for (const dir of [-1, 1]) {
     const stroke = { flip, dx: 16 * dir, swipe: 171, power: 32 };
