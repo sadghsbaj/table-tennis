@@ -9,6 +9,7 @@ import {
   TABLE,
   type BallState,
 } from "./index";
+import { cloneBall } from "./state";
 
 const height = TABLE.height + BALL.radius;
 
@@ -138,7 +139,7 @@ test("only the top face at the instant of crossing can cause a bounce", () => {
   const below = shot(0, 3);
   below.position.y -= 0.005;
   for (const ball of [wide, long, below, shot(0, 2)]) {
-    const free = structuredClone(ball);
+    const free = cloneBall(ball);
     stepFreeFlight(free);
     expect(stepCourtFlight(ball).at(0)).toBeUndefined();
     expect(ball).toEqual(free);

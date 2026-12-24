@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import { BALL, createGameState, SIMULATION_HZ, stepFreeFlight, type BallState } from "./index";
+import { cloneBall } from "./state";
 
 test("a drop moves by half g t² from the very first tick", () => {
   const { ball } = createGameState("singles");
@@ -40,11 +41,7 @@ test("resuming a saved falling ball requires no launch data or hidden clock", ()
   ball.velocity = { x: 0.6, y: -1, z: 3 };
   ball.angularVelocity = { x: 20, y: -65, z: 5 };
   stepFreeFlight(ball);
-  const saved = {
-    position: { ...ball.position },
-    velocity: { ...ball.velocity },
-    angularVelocity: { ...ball.angularVelocity },
-  };
+  const saved = cloneBall(ball);
   for (let tick = 0; tick < SIMULATION_HZ; tick++) {
     stepFreeFlight(ball);
     stepFreeFlight(saved);

@@ -3,10 +3,10 @@ import { flightAt } from "./collision";
 import { GRAVITY } from "./flight";
 import { FEED_TOPSPIN, FEED_VELOCITY, MACHINE_OUTLET } from "./machine";
 import { CONTACT_DEPTH } from "./reach";
+import { cloneBall, type BallState } from "./state";
 import { dot } from "./vector";
 import { SIMULATION_HZ, TABLE, type Vector3 } from "./world";
 import type { PaddlePose } from "./paddle";
-import type { BallState } from "./state";
 
 const TICK = 1 / SIMULATION_HZ;
 const TOSS_SECONDS = 0.4;
@@ -92,7 +92,7 @@ function awayBounce(hit: CourtContact): boolean {
 // Predict once, after the player strikes. Choose a comfortable contact just
 // beyond the end line, reaching over the deck for short balls.
 function intercept(live: BallState): Intercept | undefined {
-  const ball = flightAt(live, "air", 0);
+  const ball = cloneBall(live);
   let bounced = false;
   let best: Intercept | undefined;
   let cost = Infinity;

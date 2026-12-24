@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
 import { createBallMachine, stepBallMachine } from "./machine";
+import { cloneBall, type BallState } from "./state";
 import { BALL, SIMULATION_HZ, TABLE } from "./world";
 import type { CourtContact } from "./bounce";
-import type { BallState } from "./state";
 
 test("the bounce carries through the front, neutral and deep contact zones", () => {
   const machine = createBallMachine();
@@ -50,7 +50,7 @@ test("every feed repeats the full flight without carrying spin or timing drift",
       { length: cycle },
       () => {
         stepBallMachine(machine);
-        return structuredClone(machine.ball);
+        return cloneBall(machine.ball);
       },
     );
   }

@@ -15,6 +15,14 @@ export interface BallState {
   angularVelocity: Vector3; // Right-hand rule about world axes, radians per second.
 }
 
+export function cloneBall(ball: BallState): BallState {
+  return {
+    position: { ...ball.position },
+    velocity: { ...ball.velocity },
+    angularVelocity: { ...ball.angularVelocity },
+  };
+}
+
 export interface GameState {
   tick: number;
   format: MatchFormat;

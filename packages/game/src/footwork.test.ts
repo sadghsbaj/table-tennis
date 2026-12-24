@@ -43,7 +43,7 @@ test("at speed, releasing brakes within 4 cm and reversing costs less than 5 mm"
   move(seat, 24, 1);
   expect(seat.velocity.x).toBeGreaterThan(1.75);
   const x = seat.position.x;
-  const reverse = structuredClone(seat);
+  const reverse = { ...seat, position: { ...seat.position }, velocity: { ...seat.velocity } };
   move(seat, 30);
   expect(seat.position.x - x).toBeLessThan(0.04);
   expect(seat.velocity.x).toBe(0);

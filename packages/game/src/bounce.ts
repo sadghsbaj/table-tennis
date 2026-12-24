@@ -1,9 +1,9 @@
 import { firstCollision, flightAt, settle, type Collision } from "./collision";
 import { paddleCollision, type PaddleCollision, type PaddleSweep } from "./paddle-contact";
+import { cloneBall, type BallState } from "./state";
 import { cross, dot, subtract } from "./vector";
 import { BALL, SIMULATION_HZ, TABLE, type Vector3 } from "./world";
 import type { FlightModel } from "./flight";
-import type { BallState } from "./state";
 
 const TICK = 1 / SIMULATION_HZ;
 const INERTIA_RATIO = 2 / 3; // I / (m r²) for a thin spherical shell
@@ -149,7 +149,7 @@ export function receiveAt(ball: BallState, seconds: number): Vector3 {
   const hit = firstCollision(ball, end, seconds, "air");
   if (hit?.kind !== "table")
     return end.position;
-  const outgoing = flightAt(hit.incoming, "air", 0);
+  const outgoing = cloneBall(hit.incoming);
   rebound(outgoing, hit);
   return flightAt(outgoing, "air", seconds - hit.time).position;
 }
@@ -182,7 +182,7 @@ export function stepCourtFlight(
       copyInto(ball, end);
       break;
     }
-    const outgoing = flightAt(hit.incoming, model, 0);
+    const outgoing = cloneBall(hit.incoming);
     rebound(outgoing, hit);
     if (hit.kind === "paddle")
       paddle = undefined;

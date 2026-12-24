@@ -1,6 +1,6 @@
 import { advanceFlight, type FlightModel } from "./flight";
+import { cloneBall, type BallState } from "./state";
 import { BALL, TABLE, type Vector3 } from "./world";
-import type { BallState } from "./state";
 
 type Surface = "table" | "edge" | "side" | "net" | "cord" | "post";
 
@@ -53,11 +53,7 @@ export interface Collision {
 }
 
 export function flightAt(start: BallState, model: FlightModel, time: number): BallState {
-  const state = {
-    position: { ...start.position },
-    velocity: { ...start.velocity },
-    angularVelocity: { ...start.angularVelocity },
-  };
+  const state = cloneBall(start);
   if (time > 0) {
     advanceFlight(state, model, time);
     // Keep an existing support during the search for another contact. A ball
@@ -150,7 +146,7 @@ function sweep(
   if (a.distance <= radius + 1e-12 && Math.abs(a.approach) < 1e-12)
     return;
   if (a.distance <= radius + 1e-12 && a.approach < -1e-12)
-    return locate(shape, flightAt(start, model, 0), 0);
+    return locate(shape, cloneBall(start), 0);
   // A ball already below the top face cannot bounce up through the deck.
   if (a.distance < radius - 1e-9)
     return;
