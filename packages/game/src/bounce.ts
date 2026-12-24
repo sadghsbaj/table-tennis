@@ -1,3 +1,4 @@
+import { bodyCollision, type BodyCollision, type BodySweep } from "./body-contact";
 import { firstCollision, flightAt, settle, type Collision } from "./collision";
 import { paddleCollision, type PaddleCollision, type PaddleSweep } from "./paddle-contact";
 import { cloneBall, type BallState } from "./state";
@@ -17,9 +18,10 @@ const materials = {
   net: { restitution: 0.12, friction: 0.35 },
   cord: { restitution: 0.36, friction: 0.22 },
   post: { restitution: 0.6, friction: 0.25 },
+  body: { restitution: 0.28, friction: 0.45 },
 };
 
-type Hit = Collision | PaddleCollision;
+type Hit = Collision | PaddleCollision | BodyCollision;
 export type Surface = Hit["kind"];
 export type CourtContact = Hit
 & {
@@ -112,7 +114,7 @@ function rebound(ball: BallState, hit: Hit): void {
 
 function applyImpulse(ball: BallState, hit: Hit, n: Vector3, grip: number): void {
   const { velocity: v, angularVelocity: spin } = ball;
-  const relative = hit.kind === "paddle" ? subtract(v, hit.surfaceVelocity) : v;
+  const relative = "surfaceVelocity" in hit ? subtract(v, hit.surfaceVelocity) : v;
   const vn = dot(relative, n);
   const { restitution, friction } = hit.kind === "paddle"
     ? bladeMaterial(hit, -vn, grip)
@@ -160,21 +162,36 @@ function copyInto(ball: BallState, state: BallState): void {
   Object.assign(ball.angularVelocity, state.angularVelocity);
 }
 
+function firstHit(
+  ball: BallState,
+  end: BallState,
+  model: FlightModel,
+  elapsed: number,
+  paddle?: PaddleSweep,
+  body?: readonly BodySweep[],
+): Hit | undefined {
+  const remaining = TICK - elapsed;
+  const court = firstCollision(ball, end, remaining, model);
+  const surface = (paddle &&
+    paddleCollision(ball, paddle, model, elapsed, court?.time ?? remaining)) ??
+    court;
+  const player = body && bodyCollision(ball, body, model, elapsed, surface?.time ?? remaining);
+  return player && (!surface || player.time < surface.time) ? player : surface;
+}
+
 // Return contacts in time order, even when a net hit and a bounce share a tick.
 export function stepCourtFlight(
   ball: BallState,
   model: FlightModel = "air",
   paddle?: PaddleSweep,
+  body?: readonly BodySweep[],
 ): CourtContact[] {
   const contacts: CourtContact[] = [];
   let elapsed = 0;
   while (elapsed < TICK) {
     const remaining = TICK - elapsed;
     const end = flightAt(ball, model, remaining);
-    const court = firstCollision(ball, end, remaining, model);
-    const hit = (paddle &&
-      paddleCollision(ball, paddle, model, elapsed, court?.time ?? remaining)) ??
-      court;
+    const hit = firstHit(ball, end, model, elapsed, paddle, body);
     // Collapse chatter from repeated contacts on the same support. Always
     // consume the rest of the tick, even when wedged between net and table.
     if (!hit || contacts.at(-1)?.kind === hit.kind || contacts.length >= 4) {
@@ -184,8 +201,10 @@ export function stepCourtFlight(
     }
     const outgoing = cloneBall(hit.incoming);
     rebound(outgoing, hit);
-    if (hit.kind === "paddle")
+    if (hit.kind === "paddle" || hit.kind === "body") {
       paddle = undefined;
+      body = undefined;
+    }
     elapsed += hit.time;
     // Settle sub-tick hops rather than reporting an infinite series of tiny impacts.
     if (hit.kind === "table" && outgoing.velocity.y < 4.905 * (TICK - elapsed))

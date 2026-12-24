@@ -4,11 +4,14 @@ import { recoverPaddle, type PaddlePose } from "./paddle";
 import { partnerPose, planCounter, tossBall, type Counter } from "./partner";
 import { stepRallyHand, type RallyControls, type RallyHand } from "./rally";
 import { BALL, SIMULATION_HZ } from "./world";
+import type { BodySweep } from "./body-contact";
 import type { TickInput } from "./input";
 import type { PaddleSweep } from "./paddle-contact";
 import type { PlayerState } from "./state";
 
 type Outcome = "Miss" | "Too short" | "Net" | "Long" | "Wide" | "Winner" | "Double bounce";
+
+export type PartnerBody = (state: Training, previous: PaddlePose) => readonly BodySweep[];
 
 export interface Training extends BallMachine {
   partner: PaddlePose;
@@ -86,17 +89,17 @@ function strike(state: Training): void {
 
 function observe(state: Training, hit: CourtContact): void {
   if (hit.kind === "paddle")
-    strike(state);
-  else if (hit.kind === "table" || hit.kind === "edge")
-    land(state, hit.point.z);
-  else if (hit.kind === "side")
-    finish(state, state.struck ? "Wide" : "Winner");
-  else {
-    const speed = hit.outgoing.velocity.z;
-    const through = state.struck ? speed < -0.5 : speed > 0.5;
-    if (!through)
-      finish(state, state.struck ? "Net" : "Winner");
-  }
+    return strike(state);
+  if (hit.kind === "body")
+    return finish(state, state.bounced ? "Winner" : "Long");
+  if (hit.kind === "table" || hit.kind === "edge")
+    return land(state, hit.point.z);
+  if (hit.kind === "side")
+    return finish(state, state.struck ? "Wide" : "Winner");
+  const speed = hit.outgoing.velocity.z;
+  const through = state.struck ? speed < -0.5 : speed > 0.5;
+  if (!through)
+    finish(state, state.struck ? "Net" : "Winner");
 }
 
 function checkMiss(state: Training): void {
@@ -118,7 +121,11 @@ function checkMiss(state: Training): void {
 
 /** Play one ball until the rally actually ends. Only the receiver can hit,
  * and only after the first bounce on the receiving half. */
-export function stepTraining(state: Training, player?: PaddleSweep): CourtContact[] {
+export function stepTraining(
+  state: Training,
+  player?: PaddleSweep,
+  body?: PartnerBody,
+): CourtContact[] {
   if (state.age < 0) {
     state.partner = partnerPose(undefined, state.age + 1);
     tossBall(state.ball, state.age + 1);
@@ -136,7 +143,10 @@ export function stepTraining(state: Training, player?: PaddleSweep): CourtContac
   const opponent = state.counter ? { from, to: state.partner } : undefined;
   const receiver = state.struck ? opponent : player;
   const paddle = state.bounced && !state.outcome ? receiver : undefined;
-  const hits = stepCourtFlight(state.ball, "air", paddle);
+  // Keep the rebound visible after the outcome is known. Sample the rig
+  // only on the far side and never while the partner is tossing the ball.
+  const parts = state.struck && state.ball.position.z < -0.3 ? body?.(state, from) : undefined;
+  const hits = stepCourtFlight(state.ball, "air", paddle, parts);
   for (const hit of hits) {
     if (!state.outcome)
       observe(state, hit);

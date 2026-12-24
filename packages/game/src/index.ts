@@ -1,3 +1,4 @@
+export type { BodySweep } from "./body-contact";
 export { missedTable, stepCourtFlight, type CourtContact, type Miss, type Surface } from "./bounce";
 export { stepFreeFlight, type FlightModel } from "./flight";
 export { FOOTWORK, stepFootwork } from "./footwork";
@@ -15,6 +16,12 @@ export {
   type RallyHand,
 } from "./rally";
 export { stepReach } from "./reach";
-export { createTraining, stepTraining, stepTrainingHand, type Training } from "./training";
+export {
+  createTraining,
+  stepTraining,
+  stepTrainingHand,
+  type PartnerBody,
+  type Training,
+} from "./training";
 export { createGameState, type BallState, type GameState, type PlayerState } from "./state";
 export { BALL, BLADE, TABLE, SIMULATION_HZ } from "./world";

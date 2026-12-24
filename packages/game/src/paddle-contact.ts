@@ -1,4 +1,4 @@
-import { bisect, flightAt, type Collision } from "./collision";
+import { bisect, firstEntry, flightAt, type Collision } from "./collision";
 import { cross, dot, subtract } from "./vector";
 import { BALL, BLADE, SIMULATION_HZ, type Vector3 } from "./world";
 import type { FlightModel } from "./flight";
@@ -146,29 +146,6 @@ function impact(time: number, contact: Sample): PaddleCollision | undefined {
   };
 }
 
-// Bracket the first entry. Even a shallow graze can enter and leave between
-// samples, so also check the minimum wherever the distance starts increasing.
-function sweepBlade(at: (t: number) => Sample, seconds: number, steps: number): PaddleCollision
-  | undefined {
-  let a = at(0);
-  if (a.distance <= BALL.radius + EPSILON)
-    return impact(0, a);
-  let low = 0;
-  for (let i = 1; i <= steps; i++) {
-    const high = seconds * i / steps;
-    const b = at(high);
-    let limit = high;
-    if (b.distance > BALL.radius && a.approach < 0 && b.approach >= 0)
-      limit = bisect(high, (t) => at(t).approach < 0, low);
-    if (b.distance <= BALL.radius || limit < high && at(limit).distance < BALL.radius - EPSILON) {
-      const t = bisect(limit, (s) => at(s).distance > BALL.radius, low);
-      return impact(t, at(t));
-    }
-    a = b;
-    low = high;
-  }
-}
-
 export function paddleCollision(
   ball: BallState,
   sweep: PaddleSweep,
@@ -196,5 +173,6 @@ export function paddleCollision(
   const distance = travel + (translation + EXTENT * rotation) * seconds * SIMULATION_HZ;
   const steps = Math.max(1, Math.ceil(distance / (BALL.radius / 2)));
   const at = (t: number) => sample(sweep, linear, elapsed + t, flightAt(ball, model, t));
-  return sweepBlade(at, seconds, steps);
+  const time = firstEntry(at, seconds, steps);
+  return time === undefined ? undefined : impact(time, at(time));
 }

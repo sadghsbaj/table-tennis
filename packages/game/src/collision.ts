@@ -131,6 +131,32 @@ export function bisect(high: number, before: (time: number) => boolean, low = 0)
   return high;
 }
 
+// Bracket the first entry. Even a shallow graze can enter and leave between
+// samples, so also check the minimum wherever the distance starts increasing.
+export function firstEntry(
+  at: (time: number) => { distance: number; approach: number },
+  seconds: number,
+  steps: number,
+): number | undefined {
+  let a = at(0);
+  if (a.distance <= BALL.radius + 1e-10)
+    return 0;
+  let low = 0;
+  for (let i = 1; i <= steps; i++) {
+    const high = seconds * i / steps;
+    const b = at(high);
+    let limit = high;
+    if (b.distance > BALL.radius && a.approach < 0 && b.approach >= 0)
+      limit = bisect(high, (t) => at(t).approach < 0, low);
+    if (b.distance <= BALL.radius || limit < high && at(limit).distance < BALL.radius - 1e-10) {
+      const t = bisect(limit, (s) => at(s).distance > BALL.radius, low);
+      return t;
+    }
+    a = b;
+    low = high;
+  }
+}
+
 function sweep(
   shape: Shape,
   start: BallState,

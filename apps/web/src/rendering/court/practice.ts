@@ -10,6 +10,7 @@ import {
   stepTraining,
   stepTrainingHand,
   type CourtContact,
+  type PartnerBody,
   type PlayerState,
   type RallyControls,
   type Training,
@@ -46,7 +47,10 @@ type Draw = (
 ) => void;
 
 export type DrawPlayer = (x: number, z: number, manual: boolean, facing: number) => void;
-export type DrawPartner = (...args: [...Parameters<DrawPaddle>, Training, number]) => void;
+export interface DrawPartner {
+  (...args: [...Parameters<DrawPaddle>, Training, number]): void;
+  body?: PartnerBody;
+}
 
 function practicePlayer(): PlayerState {
   const seat = createGameState("singles").home[0];
@@ -112,7 +116,7 @@ export function createPractice(
     const live = !training?.outcome;
     const sweep = { from: previous, to: current };
     const hits = training
-      ? stepTraining(training, sweep)
+      ? stepTraining(training, sweep, drawPartner?.body)
       : stepBallMachine(machine, sweep, alternate);
     if (feed !== machine.feed)
       track = recordFlight(machine.ball, -loadTicks / SIMULATION_HZ);

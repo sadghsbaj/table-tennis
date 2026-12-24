@@ -17,6 +17,19 @@ The ball machine and home paddle keep their existing controls.
 - Load the model only for Rally. Keep the existing paddle playable if
   the download fails. The local player remains a paddle in this view.
 
+## Body contacts
+
+The visible partner supplies rounded segments attached to the animated bones
+at both ends of each 120 Hz tick. The game compares the swept ball against
+the moving segments, paddle and court in time order. It uses the local
+velocity at the impact point and the same friction and spin model as other
+surfaces. Body restitution (0.28) and friction (0.45) are tuning values.
+
+A body hit after a legal landing ends the rally as a winner. A direct drive
+past the end line is long. Keep simulating rebounds until the next feed
+without changing the result or awarding a second return. Skip the body
+during the opening toss and when the model is unavailable.
+
 ## Asset
 
 The [player study](004-player-models.md) uses the CC0 Standard edition of

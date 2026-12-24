@@ -1,4 +1,4 @@
-import { BLADE, type Training } from "@table-tennis/game";
+import { BLADE, type PartnerBody, type Training } from "@table-tennis/game";
 import { Group, SkinnedMesh, type Object3D } from "three";
 
 import { contactShadow } from "../court/contact-shadow";
@@ -7,8 +7,11 @@ import { paddleModel, poseBlade } from "../court/paddle";
 import type { DrawPartner } from "../court/practice";
 
 import { createActor, type PoseActor } from "./actor";
+import { createBody } from "./body";
 
-async function loadPartner(parent: Group): Promise<PoseActor | undefined> {
+async function loadPartner(parent: Group): Promise<
+  { body: PartnerBody; pose: PoseActor } | undefined
+> {
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
   if (!parent.parent)
     return;
@@ -28,10 +31,11 @@ async function loadPartner(parent: Group): Promise<PoseActor | undefined> {
   const floor = softShadow(1.35, 0.74);
   floor.material.opacity = 0.48;
   parent.add(scene, floor);
-  return (blade: Object3D, training: Training, age: number) => {
+  const pose = (blade: Object3D, training: Training, age: number) => {
     act(blade, training, age);
     floor.position.set(scene.position.x, 0.001, scene.position.z);
   };
+  return { pose, body: createBody(scene, act) };
 }
 
 export function createPartner(scene: Object3D): DrawPartner {
@@ -54,7 +58,8 @@ export function createPartner(scene: Object3D): DrawPartner {
   // The rally can already be paused at the toss when loading finishes.
   void loadPartner(group)
     .then((actor) => {
-      pose = actor;
+      pose = actor?.pose;
+      draw.body = actor?.body;
       if (pose && last)
         draw(...last);
       last = undefined;

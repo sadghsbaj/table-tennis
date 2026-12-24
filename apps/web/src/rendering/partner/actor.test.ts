@@ -6,6 +6,7 @@ import {
   stepTrainingHand,
   TABLE,
   type PaddlePose,
+  type PartnerBody,
   type TickInput,
   type Training,
 } from "@table-tennis/game";
@@ -16,6 +17,7 @@ import { expect, test } from "vitest";
 import { paddleModel, poseBlade } from "../court/paddle";
 
 import { createActor } from "./actor";
+import { createBody } from "./body";
 import { joint } from "./limb";
 import rigUrl from "./partner.glb?url&inline";
 
@@ -26,6 +28,7 @@ async function player(): Promise<
     scene: Object3D;
     draw(training: Training, previous?: PaddlePose, alpha?: number): Vector3;
     palm: Object3D;
+    body: PartnerBody;
   }
 > {
   const loader = new GLTFLoader();
@@ -64,7 +67,7 @@ async function player(): Promise<
     expect(grip.distanceTo(blade.position)).toBeLessThan(0.0001);
     return blade.position.clone();
   };
-  return { scene, draw, palm };
+  return { scene, draw, palm, body: createBody(scene, animate) };
 }
 
 test("the palm presents the real ball and the opening swing meets it", async () => {
@@ -87,7 +90,7 @@ function shot(tick: number, direction: number, power: number): TickInput {
   const short = power === 0;
   const swipe = short ? 168 : 171;
   const end = short ? 176 : 180;
-  const start = power === 120 ? 171 : 165;
+  const start = power >= 120 ? 171 : 165;
   const pace = tick >= start && tick < start + 24 ? power : 0;
   return {
     movement: { right: 0, forward: 0 },
@@ -109,7 +112,7 @@ test.each([
 ])(
   "meet the live ball at the half tick and recover smoothly ($direction, power $power)",
   async ({ direction, power }: { direction: number; power: number }) => {
-    const { draw, scene } = await player();
+    const { draw, scene, body } = await player();
     const head = joint(scene, "Head");
     const hips = joint(scene, "pelvis");
     const match = createTraining();
@@ -129,7 +132,8 @@ test.each([
         shot(tick, direction, power),
       );
       const before = match.partner;
-      stepTraining(match, { from, to });
+      const hits = stepTraining(match, { from, to }, body);
+      expect(hits.some((hit) => hit.kind === "body")).toBe(false);
       if (match.counter?.at === match.age - 0.5) {
         const contact = draw(match, before, 0.5);
         expect(contact.distanceTo(match.counter.contact.position)).toBeLessThan(0.0001);
@@ -149,3 +153,65 @@ test.each([
     expect(match.returns).toBe(1);
   },
 );
+
+test.each([
+  { power: 140, part: "torso", outcome: "Winner", count: 1 },
+  { power: 200, part: "leg", outcome: "Long", count: 0 },
+])("a central drive hits the $part without awarding another return", async (
+  { power, part, outcome, count }: { power: number; part: string; outcome: string; count: number },
+) => {
+  const { body } = await player();
+  const match = createTraining();
+  const receiver = createGameState("singles").home[0];
+  if (!receiver)
+    throw new Error("Missing practice player");
+  const hand = createRallyHand(receiver);
+  let restart: number | undefined;
+  let rebounded = false;
+  for (let tick = 0; tick < 330 && match.feed === 1; tick++) {
+    const from = hand.blade;
+    const to = stepTrainingHand(match, hand, receiver, { block: true }, shot(tick, 0, power));
+    const hits = stepTraining(match, { from, to }, body);
+    if (match.feed > 1)
+      break;
+    const hit = hits.find((item) => item.kind === "body");
+    if (hit && restart === undefined) {
+      expect(hit.part).toBe(part);
+      expect(hit.outgoing.velocity.z).toBeGreaterThan(hit.incoming.velocity.z);
+      restart = match.restartAt;
+    }
+    if (restart === undefined)
+      continue;
+    rebounded ||= hits.some((item) => item.kind === "table");
+    expect(match.returns).toBe(count);
+    expect(match.outcome).toBe(outcome);
+    expect(match.restartAt).toBe(restart);
+  }
+  expect(restart).toBeDefined();
+  if (outcome === "Long")
+    expect(rebounded).toBe(true);
+  expect(match.feed).toBe(2);
+  expect(match.best).toBe(count);
+});
+
+test("the ready pose covers the visible partner and leaves space beside the head", async () => {
+  const { body } = await player();
+  function target(x: number, y: number): string | undefined {
+    const match = createTraining();
+    match.age = 90;
+    match.struck = true;
+    match.ball.position = { x, y, z: -1.22 };
+    match.ball.velocity = { x: 0, y: 0, z: -12 };
+    for (let tick = 0; tick < 8; tick++) {
+      const hit = stepTraining(match, undefined, body).find((contact) => contact.kind === "body");
+      if (hit)
+        return hit.part;
+    }
+  }
+  expect(target(-0.055, 1.53)).toBe("head");
+  expect(target(0.13, 1.53)).toBeUndefined();
+  expect(target(-0.30, 1.22)).toBe("arm");
+  expect(target(0.27, 1.17)).toBe("hand");
+  expect(target(-0.055, 1.2)).toBe("torso");
+  expect(target(0.24, 0.05)).toBe("foot");
+});
