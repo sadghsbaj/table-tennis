@@ -33,17 +33,19 @@ test("the moving rubber meets the ball at the rendered point with its local velo
   expect(speed.distanceTo(hit.surfaceVelocity)).toBeLessThan(1e-7);
 });
 
+interface Replay {
+  contacts: FlightPath["contacts"];
+  position: Vector3;
+  blade: PaddlePose | undefined;
+}
+
 function replay(
   fps: number,
   push: number,
   stance: "backhand" | "forehand" | "wide" = "backhand",
   lateral = 0,
   packetTicks = 1,
-): {
-  contacts: FlightPath["contacts"];
-  position: Vector3;
-  blade: PaddlePose | undefined;
-} {
+): Replay {
   const input = new InputBuffer();
   const ms = 1000 / SIMULATION_HZ;
   input.push({ kind: "motion", time: ms * 1.5, dx: stance === "backhand" ? -104 : 120, dy: 110 });
@@ -59,6 +61,10 @@ function replay(
       dx: lateral * packetTicks,
       dy: -push * packetTicks,
     });
+  return playFeed(input, fps);
+}
+
+function playFeed(input: InputBuffer, fps: number): Replay {
   const position = new Vector3();
   let contacts: FlightPath["contacts"] = [];
   let blade: PaddlePose | undefined;
@@ -79,6 +85,32 @@ function replay(
   practice.advance(2200);
   return { contacts, position, blade };
 }
+
+test("a step into a straight push carries the blade and its momentum through contact", () => {
+  function push(fps: number, step: boolean): Replay {
+    const input = new InputBuffer();
+    const ms = 1000 / SIMULATION_HZ;
+    input.push({ kind: "motion", time: ms * 1.5, dx: 0, dy: 110 });
+    if (step) {
+      input.push({ kind: "key", time: ms * 182.5, code: "KeyA", down: true });
+      input.push({ kind: "key", time: ms * 192.5, code: "KeyA", down: false });
+    }
+    for (let tick = 184; tick < 208; tick++)
+      input.push({ kind: "motion", time: (tick + 0.5) * ms, dx: 0, dy: -18 });
+    return playFeed(input, fps);
+  }
+  expect(push(120, false).contacts.map((hit) => hit.kind)).toEqual(["table"]);
+  const reference = push(120, true);
+  expect(reference.contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
+  const hit = reference.contacts.at(1);
+  if (hit?.kind !== "paddle")
+    throw new Error("Missing contact during the step");
+  expect(hit.surfaceVelocity.x).toBeCloseTo(-1.57, 2);
+  expect(reference.contacts.at(2)?.point.x).toBeCloseTo(-0.23, 2);
+  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.49, 2);
+  for (const fps of [30, 60, 144, 240])
+    expect(push(fps, true)).toEqual(reference);
+});
 
 test("a mouse stroke lands across the net at the same place from 30 to 240 FPS", () => {
   const reference = replay(120, 18);

@@ -58,12 +58,12 @@ window.play = (push, duration) => {
       requestAnimationFrame(function watch() {
         if (elapsed < target) return requestAnimationFrame(watch);
         if (elapsed === start + 1610) {
-          window.marker = contains(640, 432, (r,g,b) => r > 230 && g > 140 && b < 160);
+          window.marker = contains(640, 416, (r,g,b) => r > 230 && g > 140 && b < 160);
           target = start + duration;
           return requestAnimationFrame(watch);
         }
-        window.returned = contains(640, 264, (r,g,b) => r > 220 && g < 175 && b < 80);
-        window.throughTable = contains(640, 248, (r,g,b) => r > 150 && r > b + 25);
+        window.returned = contains(640, 285, (r,g,b) => r > 220 && g < 175 && b < 80);
+        window.throughTable = contains(640, 272, (r,g,b) => r > 150 && r > b + 25);
         window.sampled = true;
       });
     });

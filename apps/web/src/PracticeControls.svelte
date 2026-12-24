@@ -1,13 +1,16 @@
 <script lang="ts">
+  import { FOOTWORK } from "@table-tennis/game";
   import { onMount } from "svelte";
 
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import type { Practice } from "./rendering/court/practice";
 
-  let { canvas, practice, feed }: {
+  let { canvas, practice, feed, playerX, playerZ }: {
     canvas: HTMLCanvasElement;
     practice: Practice;
     feed: number;
+    playerX: number;
+    playerZ: number;
   } = $props();
   let paused = $state(false);
   let capture = $state<Capture>("idle");
@@ -63,8 +66,22 @@
 <footer class={{ active: capture === "active" }}>
   <span class="count">Ball {String(feed).padStart(2, "0")}</span>
   {#if capture === "active"}
+    <span>
+      <kbd>WASD</kbd>Move
+      <svg class="stance" viewBox="0 0 74 30" role="img" aria-label="Player position">
+        <rect x="1" y="1" width="72" height="28" rx="6" fill="#ffffff0d" />
+        <path d="M37 1v28M1 15h72" stroke-dasharray="2 3" />
+        <circle
+          cx={37 + 30 * playerX / FOOTWORK.halfWidth}
+          cy={6 + 18 * (playerZ - FOOTWORK.near) / (FOOTWORK.far - FOOTWORK.near)}
+          r="3.6"
+          fill="#7ef1d8"
+          stroke="none"
+        />
+      </svg>
+    </span>
     <span><kbd>Space</kbd>{paused ? "Resume" : "Pause"}</span> <span><kbd>R</kbd>Restart</span>
-    <span><kbd>Esc</kbd>Release</span>
+    <span class="release"><kbd>Esc</kbd>Release</span>
   {:else}
     <button class="control" disabled={capture === "pending"} onclick={activate}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -239,6 +256,12 @@
     pointer-events: none;
   }
 
+  .stance {
+    width: 4.25rem;
+    stroke: #ffffff65;
+    stroke-width: 1;
+  }
+
   kbd {
     padding: 0.16rem 0.4rem;
     border: 1px solid #ffffff4d;
@@ -247,7 +270,7 @@
     font: inherit;
   }
 
-  @media (max-width: 36rem) {
+  @media (max-width: 43rem) {
     footer, .active {
       gap: 0.3rem;
       font-size: 0.76rem;
@@ -267,6 +290,18 @@
     }
     kbd {
       padding: 0.16rem 0.25rem;
+    }
+  }
+
+  @media (max-width: 29rem) {
+    .stance {
+      display: none;
+    }
+  }
+
+  @media (max-width: 24rem) {
+    .release {
+      display: none;
     }
   }
 

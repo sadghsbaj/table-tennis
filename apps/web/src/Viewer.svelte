@@ -19,6 +19,8 @@
     machine ? "Ball machine" : mode === "flight" ? "Ball flight" : "Table Tennis",
   );
   let feed = $state(1);
+  let playerX = $state(0);
+  let playerZ = $state(0);
   let shot = $state.raw<PracticeHit>();
   let skeleton = $state(false);
   let ready = $state(true);
@@ -45,10 +47,19 @@
     if (!canvas)
       return;
     try {
-      viewer = mountViewer(canvas, meter, mode, (next, hit) => {
-        feed = next;
-        shot = hit;
-      });
+      viewer = mountViewer(
+        canvas,
+        meter,
+        mode,
+        (next, hit) => {
+          feed = next;
+          shot = hit;
+        },
+        (x, z) => {
+          playerX = x;
+          playerZ = z;
+        },
+      );
       if (!viewer)
         message = "Preview unavailable. This browser needs WebGL 2.";
     } catch (error) {
@@ -159,7 +170,7 @@
     <p role="status">{message}</p>
   {:else if machine}
     {#if viewer?.practice && canvas}
-      <PracticeControls {canvas} practice={viewer.practice} {feed} />
+      <PracticeControls {canvas} practice={viewer.practice} {feed} {playerX} {playerZ} />
       {#if shot}
         <output class="glass" aria-label="Last shot">
           <strong>Last hit</strong>

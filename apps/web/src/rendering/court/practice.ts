@@ -5,7 +5,9 @@ import {
   placePaddle,
   SIMULATION_HZ,
   stepBallMachine,
+  stepFootwork,
   stepPaddle,
+  type PlayerState,
 } from "@table-tennis/game";
 
 import { createFixedStepClock } from "../../fixed-step";
@@ -31,15 +33,22 @@ type Draw = (
   feed: number,
 ) => void;
 
-// Physics and rendering share both world poses and the exact impact times.
-export function createPractice(draw: Draw, drawPaddle?: DrawPaddle): Practice {
+export type DrawFeet = (x: number, z: number) => void;
+
+function practicePlayer(): PlayerState {
   const seat = createGameState("singles").home[0];
   if (!seat)
     throw new Error("Missing practice player");
-  const feet = seat.position;
+  return seat;
+}
+
+// Physics and rendering share both world poses and the exact impact times.
+export function createPractice(draw: Draw, drawPaddle?: DrawPaddle, drawFeet?: DrawFeet): Practice {
+  let player = practicePlayer();
+  const previousFeet = { ...player.position };
   let input: PracticeInput | undefined;
   let paddle = createPaddle();
-  let current = placePaddle(paddle.pose, feet);
+  let current = placePaddle(paddle.pose, player.position);
   let previous = current;
   let machine = createBallMachine();
   const loadTicks = -machine.age;
@@ -51,10 +60,17 @@ export function createPractice(draw: Draw, drawPaddle?: DrawPaddle): Practice {
     input?.skipTo(time);
   }
 
-  function move(endMs: number): void {
+  function rememberPose(): void {
     previous = current;
-    stepPaddle(paddle, input?.step(endMs)?.paddle);
-    current = placePaddle(paddle.pose, feet);
+    Object.assign(previousFeet, player.position);
+  }
+
+  function move(endMs: number): void {
+    rememberPose();
+    const sample = input?.step(endMs);
+    stepFootwork(player, sample?.movement);
+    stepPaddle(paddle, sample?.paddle);
+    current = placePaddle(paddle.pose, player.position);
   }
 
   function step(endMs: number): void {
@@ -71,8 +87,16 @@ export function createPractice(draw: Draw, drawPaddle?: DrawPaddle): Practice {
     track.record(machine.ball, end);
   }
 
-  function display(alpha: number): void {
+  function displayPlayer(alpha: number): void {
     drawPaddle?.(previous, current, alpha);
+    drawFeet?.(
+      previousFeet.x + (player.position.x - previousFeet.x) * alpha,
+      previousFeet.z + (player.position.z - previousFeet.z) * alpha,
+    );
+  }
+
+  function display(alpha: number): void {
+    displayPlayer(alpha);
     const age = machine.age - 1 + alpha;
     const ready = age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
     draw(track, Math.max(0, age / SIMULATION_HZ), ready, machine.feed);
@@ -86,7 +110,7 @@ export function createPractice(draw: Draw, drawPaddle?: DrawPaddle): Practice {
     advance(timestamp) {
       if (rehearsal) {
         const alpha = rehearsal.advance(timestamp);
-        drawPaddle?.(previous, current, alpha);
+        displayPlayer(alpha);
       } else {
         const alpha = clock.advance(timestamp);
         display(alpha);
@@ -101,13 +125,14 @@ export function createPractice(draw: Draw, drawPaddle?: DrawPaddle): Practice {
       clock.pause();
       // Rehearse without consuming the fractional tick of the paused feed.
       rehearsal = value ? createFixedStepClock(move, skip) : undefined;
-      previous = current;
+      rememberPose();
     },
     restart() {
       input?.skipTo(performance.now());
+      player = practicePlayer();
       paddle = createPaddle();
-      current = placePaddle(paddle.pose, feet);
-      previous = current;
+      current = placePaddle(paddle.pose, player.position);
+      rememberPose();
       machine = createBallMachine();
       track = recordFlight(machine.ball);
       clock = createFixedStepClock(step, skip);

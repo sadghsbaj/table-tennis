@@ -22,7 +22,7 @@ import { createLauncher } from "./court/launcher";
 import { disposeModel } from "./court/model";
 import { createNetMotion } from "./court/net-motion";
 import { createPracticePaddle } from "./court/paddle";
-import { createPractice, type Practice } from "./court/practice";
+import { createPractice, type DrawFeet, type Practice } from "./court/practice";
 import { createTable } from "./court/table";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
@@ -58,7 +58,6 @@ function setupCamera(
   mode: ViewMode,
 ): OrbitControls | undefined {
   if (mode === "machine") {
-    camera.position.set(0, 1.82, 3.1);
     camera.rotation.x = -0.365;
     return;
   }
@@ -101,8 +100,8 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
   if (mode === "machine") {
-    // Keep the full forehand in frame even when pulled back past the table.
-    return Math.max(0.331, 0.53 / camera.aspect, 0.215 / Math.max(0.4, 1 - 144 / height));
+    // Keep the far court and incoming ball in view from either sideline.
+    return Math.max(0.331, 0.75 / camera.aspect, 0.215 / Math.max(0.4, 1 - 144 / height));
   }
   if (mode === "flight")
     return frameFlight(camera, width, height);
@@ -117,7 +116,7 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
 export type PracticeHit = Extract<CourtContact, { kind: "paddle" }>;
 type OnFeed = (feed: number, last: PracticeHit | undefined) => void;
 
-function setupPractice(scene: Scene, onFeed: OnFeed): Practice {
+function setupPractice(scene: Scene, onFeed: OnFeed, drawFeet: DrawFeet): Practice {
   const signal = createLauncher(scene);
   const showBall = createCourtBall(scene, true);
   const showNet = createNetMotion(scene);
@@ -137,6 +136,7 @@ function setupPractice(scene: Scene, onFeed: OnFeed): Practice {
       }
     },
     createPracticePaddle(scene),
+    drawFeet,
   );
 }
 
@@ -145,6 +145,7 @@ export function mountViewer(
   meter: FrameMeter,
   mode: ViewMode,
   onFeed: OnFeed,
+  onMove: DrawFeet,
 ): SceneViewer | null {
   const character = mode === "character";
   const context = canvas.getContext("webgl2", { antialias: true, alpha: character });
@@ -236,7 +237,11 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine")
-        practice = setupPractice(scene, onFeed);
+        practice = setupPractice(scene, onFeed, (x, z) => {
+          // Keep the hand steady relative to the body through every step.
+          camera.position.set(x, 1.82, z + 1.23);
+          onMove(x, z);
+        });
       else if (mode === "flight")
         flight = createFlightPreview(scene);
       else

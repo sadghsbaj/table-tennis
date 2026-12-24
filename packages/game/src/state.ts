@@ -1,9 +1,10 @@
 import { localLineup, type MatchFormat } from "./lineup";
 import { BALL, TABLE, type Vector3 } from "./world";
 
-interface PlayerState {
+export interface PlayerState {
   controller: "player" | "bot";
   position: Vector3;
+  velocity: Vector3;
 }
 
 export interface BallState {
@@ -30,6 +31,7 @@ function team(controllers: readonly PlayerState["controller"][], side: 1 | -1): 
         y: 0,
         z: side * end,
       },
+      velocity: { x: 0, y: 0, z: 0 },
     }),
   );
 }

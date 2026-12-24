@@ -1,0 +1,96 @@
+name = "Move the player while keeping the hand in the same position in the view"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/#machine"
+
+[[steps]]
+action = "click"
+selector = "button.play"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer.active .stance"
+
+# Probe the white end line at each corner and the resting red rubber.
+[[steps]]
+action = "eval"
+expr = """
+const court = document.querySelector("canvas");
+const dot = document.querySelector(".stance circle");
+const tile = document.createElement('canvas');
+tile.width = tile.height = 9;
+const brush = tile.getContext("2d", {willReadFrequently:true});
+function contains(x, y, match) {
+  brush.drawImage(court, 0, 0, court.width, court.height, 4-x, 4-y, 1280, 720);
+  const pixels = brush.getImageData(0,0,9,9).data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (match(pixels[i],pixels[i+1],pixels[i+2])) return true;
+  }
+  return false;
+}
+window.key = (code, down=true) =>
+  window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {code}));
+window.check = (cx, cy, x, y) => {
+  window.aligned = false;
+  requestAnimationFrame(function sample() {
+    window.aligned = Math.abs(dot.cx.baseVal.value - cx) < 0.01
+      && Math.abs(dot.cy.baseVal.value - cy) < 0.01
+      && contains(704, 440, (r,g,b) => r > 165 && g < 95 && b < 100)
+      && contains(x, y, (r,g,b) => r > 238 && g > 238 && b > 238);
+    if (!window.aligned) requestAnimationFrame(sample);
+  });
+  return true;
+};
+key("KeyW"); key("KeyD");
+check(67, 6, 125, 628)
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.aligned"
+
+[[steps]]
+action = "screenshot"
+out = "near.png"
+
+[[steps]]
+action = "eval"
+expr = """
+key("KeyW", false); key("KeyD", false);
+key("ArrowDown"); key("ArrowLeft");
+check(7, 24, 1140, 433)
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.aligned"
+
+[[steps]]
+action = "screenshot"
+out = "far.png"
+
+[[steps]]
+action = "eval"
+expr = """
+key("ArrowDown", false); key("ArrowLeft", false);
+key("KeyR"); key("KeyR", false);
+check(37, 14.47, 450, 517)
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.aligned"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

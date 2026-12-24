@@ -15,8 +15,11 @@ test("the ball starts at rest on the home half, clear of the net", () => {
 
 test("players face each other half a metre behind the end lines", () => {
   const state = createGameState("singles");
-  expect(state.home).toEqual([{ controller: "player", position: { x: 0, y: 0, z: 1.87 } }]);
-  expect(state.away).toEqual([{ controller: "bot", position: { x: 0, y: 0, z: -1.87 } }]);
+  const velocity = { x: 0, y: 0, z: 0 };
+  expect(state.home).toEqual([
+    { controller: "player", position: { x: 0, y: 0, z: 1.87 }, velocity },
+  ]);
+  expect(state.away).toEqual([{ controller: "bot", position: { x: 0, y: 0, z: -1.87 }, velocity }]);
 });
 
 test("doubles mirrors both pairs and puts the local player on the left", () => {
@@ -35,8 +38,10 @@ test("a game is plain data with independent positions for every new instance", (
   first.ball.velocity.z = -4;
   first.ball.angularVelocity.x = -100;
   first.ball.position.y += 1;
-  for (const player of first.home)
+  for (const player of first.home) {
     player.position.x = 0;
+    player.velocity.x = 1;
+  }
   expect(second).toEqual(snapshot);
 });
 

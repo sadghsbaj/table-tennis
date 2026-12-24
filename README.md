@@ -13,10 +13,13 @@ launcher. Every 2.25 seconds it sends the same slow ball down the centre.
 - Click the court or **Control paddle** to capture the mouse. Reach right
   for forehand (black facing you) or left for backhand (red facing you).
   Return to the centre to play with the same face.
+- Use **WASD** or the **arrow keys** to move your player. The camera follows
+  your steps. The small dot shows your position behind the table. Try a short
+  tap left to line up the resting blade with the central feed.
 - Push straight ahead or angle your push left or right to aim with either
   face. Pull back or pause briefly and move sideways to switch again.
-- **Space** freezes the feed so you can still move the paddle. Press again
-  to resume. **R** resets the paddle and starts again from ball 01.
+- **Space** freezes the feed while you practise steps and strokes. Press again
+  to resume. **R** resets your stance and paddle and starts again from ball 01.
 - **Esc** releases the mouse. Use the sliders button to adjust sensitivity.
 
 For a [first return](specs/plans/006-one-return.md#422-moving-paddle-contact),

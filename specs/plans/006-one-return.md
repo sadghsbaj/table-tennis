@@ -2,7 +2,7 @@
 
 ## 4.1 Central feed
 
-Open `/#machine` and watch from behind the home end. The fixed camera leaves
+Open `/#machine` and watch from behind the home end. The starting view keeps
 both near corners in view. Three lamps light in sequence over 0.75 seconds.
 The [machine](../../packages/game/src/machine.ts) releases a ball without
 initial spin every 2.25 seconds. Each ball starts at the same outlet.
@@ -31,7 +31,7 @@ checks for the orange ball on the home half before pausing and resuming.
 ## 4.2.1 Paddle reach
 
 Keep the home camera and feed. The [paddle](../../packages/game/src/paddle.ts)
-moves relative to a stationary right-handed player. Leave the player model
+moves relative to a right-handed player. Leave the player model
 out for this review. A pale circle keeps the ball visible behind the blade
 while the ball is above the home half. A ball dropping behind the far end
 must disappear behind the table.
@@ -178,10 +178,28 @@ For comparison, start a spinless ball at that contact position with velocity
 `(0, 1.7, −4.6)` m/s. It lands about 34 cm past the net. Reducing the upward
 component to 1.4 m/s hits the net. Use these as flight checks only.
 
+## 4.3.1 Footwork
+
+Use WASD or arrows during mouse capture. [Steps](../../packages/game/src/footwork.ts)
+move the player up to 95 cm either side of centre and between 10 and 95 cm
+behind the end line. Start 50 cm back. At the back of this area, step forward
+to reach the short feed.
+
+- Limit speed to 1.8 m/s sideways and 1.05 m/s in depth. Normalize diagonals.
+  At 120 Hz, ease velocity towards its target with a 40 ms time constant,
+  24 ms when braking and 18 ms on reversal. Ease into the limits. A 50 ms
+  lateral tap covers about 7 cm. Losing capture stops movement immediately.
+- Move the camera with the interpolated feet at fixed height and pitch.
+  Keyboard movement leaves the hand pose relative to the body unchanged.
+  Sweep the world paddle once so steps contribute to contact velocity.
+- Space freezes the machine for rehearsal. Keep the stance across feeds.
+  R returns to the start. [Browser checks](../../tests/e2e/footwork.e2e.toml)
+  track the end line and resting blade. [Replays](../../apps/web/src/rendering/court/return.test.ts)
+  compare a moving return at 30–240 FPS.
+
 ## Follow-up playtests
 
-- Add WASD and arrow keys for lateral steps and limited depth. Move the
-  reachable area with the player. Try one wide ball that requires a step.
+- Try one wide ball that requires a step.
 - Test placement and pace separately with the [stroke experiments](../design/gameplay.md).
 - Keep the machine as a solo practice option. Try adjustable speed, interval,
   placement and spin, with the original central feed as a repeatable preset.

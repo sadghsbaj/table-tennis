@@ -1,4 +1,4 @@
-import { createPaddle, MACHINE_OUTLET, type PaddlePose } from "@table-tennis/game";
+import { createPaddle, FOOTWORK, MACHINE_OUTLET, type PaddlePose } from "@table-tennis/game";
 import { Quaternion, Vector3 } from "three";
 import { expect, test } from "vitest";
 
@@ -56,6 +56,55 @@ test("the same input moves the paddle identically at different render rates", ()
   for (const fps of [30, 60, 144, 240])
     expect(replay(fps)).toEqual(reference);
 });
+
+test(
+  "footwork moves the view and blade together, including between ticks and during pause",
+  () => {
+    const input = new InputBuffer();
+    const rest = createPaddle().pose;
+    const blade = new Vector3();
+    const feet = new Vector3();
+    let feed = 0;
+    const practice = createPractice(
+      (_, __, ___, number) => feed = number,
+      (from, to, alpha) => {
+        blade.lerpVectors(from.position, to.position, alpha);
+        expect(to.yaw).toBe(rest.yaw);
+        expect(to.pitch).toBe(rest.pitch);
+      },
+      (x, z) => feet.set(x, 0, z),
+    );
+    practice.setInput({
+      step: (time) => input.consume(time),
+      skipTo: (time) => input.skipTo(time),
+      reset: () => input.clear(),
+    });
+    const initial = feet.clone();
+    practice.setPaused(true);
+    for (const code of ["KeyW", "ArrowLeft"]) {
+      input.push({ kind: "key", time: 12, code, down: true });
+      input.push({ kind: "key", time: 940, code, down: false });
+    }
+    for (let time = 0; time <= 1000; time += 20) {
+      practice.advance(time);
+      expect(blade.x - feet.x).toBeCloseTo(rest.position.x, 10);
+      expect(blade.z - feet.z).toBeCloseTo(rest.position.z, 10);
+      expect(blade.y).toBe(rest.position.y);
+    }
+    expect(feet.x).toBe(-FOOTWORK.halfWidth);
+    expect(feet.z).toBe(FOOTWORK.near);
+    const corner = feet.clone();
+    practice.setPaused(false);
+    for (let time = 1000; time <= 3400; time += 50)
+      practice.advance(time);
+    expect(feed).toBe(2);
+    expect(feet).toEqual(corner);
+    practice.restart();
+    expect(feed).toBe(1);
+    expect(feet).toEqual(initial);
+    expect(blade.z - feet.z).toBeCloseTo(rest.position.z, 10);
+  },
+);
 
 test("the paddle can rehearse over a frozen feed and resets independently of capture", () => {
   const input = new InputBuffer();

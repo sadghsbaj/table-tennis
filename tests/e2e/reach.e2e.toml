@@ -56,7 +56,7 @@ window.probe = (dx, dy, x, y, red) => {
   });
   return true;
 };
-probe(80, 0, 913, 462, false)
+probe(80, 0, 854, 440, false)
 """
 
 [[steps]]
@@ -72,7 +72,7 @@ out = "forehand.png"
 # the centre line should bring the red face back.
 [[steps]]
 action = "eval"
-expr = "probe(-115, 0, 640, 462, false)"
+expr = "probe(-115, 0, 640, 440, false)"
 
 [[steps]]
 action = "expect"
@@ -85,7 +85,7 @@ ms = 250
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 640, 462, false)"
+expr = "probe(0, 0, 640, 440, false)"
 
 [[steps]]
 action = "expect"
@@ -94,7 +94,7 @@ expr = "window.foundBlade"
 
 [[steps]]
 action = "eval"
-expr = "probe(-45, 0, 532, 462, true)"
+expr = "probe(-45, 0, 555, 440, true)"
 
 [[steps]]
 action = "expect"
@@ -103,7 +103,7 @@ expr = "window.foundBlade"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, -80, 548, 375, true)"
+expr = "probe(0, -80, 568, 372, true)"
 
 [[steps]]
 action = "expect"
@@ -135,7 +135,7 @@ selector = "footer.active"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 548, 375, true)"
+expr = "probe(0, 0, 568, 372, true)"
 
 [[steps]]
 action = "expect"
@@ -148,7 +148,7 @@ key = "r"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 722, 462, true)"
+expr = "probe(0, 0, 704, 440, true)"
 
 [[steps]]
 action = "expect"
@@ -159,7 +159,7 @@ expr = "window.foundBlade"
 # have completed. Only the pullback should expose the black rubber.
 [[steps]]
 action = "eval"
-expr = "probe(40, -60, 800, 394, true)"
+expr = "probe(40, -60, 766, 387, true)"
 
 [[steps]]
 action = "wait"
@@ -167,7 +167,7 @@ ms = 350
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 800, 394, true)"
+expr = "probe(0, 0, 766, 387, true)"
 
 [[steps]]
 action = "expect"
@@ -176,7 +176,7 @@ expr = "window.foundBlade"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 10, 800, 405, false)"
+expr = "probe(0, 10, 766, 395, false)"
 
 [[steps]]
 action = "expect"
