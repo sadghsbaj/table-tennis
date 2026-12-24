@@ -1,6 +1,5 @@
-import { SIMULATION_HZ, TABLE } from "./world";
+import { SIMULATION_HZ, TABLE, type Vector3 } from "./world";
 import type { TickInput } from "./input";
-import type { Vector3 } from "./world";
 
 // Blade centre relative to the player's feet. +X is right, -Z is forward.
 // The red face points along local +Z and the handle along -Y. Rotate the
@@ -10,6 +9,12 @@ export interface PaddlePose {
   roll: number;
   yaw: number;
   pitch: number;
+}
+
+/** Place a reach pose in court coordinates for both physics and rendering. */
+export function placePaddle(pose: PaddlePose, feet: Vector3): PaddlePose {
+  const { x, y, z } = pose.position;
+  return { ...pose, position: { x: x + feet.x, y: y + feet.y, z: z + feet.z } };
 }
 
 export interface PaddleState {
@@ -45,7 +50,7 @@ function pose(x: number, z: number, turn: number, lean: PaddleState["lean"]): Pa
     position: { x, y: height, z },
     roll: 0.68 + 0.64 * wide + 0.9 * forward,
     yaw: -angle - (Math.PI - 2 * angle) * blend - 0.12 * lean.lateral,
-    pitch: 0.11 - 0.72 * forward - 0.13 * lean.forward,
+    pitch: 0.19 - 0.72 * forward - 0.13 * lean.forward,
   };
 }
 

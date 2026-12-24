@@ -2,7 +2,7 @@ import { advanceFlight, type FlightModel } from "./flight";
 import { BALL, TABLE, type Vector3 } from "./world";
 import type { BallState } from "./state";
 
-export type Surface = "table" | "edge" | "side" | "net" | "cord" | "post";
+type Surface = "table" | "edge" | "side" | "net" | "cord" | "post";
 
 interface Shape {
   kind: "table" | "post" | "net";
@@ -124,8 +124,7 @@ function locate(shape: Shape, incoming: BallState, time: number): Collision | un
   return { kind: surface(shape, normal), time, normal, point, incoming };
 }
 
-function bisect(high: number, before: (time: number) => boolean): number {
-  let low = 0;
+export function bisect(high: number, before: (time: number) => boolean, low = 0): number {
   for (let i = 0; i < 30; i++) {
     const time = (low + high) / 2;
     if (before(time))

@@ -11,6 +11,13 @@ export const TABLE = Object.freeze({
 });
 
 export const BALL = Object.freeze({ radius: 0.02, mass: 0.0027 });
+export const BLADE = Object.freeze({
+  radius: 0.078,
+  stretch: 1.07,
+  thickness: 0.0065,
+  rubberRadius: 0.077,
+  rubberThickness: 0.004,
+});
 export const SIMULATION_HZ = 120;
 
 export interface Vector3 {

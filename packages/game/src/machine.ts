@@ -1,5 +1,6 @@
 import { stepCourtFlight, type CourtContact } from "./bounce";
 import { BALL, SIMULATION_HZ, TABLE } from "./world";
+import type { PaddleSweep } from "./paddle-contact";
 import type { BallState } from "./state";
 
 // Hold the ball at the outlet, then leave time for it to clear the home end.
@@ -16,12 +17,14 @@ export interface BallMachine {
   /** Ticks relative to release. Negative while the machine is loading. */
   age: number;
   ball: BallState;
+  struck: boolean;
 }
 
 export function createBallMachine(): BallMachine {
   return {
     feed: 1,
     age: -READY_TICKS,
+    struck: false,
     ball: {
       position: { ...MACHINE_OUTLET },
       velocity: { x: 0, y: 0, z: 0 },
@@ -30,17 +33,21 @@ export function createBallMachine(): BallMachine {
   };
 }
 
-export function stepBallMachine(machine: BallMachine): CourtContact[] {
+export function stepBallMachine(machine: BallMachine, paddle?: PaddleSweep): CourtContact[] {
   machine.age++;
   if (machine.age === INTERVAL_TICKS - READY_TICKS) {
     const next = createBallMachine();
     machine.feed++;
     machine.age = next.age;
+    machine.struck = false;
     machine.ball = next.ball;
   }
   if (machine.age === 0)
     machine.ball.velocity = { x: 0, y: 2.1, z: 4.6 };
   if (machine.age <= 0 || machine.ball.position.y <= BALL.radius)
     return [];
-  return stepCourtFlight(machine.ball);
+  const hits = stepCourtFlight(machine.ball, "air", machine.struck ? undefined : paddle);
+  if (hits.some((hit) => hit.kind === "paddle"))
+    machine.struck = true;
+  return hits;
 }

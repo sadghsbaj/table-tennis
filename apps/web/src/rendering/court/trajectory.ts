@@ -71,9 +71,10 @@ interface Sample {
   turn: number;
 }
 
-interface Impact extends CourtContact {
+type Impact = CourtContact
+& {
   position: Vector3;
-}
+};
 
 export interface FlightPath {
   samples: Sample[];
@@ -96,6 +97,7 @@ function speed(ball: BallState): number {
 // orientation there and compose the next turn in world coordinates.
 export function recordFlight(ball: BallState): {
   samples: Sample[];
+  contacts: Impact[];
   axis: Vector3;
   last: Sample;
   record(state: BallState, time: number): Sample;
@@ -104,6 +106,7 @@ export function recordFlight(ball: BallState): {
   let axis = new Vector3().copy(ball.angularVelocity).normalize();
   let spin = speed(ball);
   const samples: Sample[] = [];
+  const contacts: Impact[] = [];
   let last: Sample;
   function record(state: BallState, time: number): Sample {
     const from = samples.at(-1);
@@ -123,6 +126,7 @@ export function recordFlight(ball: BallState): {
   const initial = record(ball, 0);
   return {
     samples,
+    contacts,
     axis: initial.axis,
     get last() {
       return last;
@@ -132,7 +136,9 @@ export function recordFlight(ball: BallState): {
       const sample = record(hit.incoming, time);
       axis = new Vector3().copy(hit.outgoing.angularVelocity).normalize();
       spin = speed(hit.outgoing);
-      return { ...hit, time, position: sample.position };
+      const event = { ...hit, time, position: sample.position };
+      contacts.push(event);
+      return event;
     },
   };
 }
@@ -166,7 +172,7 @@ export function traceFlight(
 ): FlightPath {
   const ball = launchBall(settings);
   const track = recordFlight(ball);
-  const contacts: Impact[] = [];
+  const { contacts } = track;
   let landing: Impact | undefined;
   let miss: Miss | undefined;
 
@@ -187,7 +193,6 @@ export function traceFlight(
   function recordHits(hits: CourtContact[], start: number): boolean {
     for (const hit of hits) {
       const event = track.contact(hit, start + hit.time);
-      contacts.push(event);
       if (isLanding(hit)) {
         if (landing)
           return true;

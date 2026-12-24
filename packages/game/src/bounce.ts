@@ -1,4 +1,6 @@
-import { firstCollision, flightAt, settle, type Collision, type Surface } from "./collision";
+import { firstCollision, flightAt, settle, type Collision } from "./collision";
+import { paddleCollision, type PaddleCollision, type PaddleSweep } from "./paddle-contact";
+import { cross, dot, subtract } from "./vector";
 import { BALL, SIMULATION_HZ, TABLE, type Vector3 } from "./world";
 import type { FlightModel } from "./flight";
 import type { BallState } from "./state";
@@ -16,34 +18,45 @@ const materials = {
   post: { restitution: 0.6, friction: 0.25 },
 };
 
-export interface CourtContact extends Collision {
+type Hit = Collision | PaddleCollision;
+export type Surface = Hit["kind"];
+export type CourtContact = Hit
+& {
   /** Time is in seconds from the beginning of this tick. */
   outgoing: BallState;
-}
+};
 
-function cross(a: Vector3, b: Vector3): Vector3 {
+// Tunable effective response of the blade and rubber. See 006-one-return.
+function bladeMaterial(hit: PaddleCollision, speed: number): typeof materials.table {
+  if (hit.rim)
+    return { restitution: 0.5, friction: 0.3 };
   return {
-    x: a.y * b.z - a.z * b.y,
-    y: a.z * b.x - a.x * b.z,
-    z: a.x * b.y - a.y * b.x,
+    restitution: 0.86 - 0.012 * Math.min(speed, 15) - 0.17 * hit.offset ** 2,
+    friction: 0.8,
   };
 }
 
-function rebound(ball: BallState, n: Vector3, kind: Surface): void {
+function rebound(ball: BallState, hit: Hit): void {
   const { velocity: v, angularVelocity: spin } = ball;
-  const { restitution, friction } = materials[kind];
-  const vn = v.x * n.x + v.y * n.y + v.z * n.z;
+  const n = hit.normal;
+  const relative = hit.kind === "paddle" ? subtract(v, hit.surfaceVelocity) : v;
+  const vn = dot(relative, n);
+  const { restitution, friction } = hit.kind === "paddle"
+    ? bladeMaterial(hit, -vn)
+    : materials[hit.kind];
   const normalChange = -(1 + restitution) * vn;
   // Tangential speed of the contact point, including rotation about the centre.
   const turn = cross(n, spin);
   const slip = {
-    x: v.x - vn * n.x + BALL.radius * turn.x,
-    y: v.y - vn * n.y + BALL.radius * turn.y,
-    z: v.z - vn * n.z + BALL.radius * turn.z,
+    x: relative.x - vn * n.x + BALL.radius * turn.x,
+    y: relative.y - vn * n.y + BALL.radius * turn.y,
+    z: relative.z - vn * n.z + BALL.radius * turn.z,
   };
   const speed = Math.hypot(slip.x, slip.y, slip.z);
   const sticking = INERTIA_RATIO / (1 + INERTIA_RATIO);
-  const fraction = speed === 0 ? 0 : Math.min(friction * normalChange / speed, sticking);
+  // Grippy rubber can reverse some slip. Sliding still limits the impulse.
+  const elastic = hit.kind === "paddle" && !hit.rim ? 1.22 : 1;
+  const fraction = speed === 0 ? 0 : Math.min(friction * normalChange / speed, sticking * elastic);
   v.x += normalChange * n.x - fraction * slip.x;
   v.y += normalChange * n.y - fraction * slip.y;
   v.z += normalChange * n.z - fraction * slip.z;
@@ -61,13 +74,20 @@ function copyInto(ball: BallState, state: BallState): void {
 }
 
 // Return contacts in time order, even when a net hit and a bounce share a tick.
-export function stepCourtFlight(ball: BallState, model: FlightModel = "air"): CourtContact[] {
+export function stepCourtFlight(
+  ball: BallState,
+  model: FlightModel = "air",
+  paddle?: PaddleSweep,
+): CourtContact[] {
   const contacts: CourtContact[] = [];
   let elapsed = 0;
   while (elapsed < TICK) {
     const remaining = TICK - elapsed;
     const end = flightAt(ball, model, remaining);
-    const hit = firstCollision(ball, end, remaining, model);
+    const court = firstCollision(ball, end, remaining, model);
+    const hit = (paddle &&
+      paddleCollision(ball, paddle, model, elapsed, court?.time ?? remaining)) ??
+      court;
     // Collapse chatter from repeated contacts on the same support. Always
     // consume the rest of the tick, even when wedged between net and table.
     if (!hit || contacts.at(-1)?.kind === hit.kind || contacts.length >= 4) {
@@ -76,7 +96,9 @@ export function stepCourtFlight(ball: BallState, model: FlightModel = "air"): Co
       break;
     }
     const outgoing = flightAt(hit.incoming, model, 0);
-    rebound(outgoing, hit.normal, hit.kind);
+    rebound(outgoing, hit);
+    if (hit.kind === "paddle")
+      paddle = undefined;
     elapsed += hit.time;
     // Settle sub-tick hops rather than reporting an infinite series of tiny impacts.
     if (hit.kind === "table" && outgoing.velocity.y < 4.905 * (TICK - elapsed))

@@ -55,3 +55,22 @@ test("every feed repeats the full flight without carrying spin or timing drift",
     expect(machine.feed).toBe(feed);
   }
 });
+
+test("the drill allows one strike per ball and arms the blade again on reload", () => {
+  const machine = createBallMachine();
+  const from = { position: { x: 0, y: 1.05, z: 1.54 }, yaw: 0, pitch: 0, roll: 0 };
+  const still = { from, to: from };
+  const chase = { from, to: { ...from, position: { ...from.position, z: 1.48 } } };
+  for (const feed of [1, 2]) {
+    const contacts: CourtContact[] = [];
+    for (let tick = 0; tick < 2.25 * SIMULATION_HZ; tick++) {
+      const sweep = machine.struck ? chase : still;
+      contacts.push(...stepBallMachine(machine, sweep));
+    }
+    const strikes = contacts.filter((hit) => hit.kind === "paddle");
+    expect(strikes).toHaveLength(1);
+    expect(strikes.at(0)?.outgoing.velocity.z).toBeLessThan(0);
+    expect(machine.struck).toBe(false);
+    expect(machine.feed).toBe(feed + 1);
+  }
+});
