@@ -1,4 +1,4 @@
-name = "Compare Rally and Classic, turn during rehearsal and read a wide miss"
+name = "Turn during rehearsal, square up and read a wide miss"
 viewport = "1280x720"
 
 [[steps]]
@@ -7,8 +7,8 @@ url = "/#machine"
 
 [[steps]]
 action = "expect"
-assert = "visible"
-selector = "button[aria-keyshortcuts='2'][aria-pressed='true']"
+assert = "eval"
+expr = "document.querySelector('button.play') !== null && !document.body.innerText.includes('Classic')"
 
 [[steps]]
 action = "click"
@@ -24,7 +24,7 @@ selector = "button.feed"
 
 [[steps]]
 action = "click"
-selector = "section label.line:nth-of-type(2) input"
+selector = "input[aria-label='Soft block']"
 
 [[steps]]
 action = "expect"
@@ -33,7 +33,7 @@ expr = "!document.querySelector('input[type=checkbox]').checked && document.quer
 
 [[steps]]
 action = "click"
-selector = "button.reset"
+selector = "input[aria-label='Soft block']"
 
 [[steps]]
 action = "expect"
@@ -60,21 +60,12 @@ expr = "document.querySelector('.turn').textContent.includes('Right')"
 
 [[steps]]
 action = "press"
-key = "1"
+key = "q"
 
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "!document.querySelector('.turn') && document.querySelector('footer.active').textContent.includes('Resume')"
-
-[[steps]]
-action = "press"
-key = "2"
-
-[[steps]]
-action = "expect"
-assert = "eval"
-expr = "document.querySelector('.turn').textContent.includes('Turn')"
+expr = "document.querySelector('.turn').textContent.includes('Turn') && document.querySelector('footer.active').textContent.includes('Resume')"
 
 [[steps]]
 action = "press"

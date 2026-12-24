@@ -8,8 +8,6 @@ export { createPaddle, placePaddle, stepPaddle, type PaddlePose, type PaddleStat
 export type { PaddleSweep } from "./paddle-contact";
 export { createBallPreview, type BallPreview } from "./preview";
 export {
-  CLASSIC,
-  RALLY,
   createRallyHand,
   stepRallyHand,
   cancelStroke,

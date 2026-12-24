@@ -6,27 +6,12 @@ import { SIMULATION_HZ } from "./world";
 import type { TickInput } from "./input";
 
 export interface RallyControls {
-  steadyCamera: boolean;
-  manualTurn: boolean;
-  centred: boolean;
   block: boolean;
-  spin: boolean;
 }
 
-export const CLASSIC: Readonly<RallyControls> = Object.freeze({
-  steadyCamera: false,
-  manualTurn: false,
-  centred: false,
-  block: false,
-  spin: false,
-});
-export const RALLY: Readonly<RallyControls> = Object.freeze({
-  steadyCamera: true,
-  manualTurn: true,
-  centred: true,
-  block: true,
-  spin: true,
-});
+// One swipe of about 6 cm in paddle space requests full sidespin.
+const FULL_SWIPE = 48;
+const TURN_ANGLE = Math.PI / 15;
 
 export interface RallyHand {
   paddle: PaddleState;
@@ -35,14 +20,14 @@ export interface RallyHand {
   settled: number;
   blockSpeed: number;
   extension: number;
-  swipes: number[];
+  swipe: number;
   brushSpeed: number;
   offset: number;
   aiming: number | null;
 }
 
-export function createRallyHand(player: PlayerState, controls: RallyControls): RallyHand {
-  const paddle = createPaddle(controls.centred);
+export function createRallyHand(player: PlayerState): RallyHand {
+  const paddle = createPaddle();
   return {
     paddle,
     blade: placePaddle(paddle.pose, player.position, player.yaw),
@@ -50,7 +35,7 @@ export function createRallyHand(player: PlayerState, controls: RallyControls): R
     settled: 0,
     blockSpeed: 0,
     extension: 0,
-    swipes: [],
+    swipe: 0,
     brushSpeed: 0,
     offset: 0,
     aiming: null,
@@ -60,13 +45,13 @@ export function createRallyHand(player: PlayerState, controls: RallyControls): R
 export function cancelStroke(hand: RallyHand): void {
   hand.settled = 0;
   hand.blockSpeed = 0;
-  hand.swipes.length = 0;
+  hand.swipe = 0;
   hand.brushSpeed = 0;
   hand.aiming = null;
 }
 
 function approach(blade: PaddlePose, ball: BallState | undefined): number {
-  if (!ball || ball.velocity.z <= 0 || ball.position.z <= 0)
+  if (!ball || ball.velocity.z <= 0)
     return Infinity;
   // An angled face can meet the ball just past the centre-depth estimate.
   const gap = blade.position.z - ball.position.z;
@@ -78,33 +63,31 @@ function inLane(blade: PaddlePose, ball: BallState, seconds: number): boolean {
   return Math.abs(crossing - blade.position.x) <= 0.115;
 }
 
-// Only consume lateral travel once a push or settled block is ready.
-// A held button leaves free repositioning intact outside the contact lane.
-function brushInput(
-  hand: RallyHand,
-  motion: TickInput["paddle"],
-  ball: BallState,
-): TickInput["paddle"] {
+// LMB reserves the sideways gesture once the incoming ball is within
+// lateral reach. Keep the requested brush until contact or cancellation.
+// Away from the ball the player can still reach freely with LMB held.
+function brushInput(hand: RallyHand, input: TickInput, ball: BallState): TickInput["paddle"] {
+  const motion = input.paddle;
   const time = approach(hand.blade, ball);
-  const pushing = motion.forward > 0 || hand.paddle.recentPush.some(Boolean) || hand.settled >= 12;
+  // A small vertical wobble during or just after a swipe is common.
+  const sideways = Math.abs(motion.forward) <= Math.min(5, Math.abs(motion.right) / 4) ||
+    hand.swipe !== 0 && Math.abs(motion.forward) <= 1;
   if (
-    time > 0.20 ||
-    !inLane(hand.blade, ball, time) ||
+    !input.primary.held ||
+    motion.flip ||
     hand.paddle.turnSpeed !== 0 ||
-    !pushing && hand.aiming === null
+    motion.forward < 0 && !sideways ||
+    !inLane(hand.blade, ball, time)
   ) {
-    hand.swipes.length = 0;
+    hand.swipe = 0;
     hand.brushSpeed = 0;
     hand.aiming = null;
     return motion;
   }
   if (hand.aiming === null)
     hand.aiming = hand.paddle.pose.yaw;
-  hand.swipes.push(motion.right);
-  if (hand.swipes.length > 8)
-    hand.swipes.shift();
-  // Ignore a one-count backwards wobble during the sideways sweep.
-  return { ...motion, forward: Math.max(0, motion.forward), right: 0 };
+  hand.swipe = Math.max(-1, Math.min(1, hand.swipe + motion.right / FULL_SWIPE));
+  return { ...motion, forward: sideways ? 0 : motion.forward, right: 0 };
 }
 
 // Accelerate the visible rubber through a short arc at the current depth.
@@ -114,8 +97,7 @@ function brush(hand: RallyHand, blade: PaddlePose, ball: BallState): void {
   const gap = hand.blade.position.z - ball.position.z - CONTACT_DEPTH;
   if (travel <= 0 || gap > 2 * travel)
     return;
-  const sum = hand.swipes.reduce((total, dx) => total + dx, 0);
-  const target = 2.4 * Math.max(-1, Math.min(1, sum / 48));
+  const target = 2.4 * hand.swipe;
   hand.brushSpeed += Math.max(-1.2, Math.min(1.2, target - hand.brushSpeed));
   hand.offset = Math.max(-0.06, Math.min(0.06, hand.offset + hand.brushSpeed / SIMULATION_HZ));
 }
@@ -165,28 +147,6 @@ function followThrough(hand: RallyHand, input?: TickInput): void {
     hand.offset = recover(hand.offset);
 }
 
-function strokeInput(
-  hand: RallyHand,
-  controls: RallyControls,
-  input?: TickInput,
-  ball?: BallState,
-): TickInput["paddle"] | undefined {
-  if (!input || !ball || approach(hand.blade, ball) > 0.20) {
-    followThrough(hand, input);
-    return input?.paddle;
-  }
-  let motion = input.paddle;
-  const wobble = Math.abs(motion.right) > 2 && motion.forward >= -1;
-  if (controls.spin && input.primary.held && !motion.flip && (motion.forward >= 0 || wobble))
-    motion = brushInput(hand, motion, ball);
-  else {
-    hand.aiming = null;
-    hand.swipes.length = 0;
-    hand.brushSpeed = 0;
-  }
-  return motion;
-}
-
 /** Advance the home player's body and blade one fixed tick. */
 export function stepRallyHand(
   hand: RallyHand,
@@ -195,22 +155,35 @@ export function stepRallyHand(
   input?: TickInput,
   ball?: BallState,
 ): PaddlePose {
-  if (controls.manualTurn)
-    hand.stance = Math.max(-1, Math.min(1, hand.stance + (input?.turn ?? 0)));
-  const stance = controls.manualTurn ? -hand.stance * Math.PI / 15 : undefined;
+  hand.stance = Math.max(-1, Math.min(1, hand.stance + (input?.turn ?? 0)));
   const paddle = hand.paddle;
-  stepFootwork(player, input?.movement, paddle.pose.position.x, stance);
-  const motion = strokeInput(hand, controls, input, ball);
+  stepFootwork(player, input?.movement, -hand.stance * TURN_ANGLE);
+  const time = approach(hand.blade, ball);
+  let motion = input?.paddle;
+  if (input && ball && Number.isFinite(time))
+    motion = brushInput(hand, input, ball);
+  else
+    followThrough(hand, input);
   const previousDepth = paddle.pose.position.z;
-  const shoulder = controls.manualTurn ? -0.4 * Math.sin(player.yaw) : 0;
-  stepPaddle(paddle, motion, player, shoulder, !controls.spin);
-  if (controls.block && motion && ball && approach(hand.blade, ball) <= 0.20)
+  const shoulder = -0.4 * Math.sin(player.yaw);
+  stepPaddle(paddle, motion, player, shoulder);
+  if (controls.block && motion && ball && time <= 0.20)
     block(hand, player, ball, motion, (previousDepth - paddle.pose.position.z) * SIMULATION_HZ);
   if (hand.aiming !== null)
     paddle.pose.yaw = hand.aiming;
-  const blade = placePaddle(paddle.pose, player.position, controls.manualTurn ? 0 : player.yaw);
+  // Pivot around the blade centre so a turn keeps the ball within reach.
+  // The wrist follows part of the shoulder angle and rolls the handle.
+  const blade = placePaddle(paddle.pose, player.position);
+  blade.yaw += player.yaw * 0.4;
+  blade.roll += player.yaw * Math.cos(Math.PI * paddle.turn) * 1.4;
   blade.position.z -= hand.extension;
-  stepReach(paddle.assist, { from: hand.blade, to: blade }, input ? ball : undefined);
+  stepReach(
+    paddle.assist,
+    { from: hand.blade, to: blade },
+    input ? ball : undefined,
+    player.velocity,
+    player.position.x + shoulder,
+  );
   if (ball && hand.aiming !== null)
     brush(hand, blade, ball);
   blade.position.x += hand.offset;

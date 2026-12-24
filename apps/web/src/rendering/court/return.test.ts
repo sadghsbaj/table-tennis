@@ -1,13 +1,4 @@
-import {
-  BALL,
-  BLADE,
-  CLASSIC,
-  RALLY,
-  SIMULATION_HZ,
-  stepCourtFlight,
-  type PaddlePose,
-  type RallyControls,
-} from "@table-tennis/game";
+import { BALL, BLADE, SIMULATION_HZ, stepCourtFlight, type PaddlePose } from "@table-tennis/game";
 import { Object3D, Vector3 } from "three";
 import { expect, test } from "vitest";
 
@@ -58,7 +49,7 @@ function replay(
 ): Replay {
   const input = new InputBuffer();
   const ms = 1000 / SIMULATION_HZ;
-  input.push({ kind: "motion", time: ms * 1.5, dx: stance === "backhand" ? -104 : 120, dy: 110 });
+  input.push({ kind: "motion", time: ms * 1.5, dx: stance === "backhand" ? 0 : 224, dy: 110 });
   if (stance === "forehand")
     input.push({ kind: "motion", time: ms * 48.5, dx: -224, dy: 0 });
   if (stance === "wide")
@@ -74,7 +65,7 @@ function replay(
   return playFeed(input, fps);
 }
 
-function playFeed(input: InputBuffer, fps: number, profile: RallyControls = CLASSIC): Replay {
+function playFeed(input: InputBuffer, fps: number): Replay {
   const position = new Vector3();
   let contacts: FlightPath["contacts"] = [];
   let blade: PaddlePose | undefined;
@@ -84,8 +75,6 @@ function playFeed(input: InputBuffer, fps: number, profile: RallyControls = CLAS
       sampleFlight(path, time, position);
     },
     (_, pose) => blade = pose,
-    undefined,
-    profile,
   );
   practice.setInput({
     step: (time) => input.consume(time),
@@ -110,7 +99,7 @@ test("the Rally brush keeps the same impact at 30 to 240 FPS", () => {
         dx: tick >= 168 && tick < 172 ? 16 : 0,
         dy: -32,
       });
-    return playFeed(input, fps, RALLY);
+    return playFeed(input, fps);
   }
   const reference = drive(120);
   expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.56, 2);
@@ -124,7 +113,7 @@ test("both faces return from either end of the footwork area before reload", () 
     const input = new InputBuffer();
     input.push({ kind: "key", time: 1, code, down: true });
     input.push({ kind: "key", time: 800, code, down: false });
-    input.push({ kind: "motion", time: 920, dx: -104, dy: 110 });
+    input.push({ kind: "motion", time: 920, dx: 0, dy: 110 });
     if (flip)
       input.push({ kind: "flip", time: 950 });
     for (let tick = start; tick < start + 24; tick++)
@@ -151,7 +140,7 @@ test("a step into a straight push carries the blade and its momentum through con
   function push(fps: number, step: boolean): Replay {
     const input = new InputBuffer();
     const ms = 1000 / SIMULATION_HZ;
-    input.push({ kind: "motion", time: ms * 1.5, dx: 0, dy: 110 });
+    input.push({ kind: "motion", time: ms * 1.5, dx: 172, dy: 110 });
     if (step) {
       input.push({ kind: "key", time: ms * 169.5, code: "KeyA", down: true });
       input.push({ kind: "key", time: ms * 179.5, code: "KeyA", down: false });
@@ -166,9 +155,9 @@ test("a step into a straight push carries the blade and its momentum through con
   const hit = reference.contacts.at(1);
   if (hit?.kind !== "paddle")
     throw new Error("Missing contact during the step");
-  expect(hit.surfaceVelocity.x).toBeCloseTo(-1.60, 2);
-  expect(reference.contacts.at(2)?.point.x).toBeCloseTo(-0.29, 2);
-  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.28, 2);
+  expect(hit.surfaceVelocity.x).toBeCloseTo(-0.64, 2);
+  expect(reference.contacts.at(2)?.point.x).toBeCloseTo(-0.11, 2);
+  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.34, 2);
   for (const fps of [30, 60, 144, 240])
     expect(push(fps, true)).toEqual(reference);
 });
@@ -218,7 +207,7 @@ test(
 test("accelerating then easing off preserves short, medium and deep placement", () => {
   function depth(start: number, peak: number): number {
     const input = new InputBuffer();
-    input.push({ kind: "motion", time: 100, dx: -104, dy: 160 });
+    input.push({ kind: "motion", time: 100, dx: 0, dy: 160 });
     for (let tick = 0; tick < 20; tick++) {
       const speed = peak * Math.sin(Math.PI * (tick + 0.5) / 20) ** 2;
       const time = (start + tick + 0.5) * 1000 / SIMULATION_HZ;
@@ -277,10 +266,10 @@ test("either face can place the same feed left, straight and right without a tur
   }
 });
 
-test("either rubber reaches a feed 10 cm off centre but still misses at 13 cm", () => {
+test("either rubber reaches a feed 15 cm off centre but still misses at 24 cm", () => {
   function push(offset: number, flip: boolean, fps: number): Replay {
     const input = new InputBuffer();
-    input.push({ kind: "motion", time: 10, dx: -104 + offset * 8, dy: 110 });
+    input.push({ kind: "motion", time: 10, dx: offset * 8, dy: 110 });
     if (flip)
       input.push({ kind: "flip", time: 70 });
     for (let tick = 171; tick < 195; tick++)
@@ -289,7 +278,7 @@ test("either rubber reaches a feed 10 cm off centre but still misses at 13 cm", 
   }
   for (const flip of [true, false]) {
     for (const dir of [-1, 1]) {
-      const saved = push(dir * 10, flip, 120);
+      const saved = push(dir * 15, flip, 120);
       expect(saved.contacts.slice(0, 3).map((hit) => hit.kind)).toEqual([
         "table",
         "paddle",
@@ -302,17 +291,18 @@ test("either rubber reaches a feed 10 cm off centre but still misses at 13 cm", 
       expect(Math.abs(hit.outgoing.angularVelocity.y)).toBeLessThan(1);
       expect(saved.contacts.at(2)?.point.x).toBeCloseTo(0, 2);
       expect(saved.contacts.at(2)?.point.z).toBeLessThan(-0.25);
-      expect(push(dir * 10, flip, 30)).toEqual(saved);
-      expect(push(dir * 13, flip, 120).contacts.map((event) => event.kind)).toEqual(["table"]);
+      expect(push(dir * 15, flip, 30)).toEqual(saved);
+      expect(push(dir * 24, flip, 120).contacts.map((event) => event.kind)).toEqual(["table"]);
     }
   }
 });
 
 function brush(fps: number, flip: boolean, direction: number, packet = 1): Replay {
   const input = new InputBuffer();
-  input.push({ kind: "motion", time: 10, dx: -104, dy: 110 });
+  input.push({ kind: "motion", time: 10, dx: 0, dy: 110 });
   if (flip)
     input.push({ kind: "flip", time: 70 });
+  input.push({ kind: "primary", time: 1000, down: true });
   for (let tick = 165; tick < 189; tick += packet) {
     const time = (tick + 0.5) * 1000 / SIMULATION_HZ;
     const dx = tick >= 171 ? direction * 16 * packet : 0;

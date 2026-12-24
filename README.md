@@ -8,28 +8,31 @@ are stationary props for scale. Rallies come later.
 ## Try the ball machine
 
 Open **Ball machine** or go to `/#machine`. Click **Control paddle** and
-press **2** for a fresh [Rally drill](specs/plans/007-rally-controls.md).
+press **R** for a fresh [Rally drill](specs/plans/007-rally-controls.md).
 Hold still for the first ball. The centred blade makes a short forward
 block. Then pull back a little and push as the ball reaches the end line.
 The three lights count down to each feed, 2.5 seconds apart.
 
 - **WASD** or **arrows** move your feet. Tap **Q** or **E** to open your
-  stance left or right. Tap the opposite key to square up. The dot shows
-  your position and facing. The camera follows without turning.
+  stance left or right and angle the blade that way. Tap the opposite key
+  to square up. The camera follows without turning.
 - **Mouse** moves the blade. Push diagonally to aim, faster for depth.
-  Hold **left mouse** and sweep sideways through a push or settled block
-  for sidespin. A rightward sweep sends the ball right and bends it back
-  left. Watch **Last hit** for the landing distance and curve.
+  For **sidespin**, line up a central block. Hold the left mouse button
+  as the ball approaches. When the meter appears, swipe sideways once
+  and keep holding through contact. Try a rightward swipe first. The ball
+  starts right and bends left. Add a forward push for a deeper return.
 - Reach right for forehand or left for backhand. **Right-click** flips the
   paddle and takes over switching until the drill restarts.
 - **Space** pauses the feed for rehearsal. **R** restarts from ball 01.
-- **1** selects Classic with the original camera, automatic turns, offset
-  start, passive block and unmodified swipe. **2** returns to Rally, the
-  default. Switching starts a fresh drill and preserves pause and sensitivity.
+
+The **Depth guide** projects the ball (gold ring) and blade (mint brackets)
+onto table height. The dots show how high the ball is. Watch the gap between
+the ring and the brackets as the ball approaches. The arm compensates for
+part of a running step and can reach a little to meet a close ball.
 
 Press **Esc** to release the mouse. Open the sliders to tune sensitivity,
-compare individual Rally settings or change **Feed** to **Alternate** for
-centre, left, centre, right. The last ten attempts stay in memory while the
+toggle the guide or soft block, or set **Feed** to **Alternate** for centre,
+left, centre, right. The last ten attempts stay in memory while the
 drill is open. **Save last 10 attempts** downloads their settings, starting
 states, up to six seconds of inputs per attempt and results as local JSON.
 

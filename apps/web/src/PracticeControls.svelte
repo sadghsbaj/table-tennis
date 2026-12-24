@@ -1,38 +1,32 @@
 <script lang="ts">
-  import { CLASSIC, FOOTWORK, RALLY, type RallyControls } from "@table-tennis/game";
+  import { FOOTWORK } from "@table-tennis/game";
   import { onMount } from "svelte";
 
   import { bindControls, type Capture, type Controls } from "./input/controls";
-  import type { Practice } from "./rendering/court/practice";
+  import type { PracticeView } from "./rendering/viewer";
 
-  let { canvas, practice, feed, playerX, playerZ, manual, facing, armed }: {
+  let { canvas, practice, feed, playerX, playerZ, manual, facing, swipe }: {
     canvas: HTMLCanvasElement;
-    practice: Practice;
+    practice: PracticeView;
     feed: number;
     playerX: number;
     playerZ: number;
     manual: boolean;
     facing: number;
-    armed: boolean;
+    swipe: number | null;
   } = $props();
   let paused = $state(false);
   let capture = $state<Capture>("idle");
   let sensitivity = $state(1);
   let settings = $state(false);
-  let classic = $state(false);
+  let block = $state(true);
+  let depth = $state(true);
   let alternate = $state(false);
-  let custom = $state.raw<RallyControls>({ ...RALLY });
-  let profile = $derived(classic ? CLASSIC : custom);
   let holding = $state(false);
   const cx = $derived(37 + 30 * playerX / FOOTWORK.halfWidth);
   const cy = $derived(6 + 18 * (playerZ - FOOTWORK.near) / (FOOTWORK.far - FOOTWORK.near));
-  const choices: [keyof RallyControls, string][] = [
-    ["steadyCamera", "Steady camera"],
-    ["manualTurn", "Manual turn · Q / E"],
-    ["centred", "Centred start"],
-    ["block", "Soft block"],
-    ["spin", "Hold LMB for sidespin"],
-  ];
+  const left = $derived(facing > 0.02);
+  const right = $derived(facing < -0.02);
   let controls: Controls;
 
   function activate(): void {
@@ -50,16 +44,10 @@
     practice.restart();
   }
 
-  function compare(useClassic: boolean): void {
-    classic = useClassic;
-    practice.restart(useClassic ? CLASSIC : custom, alternate);
+  function updateDrill(): void {
+    practice.restart({ block }, alternate);
     if (paused)
       practice.setPaused(true);
-  }
-
-  function change(key: keyof RallyControls): void {
-    custom = { ...custom, [key]: !custom[key] };
-    compare(false);
   }
 
   function saveTrace(): void {
@@ -74,9 +62,7 @@
   function shortcut(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey || event.repeat)
       return;
-    if (event.code === "Digit1" || event.code === "Digit2") {
-      compare(event.code === "Digit1");
-    } else if (event.code === "Space" && !settings) {
+    if (event.code === "Space" && !settings) {
       event.preventDefault();
       toggle();
     } else if (event.code === "Escape")
@@ -106,14 +92,22 @@
 
 <svelte:window onkeydown={shortcut} />
 
-<div class="profiles" role="group" aria-label="Practice controls">
-  <button aria-pressed={classic} aria-keyshortcuts="1" onclick={() => compare(true)}>
-    <kbd>1</kbd>Classic
-  </button>
-  <button aria-pressed={!classic} aria-keyshortcuts="2" onclick={() => compare(false)}>
-    <kbd>2</kbd>Rally
-  </button>
-</div>
+{#if capture === "active" && holding && !paused && swipe !== null}
+  <div class="brush">
+    <strong
+      >{Math.abs(swipe) < 0.05
+        ? "Swipe left or right"
+        : swipe > 0 ? "Swipe → · curves left" : "Swipe ← · curves right"}</strong
+    >
+    <div class="meter">
+      <i
+        style:left={50 + 50 * Math.min(0, swipe) + "%"}
+        style:width={50 * Math.abs(swipe) + "%"}
+      ></i>
+    </div>
+    Hold through contact
+  </div>
+{/if}
 
 <footer class={{ active: capture === "active" }}>
   <span class="count">Ball {String(feed).padStart(2, "0")}</span>
@@ -131,14 +125,14 @@
         />
       </svg>
     </span>
-    {#if profile.manualTurn}
-      <span class="turn"
-        ><kbd>Q/E</kbd>{facing > 0.02 ? "Left" : facing < -0.02 ? "Right" : "Turn"}</span
-      >
-    {/if}
-    {#if profile.spin}
-      <span class={{ spin: true, holding }}><kbd>LMB</kbd>{armed ? "Brush" : "Spin"}</span>
-    {/if}
+    <span class="turn">
+      <kbd class={{ chosen: left }}>Q</kbd>
+      <span>{left ? "↖ Left" : right ? "Right ↗" : "Turn"}</span>
+      <kbd class={{ chosen: right }}>E</kbd>
+    </span>
+    <span class={{ spin: true, holding }}>
+      <kbd>LMB</kbd> {holding ? swipe === null ? "Line up" : "Swipe ↔" : "Hold · Spin ↔"}
+    </span>
     <span>
       <kbd>RMB</kbd>Flip <span class={{ mode: true, manual }}>{manual ? "Manual" : "Auto"}</span>
     </span>
@@ -217,30 +211,41 @@
             class="feed"
             onclick={() => {
               alternate = !alternate;
-              compare(classic);
+              updateDrill();
             }}
           >
             {alternate ? "Alternate" : "Centre"} <span aria-hidden="true">⇄</span>
           </button>
         </div>
-        <div class="line">
-          <b>Rally controls</b>
-          <button
-            class="reset"
-            onclick={() => {
-              custom = { ...RALLY };
-              compare(false);
+        <label class="line">
+          Soft block
+          <input
+            aria-label="Soft block"
+            type="checkbox"
+            checked={block}
+            onchange={() => {
+              block = !block;
+              updateDrill();
             }}
-          >
-            Reset
-          </button>
+          />
+        </label>
+        <label class="line">
+          Depth guide
+          <input
+            aria-label="Depth guide"
+            type="checkbox"
+            checked={depth}
+            onchange={() => {
+              depth = !depth;
+              practice.setDepthGuide(depth);
+            }}
+          />
+        </label>
+        <div class="tips">
+          <b>Depth</b> The ring tracks the ball. The mint brackets mark your paddle. <b>Turn</b> Tap
+          Q or E to aim left or right. Tap the opposite key to centre. <b>Sidespin</b> Hold left
+          mouse as the ball approaches. Swipe sideways once and hold through contact.
         </div>
-        {#each choices as [key, name] (key)}
-          <label class="line">
-            {name} <input type="checkbox" checked={custom[key]} onchange={() => change(key)} />
-          </label>
-        {/each}
-        <small>Changing a control restarts in Rally.</small>
         <button class="trace" onclick={saveTrace}>Save last 10 attempts · JSON</button>
       </section>
     {:else if capture === "denied"}
@@ -257,7 +262,7 @@
     align-items: center;
   }
 
-  footer, section, p, .profiles {
+  footer, section, p, .brush {
     position: absolute;
     bottom: var(--edge);
     box-sizing: border-box;
@@ -302,7 +307,7 @@
     background: #ffffff38;
   }
 
-  .control, .profiles button[aria-pressed=true] {
+  .control {
     color: #112d42;
     background: #7ef1d8;
   }
@@ -380,8 +385,19 @@
     margin-top: 0.7rem;
   }
 
-  small {
-    color: #b6cada;
+  .tips {
+    margin-top: 0.5rem;
+    color: #cfdfec;
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.45;
+    white-space: normal;
+  }
+
+  .tips b {
+    display: block;
+    margin-top: 0.5rem;
+    color: #7ef1d8;
   }
 
   label:not(.line) {
@@ -407,31 +423,75 @@
     cursor: pointer;
   }
 
-  .profiles {
-    top: 2.15rem;
+  .brush {
+    top: 0.9rem;
     bottom: auto;
-    display: flex;
-    gap: 0.15rem;
-    padding: 0.27rem;
+    width: 14rem;
+    padding: 0.55rem 1rem;
+    border-radius: 1rem;
+    font-size: 0.77rem;
+    text-align: center;
+    pointer-events: none;
   }
 
-  .profiles button {
-    height: 2rem;
-    padding: 0 0.85rem;
-    background: transparent;
+  .meter {
+    position: relative;
+    height: 0.32rem;
+    margin: 0.4rem 0;
+    border-radius: 1rem;
+    background: #ffffff33;
   }
 
-  .profiles button:hover {
-    background: #ffffff21;
+  .meter::after {
+    content: "";
+    position: absolute;
+    top: -0.14rem;
+    left: 50%;
+    width: 2px;
+    height: 0.6rem;
+    background: #fff;
   }
 
-  .profiles kbd {
-    border-color: currentColor;
-    color: inherit;
-    font-size: 0.72rem;
+  .meter i {
+    position: absolute;
+    inset-block: 0;
+    border-radius: 1rem;
+    background: #7ef1d8;
   }
 
-  .holding kbd {
+  @media (max-width: 51rem) {
+    .brush {
+      top: auto;
+      bottom: calc(var(--edge) + 3.3rem);
+      padding: 0.4rem 0.85rem;
+    }
+  }
+
+  @media (max-height: 32rem) {
+    .brush {
+      top: 0.25rem;
+      bottom: auto;
+      padding: 0.28rem 0.65rem;
+      font-size: 0;
+    }
+    .brush strong {
+      font-size: 0.7rem;
+    }
+    .meter {
+      height: 0.2rem;
+      margin: 0.2rem 0 0;
+    }
+  }
+
+  .turn span {
+    min-width: 3.4rem;
+  }
+
+  .spin {
+    min-width: 7.3rem;
+  }
+
+  .holding kbd, .chosen {
     color: #112d42;
     background: #7ef1d8;
   }
@@ -471,7 +531,7 @@
     font: inherit;
   }
 
-  @media (max-width: 65rem) {
+  @media (max-width: 70rem) {
     footer, .active {
       gap: 0.3rem;
       font-size: 0.76rem;
@@ -494,17 +554,10 @@
     }
   }
 
-  @media (max-width: 48rem) and (min-height: 32rem) {
-    .profiles {
-      top: auto;
-      bottom: calc(var(--edge) + 4rem);
+  @media (max-width: 51rem) {
+    .turn span, .spin {
+      min-width: 0;
     }
-    .profiles:has(+ footer section) {
-      display: none;
-    }
-  }
-
-  @media (max-width: 48rem) {
     .stance, .release, .restart {
       display: none;
     }
@@ -517,22 +570,7 @@
   }
 
   @media (max-width: 27rem) {
-    .active span:has(.mode) {
-      display: none;
-    }
-  }
-
-  @media (max-width: 28rem) and (max-height: 32rem) {
-    .profiles {
-      left: 4.3rem;
-    }
-
-    .profiles button {
-      padding: 0 0.5rem;
-      font-size: 0.75rem;
-    }
-
-    .profiles kbd {
+    .active span:has(.mode), .active span:has(.stance) {
       display: none;
     }
   }

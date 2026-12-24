@@ -1,6 +1,5 @@
 import {
   cancelStroke,
-  CLASSIC,
   createBallMachine,
   createGameState,
   createRallyHand,
@@ -41,12 +40,9 @@ export type DrawPlayer = (
   x: number,
   z: number,
   manual: boolean,
-  viewYaw: number,
   facing: number,
-  armed: boolean,
+  swipe: number | null,
 ) => void;
-
-const FOLLOW = 1 - Math.exp(-1 / (0.14 * SIMULATION_HZ));
 
 function practicePlayer(): PlayerState {
   const seat = createGameState("singles").home[0];
@@ -60,16 +56,14 @@ export function createPractice(
   draw: Draw,
   drawPaddle?: DrawPaddle,
   drawPlayer?: DrawPlayer,
-  profile: RallyControls = CLASSIC,
+  controls: RallyControls = { block: true },
 ): Practice {
   const log = new PracticeLog();
   let alternate = false;
   let player = practicePlayer();
   const previousFeet = { ...player.position };
-  let viewYaw = 0;
-  let previousYaw = 0;
   let input: PracticeInput | undefined;
-  let hand = createRallyHand(player, profile);
+  let hand = createRallyHand(player);
   let current = hand.blade;
   let previous = current;
   let machine = createBallMachine();
@@ -85,18 +79,15 @@ export function createPractice(
 
   function rememberPose(): void {
     previous = current;
-    previousYaw = viewYaw;
     Object.assign(previousFeet, player.position);
   }
 
   function move(endMs: number): void {
     rememberPose();
     const sample = input?.step(endMs);
-    log.sample(machine, player, hand, profile, alternate, !!rehearsal, sample);
+    log.sample(machine, player, hand, controls, alternate, !!rehearsal, sample);
     const live = sample && !rehearsal && machine.age >= 0 && !machine.struck;
-    current = stepRallyHand(hand, player, profile, sample, live ? machine.ball : undefined);
-    if (!profile.steadyCamera)
-      viewYaw += (0.8 * player.yaw - viewYaw) * FOLLOW;
+    current = stepRallyHand(hand, player, controls, sample, live ? machine.ball : undefined);
   }
 
   function step(endMs: number): void {
@@ -122,9 +113,8 @@ export function createPractice(
       previousFeet.x + (player.position.x - previousFeet.x) * alpha,
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
       hand.paddle.manual,
-      previousYaw + (viewYaw - previousYaw) * alpha,
       player.yaw,
-      hand.aiming !== null,
+      hand.aiming === null ? null : hand.swipe,
     );
   }
 
@@ -138,8 +128,8 @@ export function createPractice(
   display(0);
   return {
     log,
-    setInput(controls) {
-      input = controls;
+    setInput(source) {
+      input = source;
     },
     advance(timestamp) {
       if (rehearsal) {
@@ -163,14 +153,13 @@ export function createPractice(
       rehearsal = value ? createFixedStepClock(move, skip) : undefined;
       rememberPose();
     },
-    restart(controls = profile, vary = alternate) {
+    restart(options = controls, vary = alternate) {
       input?.skipTo(performance.now());
-      profile = controls;
+      controls = options;
       alternate = vary;
       log.next();
       player = practicePlayer();
-      hand = createRallyHand(player, profile);
-      viewYaw = 0;
+      hand = createRallyHand(player);
       current = hand.blade;
       rememberPose();
       machine = createBallMachine();

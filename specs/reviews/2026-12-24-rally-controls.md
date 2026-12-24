@@ -1,7 +1,7 @@
 # Why the practice shots are hard to repeat
 
 Review of [c840a5f](https://github.com/sadghsbaj/table-tennis/tree/c840a5f).
-The [playtest](../plans/007-rally-controls.md) compares two control profiles.
+The [playtest](../plans/007-rally-controls.md) originally compared two control profiles.
 The original review used the 120 Hz simulation and a temporary brush
 calculation. The follow-up below uses the in-game controls. Both use
 scripted inputs.
@@ -97,7 +97,7 @@ starts 0–10 ticks into the push. A broad reach must remain possible before
 committing. The two-tick motion may feel abrupt. Test visible preparation,
 follow-through, cancellation and repeated strokes with real players.
 
-## Follow-up with the playable controls
+## First follow-up at [8fa40db](https://github.com/sadghsbaj/table-tennis/tree/8fa40db)
 
 Repeat the 900 attempts per profile through `stepRallyHand` and
 `stepBallMachine`. In Rally the hand starts centred, so skip the −104
@@ -113,6 +113,29 @@ Rally landed 296 of 300 attempts from the front, 294 from the middle and
 224 from the back. Try the rear position separately with a real mouse.
 This drill starts close to the right line and tests a deliberate swipe.
 It cannot tell us how often players reach that line or sustain a rally.
+
+## Second follow-up with running steps
+
+The player preferred Rally. The next problem was missing during lateral
+movement. The original reach calculation counted a step as a mouse sweep,
+so the assistance faded out by 0.5 m/s even though running reaches 1.8 m/s.
+We now separate the two velocities and let the arm absorb part of a step.
+
+| Same 264 scripted attempts | Contact | Direct far landing |
+| -------------------------- | ------: | -----------------: |
+| Previous reach             |     176 |                114 |
+| Running reach              |     264 |                258 |
+
+Use the same three depth and start pairs as above, central feeds, both faces
+and no spin button. For each direction d = ±1, start holding that direction
+11 ticks before the start tick. At tick 1 offset the hand by e − d × 240 mm
+for a block or e − d × 288 mm for a drive. Vary e from −150 to 150 mm in
+30 mm steps. On drives, pull back 110 counts at tick 1 and push 32 counts
+per tick for 24 ticks from the start tick. Blocks have no forward input.
+
+These deliberately close approaches measure how forgiving a reachable ball
+is. A separate [wide-feed test](../../packages/game/src/rally.test.ts) checks
+that leaving too late still misses. Test repeated recovery with real players.
 
 ## Design references
 

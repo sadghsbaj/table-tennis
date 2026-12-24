@@ -7,10 +7,6 @@ url = "/#machine"
 
 [[steps]]
 action = "click"
-selector = "button[aria-keyshortcuts='1']"
-
-[[steps]]
-action = "click"
 selector = "button.play"
 
 [[steps]]
@@ -60,7 +56,7 @@ window.probe = (dx, dy, x, y, red) => {
   });
   return true;
 };
-probe(80, 0, 854, 440, false)
+probe(115, 0, 854, 440, false)
 """
 
 [[steps]]
@@ -152,7 +148,7 @@ key = "r"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 704, 440, true)"
+expr = "probe(0, 0, 640, 440, true)"
 
 [[steps]]
 action = "expect"
@@ -165,7 +161,7 @@ expr = "window.foundBlade"
 action = "eval"
 expr = """
 window.flip = () => court.dispatchEvent(new MouseEvent("mousedown", {button:2}));
-flip(); probe(-100, 0, 520, 445, false)
+flip(); probe(-65, 0, 520, 445, false)
 """
 
 [[steps]]
@@ -215,7 +211,7 @@ text = "Auto"
 # have completed. Only the pullback should expose the black rubber.
 [[steps]]
 action = "eval"
-expr = "probe(40, -60, 766, 387, true)"
+expr = "probe(75, -60, 766, 387, true)"
 
 [[steps]]
 action = "wait"

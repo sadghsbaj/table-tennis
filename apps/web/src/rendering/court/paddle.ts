@@ -7,6 +7,7 @@ import {
   Mesh,
   Shape,
   type Object3D,
+  type Vector3,
 } from "three";
 
 import { box, finish, softShadow } from "./model";
@@ -83,7 +84,10 @@ export function poseBlade(
   );
 }
 
-export function createPracticePaddle(parent: Object3D): DrawPaddle {
+export function createPracticePaddle(
+  parent: Object3D,
+  showDepth: (position: Vector3) => void,
+): DrawPaddle {
   const paddle = new Group();
   blade(paddle);
   handle(paddle);
@@ -93,6 +97,7 @@ export function createPracticePaddle(parent: Object3D): DrawPaddle {
   parent.add(paddle, shadow);
   return (previous, current, alpha) => {
     poseBlade(paddle, previous, current, alpha);
+    showDepth(paddle.position);
     const { x, z } = paddle.position;
     shadow.position.set(x, TABLE.height + 0.0005, z - 0.06);
     const margin = Math.min(TABLE.width / 2 - Math.abs(x), TABLE.length / 2 - z);

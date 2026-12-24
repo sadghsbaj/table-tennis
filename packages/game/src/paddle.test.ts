@@ -101,8 +101,15 @@ test("manual switches keep the chosen face across reaches, strokes and recapture
   expect(paddle.turn).toBe(0);
 });
 
-test("manual takeover during an automatic turn switches from the visible face", () => {
+// Set up the cross-body tests 13 cm to the right of centre.
+function besideElbow(): PaddleState {
   const paddle = createPaddle();
+  settle(paddle, 104);
+  return paddle;
+}
+
+test("manual takeover during an automatic turn switches from the visible face", () => {
+  const paddle = besideElbow();
   stepPaddle(paddle, { right: 125, forward: 0 });
   stepPaddle(paddle, { right: 0, forward: 0 });
   expect(paddle.forehand).toBe(true);
@@ -113,7 +120,7 @@ test("manual takeover during an automatic turn switches from the visible face", 
 });
 
 test("the forehand turns smoothly and small corrections retain the chosen face", () => {
-  const paddle = createPaddle();
+  const paddle = besideElbow();
   settle(paddle, 48);
   expect(paddle.forehand).toBe(false);
   for (let tick = 0; tick < 25; tick++) {
@@ -139,7 +146,7 @@ test(
   "a diagonal push keeps either face through steering, then releases on a pullback",
   () => {
     for (const sign of [1, -1]) {
-      const paddle = createPaddle();
+      const paddle = besideElbow();
       settle(paddle, sign === 1 ? 72 : 120);
       const chosen = paddle.forehand;
       expect(chosen).toBe(sign === -1);
@@ -167,7 +174,7 @@ test(
 test(
   "an extended blade waits for fresh sideways motion instead of flipping on a timer",
   () => {
-    const paddle = createPaddle();
+    const paddle = besideElbow();
     settle(paddle, 144, 200);
     expect(paddle.pose.position.x).toBeGreaterThan(0.3);
     expect(paddle.turn).toBe(0);
@@ -179,7 +186,7 @@ test(
 );
 
 test("a push catches an incipient turn without freezing the blade edge-on", () => {
-  const paddle = createPaddle();
+  const paddle = besideElbow();
   settle(paddle, 84);
   stepPaddle(paddle, { right: 12, forward: 0 });
   expect(paddle.turn).toBeGreaterThan(0);
@@ -189,7 +196,7 @@ test("a push catches an incipient turn without freezing the blade edge-on", () =
 });
 
 test("a lateral reach with forward drift still selects the other face", () => {
-  const paddle = createPaddle();
+  const paddle = besideElbow();
   for (let tick = 0; tick < 12; tick++)
     stepPaddle(paddle, { right: 14, forward: 4 });
   expect(paddle.forehand).toBe(true);
@@ -198,7 +205,7 @@ test("a lateral reach with forward drift still selects the other face", () => {
 });
 
 test("small samples of a slower diagonal push add up before the face can turn", () => {
-  const paddle = createPaddle();
+  const paddle = besideElbow();
   settle(paddle, 72);
   for (let tick = 0; tick < 36; tick++) {
     stepPaddle(paddle, { right: 3, forward: 3 });
@@ -208,7 +215,7 @@ test("small samples of a slower diagonal push add up before the face can turn", 
 });
 
 test("the reach limit cannot release a push when a sideways sweep shortens depth", () => {
-  const paddle = createPaddle();
+  const paddle = besideElbow();
   stepPaddle(paddle, { right: 0, forward: 2000 });
   for (let tick = 0; tick < 7; tick++)
     stepPaddle(paddle, { right: 0, forward: 0 });

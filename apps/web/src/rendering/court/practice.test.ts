@@ -1,9 +1,7 @@
 import {
-  CLASSIC,
   createPaddle,
   FOOTWORK,
   MACHINE_OUTLET,
-  RALLY,
   SIMULATION_HZ,
   type CourtContact,
   type PaddlePose,
@@ -16,23 +14,17 @@ import { InputBuffer } from "../../input/buffer";
 import { createPractice, type Practice } from "./practice";
 import { sampleFlight } from "./trajectory";
 
-test("steady camera removes visual rotation without affecting contact or hand motion", () => {
-  function drive(steadyCamera: boolean): { yaw: number; blade: PaddlePose; hits: CourtContact[] } {
+test("a manual turn steers a drive and a counter tap restores the same central shot", () => {
+  function drive(keys: string[]): CourtContact[] {
     const input = new InputBuffer();
-    input.push({ kind: "key", time: 5, code: "KeyA", down: true });
-    input.push({ kind: "key", time: 205, code: "KeyA", down: false });
-    input.push({ kind: "motion", time: 430, dx: 145, dy: 110 });
+    keys.forEach(
+      (code, index) => input.push({ kind: "key", time: 5 + index * 100, code, down: true }),
+    );
+    input.push({ kind: "motion", time: 430, dx: 0, dy: 110 });
     for (let tick = 165; tick < 189; tick++)
       input.push({ kind: "motion", time: (tick + 0.5) * 1000 / SIMULATION_HZ, dx: 0, dy: -32 });
-    let yaw = 0;
-    let blade = createPaddle().pose;
     let hits: CourtContact[] = [];
-    const session = createPractice(
-      (path) => hits = path.contacts,
-      (_, pose) => blade = pose,
-      (_x, _z, _manual, angle) => yaw = angle,
-      { ...CLASSIC, steadyCamera },
-    );
+    const session = createPractice((path) => hits = path.contacts);
     session.setInput({
       step: (t) => input.consume(t),
       skipTo: (t) => input.skipTo(t),
@@ -40,12 +32,11 @@ test("steady camera removes visual rotation without affecting contact or hand mo
     });
     for (let ms = 0; ms < 2400; ms += 25)
       session.advance(ms);
-    return { yaw, blade, hits };
+    return hits;
   }
-  const original = drive(false);
-  expect(original.yaw).toBeLessThan(-0.04);
-  expect(original.hits.at(1)?.kind).toBe("paddle");
-  expect(drive(true)).toEqual({ ...original, yaw: 0 });
+  expect(drive(["KeyQ"]).at(2)?.point.x).toBeLessThan(-0.18);
+  expect(drive(["KeyE"]).at(2)?.point.x).toBeGreaterThan(0.18);
+  expect(drive(["KeyQ", "KeyE"])).toEqual(drive([]));
 });
 
 test(
@@ -55,7 +46,7 @@ test(
     const practice = createPractice(
       (_path, _time, _ready, _feed, review) => review.result(review.miss),
     );
-    practice.restart(RALLY, true);
+    practice.restart(undefined, true);
     practice.setInput({
       step: (t) => input.consume(t),
       skipTo: (t) => input.skipTo(t),
@@ -69,7 +60,7 @@ test(
     expect(data.attempts[1].result).toContain("right of blade centre");
     expect(data.attempts[3].result).toContain("left of blade centre");
     expect(data.attempts[0].inputs).toHaveLength(300);
-    expect(data.attempts[0].controls).toEqual(RALLY);
+    expect(data.attempts[0].controls).toEqual({ block: true });
   },
 );
 
@@ -91,7 +82,7 @@ test("the same input moves the paddle identically at different render rates", ()
     const poses: PaddlePose[] = [];
     const input = new InputBuffer();
     const samples = [
-      [4, 176, -111],
+      [4, 280, -111],
       [296, -384, 46], // Move beyond the left edge of the overlap.
       [770, 140, 12],
       [1040, 198, -162], // Cross the forehand threshold during a backhand push.
@@ -131,7 +122,6 @@ test(
     const blade = new Vector3();
     const feet = new Vector3();
     let yaw = 0;
-    let viewYaw = 0;
     let feed = 0;
     const practice = createPractice(
       (_, __, ___, number) => feed = number,
@@ -139,9 +129,8 @@ test(
         blade.lerpVectors(from.position, to.position, alpha);
         yaw = from.yaw + (to.yaw - from.yaw) * alpha;
       },
-      (x, z, _, angle) => {
+      (x, z) => {
         feet.set(x, 0, z);
-        viewYaw = angle;
       },
     );
     practice.setInput({
@@ -160,27 +149,22 @@ test(
       const local = blade.clone().sub(feet).applyAxisAngle(new Vector3(0, 1, 0), -yaw);
       expect(local.x).toBeCloseTo(rest.position.x, 5);
       expect(local.z).toBeCloseTo(rest.position.z, 5);
-      expect(viewYaw).toBeGreaterThanOrEqual(yaw);
       expect(blade.y).toBeLessThanOrEqual(rest.position.y);
       expect(blade.y).toBeGreaterThan(1);
     }
     expect(feet.x).toBe(-FOOTWORK.halfWidth);
     expect(feet.z).toBe(FOOTWORK.near);
-    expect(yaw).toBeLessThan(-0.26);
-    expect(yaw).toBeGreaterThan(-0.30);
-    expect(viewYaw).toBeLessThan(-0.17);
+    expect(yaw).toBe(0);
     const corner = feet.clone();
     practice.setPaused(false);
     for (let time = 1000; time <= 3600; time += 50)
       practice.advance(time);
     expect(feed).toBe(2);
     expect(feet).toEqual(corner);
-    expect(viewYaw).toBeCloseTo(0.8 * yaw, 4);
     practice.restart();
     expect(feed).toBe(1);
     expect(feet).toEqual(initial);
     expect(yaw).toBe(0);
-    expect(viewYaw).toBe(0);
     expect(blade.z - feet.z).toBeCloseTo(rest.position.z, 10);
   },
 );

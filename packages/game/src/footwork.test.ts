@@ -98,17 +98,19 @@ test("loss of input stops both axes without carrying momentum into recapture", (
   expect(seat.position).toEqual(position);
 });
 
-test("both ends turn inward gradually and carry the same local reach around the feet", () => {
+test("side steps preserve both headings and a turn is relative to each end", () => {
   const home = player();
   const away = player("away");
-  move(home, 6, 1);
-  expect(home.yaw).toBe(0);
-  move(home, 24, 1);
-  expect(home.yaw).toBeGreaterThan(0);
-  expect(home.yaw).toBeLessThan(0.1);
-  move(home, 150, 1);
+  move(home, 180, 1);
   move(away, 180, 1);
-  expect(home.yaw).toBeCloseTo(0.26, 2);
+  expect(home.yaw).toBe(0);
+  expect(away.yaw).toBe(Math.PI);
+  const still = { right: 0, forward: 0 };
+  for (let tick = 0; tick < 160; tick++) {
+    stepFootwork(home, still, 0.2);
+    stepFootwork(away, still, 0.2);
+  }
+  expect(home.yaw).toBeCloseTo(0.2, 4);
   expect(away.yaw).toBeCloseTo(Math.PI + home.yaw, 8);
   const pose = createPaddle().pose;
   const a = placePaddle(pose, home.position, home.yaw);
@@ -116,16 +118,6 @@ test("both ends turn inward gradually and carry the same local reach around the 
   expect(a.position.x).toBeCloseTo(-b.position.x, 8);
   expect(a.position.z).toBeCloseTo(-b.position.z, 8);
   expect(a.pitch).toBe(-b.pitch);
-});
-
-test("the shoulders follow a wide reach without steering a central stroke", () => {
-  const seat = player();
-  const still = { right: 0, forward: 0 };
-  for (let tick = 0; tick < 120; tick++)
-    stepFootwork(seat, still, 0.7);
-  expect(seat.yaw).toBeCloseTo(-0.072, 3);
-  stepFootwork(seat, still, -0.5);
-  expect(seat.yaw).toBeLessThan(0);
-  move(seat, 120);
-  expect(seat.yaw).toBe(0);
+  move(home, 160);
+  expect(home.yaw).toBe(0);
 });

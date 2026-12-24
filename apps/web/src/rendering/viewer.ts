@@ -1,4 +1,3 @@
-import { RALLY, type CourtContact } from "@table-tennis/game";
 import {
   Color,
   DirectionalLight,
@@ -10,11 +9,13 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { CourtContact } from "@table-tennis/game";
 
 import type { FrameMeter } from "../frame-rate";
 
 import { createStudio, type Studio } from "./character/studio";
 import { createCourtBall } from "./court/ball";
+import { createDepthGuide } from "./court/depth-guide";
 import { createEquipment } from "./court/equipment";
 import { createFlightPreview, type FlightPreview } from "./court/flight";
 import { createHall } from "./court/hall";
@@ -30,9 +31,13 @@ import type { Stance } from "./character/rig";
 
 export type ViewMode = "court" | "character" | "flight" | "machine";
 
+export interface PracticeView extends Practice {
+  setDepthGuide(value: boolean): void;
+}
+
 export interface SceneViewer {
   flight?: FlightPreview;
-  practice?: Practice;
+  practice?: PracticeView;
   pose(stance: Stance): void;
   skeleton(visible: boolean): void;
   focus(): void;
@@ -115,13 +120,7 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
 export type PracticeHit = Extract<CourtContact, { kind: "paddle" }>;
 type OnFeed = (feed: number, last: PracticeHit | undefined, result: string) => void;
 
-function practiceHit(
-  contacts: readonly CourtContact[],
-  time: number,
-  tracking: boolean,
-): PracticeHit | undefined {
-  if (!tracking)
-    return;
+function practiceHit(contacts: readonly CourtContact[], time: number): PracticeHit | undefined {
   return contacts.find(
     (event): event is PracticeHit => event.kind === "paddle" && event.time <= time,
   );
@@ -131,19 +130,22 @@ function practiceResult(feed: number, previous: string, miss: string): string {
   return miss || (feed === 1 ? "" : previous);
 }
 
-function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Practice {
+function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): PracticeView {
+  const guide = createDepthGuide(scene);
   const signal = createLauncher(scene);
   const showBall = createCourtBall(scene, true);
   const showNet = createNetMotion(scene);
   let currentFeed = 0;
   let last: PracticeHit | undefined;
   let result = "";
-  return createPractice(
+  const drill = createPractice(
     (path, time, ready, feed, log) => {
       signal(ready);
       const position = showBall(path, time);
       showNet(path, time);
-      const hit = practiceHit(path.contacts, time, log.tracking);
+      const contact = practiceHit(path.contacts, time);
+      guide.ball(position, Boolean(contact));
+      const hit = log.tracking ? contact : undefined;
       const next = hit ?? (feed === 1 || log.miss ? undefined : last);
       const label = hit
         ? returnResult(path.contacts, hit, time, position)
@@ -156,10 +158,10 @@ function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Pr
         onFeed(feed, last, result);
       }
     },
-    createPracticePaddle(scene),
+    createPracticePaddle(scene, guide.paddle),
     drawPlayer,
-    RALLY,
   );
+  return { ...drill, setDepthGuide: guide.setVisible };
 }
 
 export function mountViewer(
@@ -184,7 +186,7 @@ export function mountViewer(
 
   let studio: Studio | undefined;
   let flight: FlightPreview | undefined;
-  let practice: Practice | undefined;
+  let practice: PracticeView | undefined;
   let previous: number | undefined;
   let focused = false;
   let frame: number | undefined;
@@ -259,11 +261,10 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine")
-        practice = setupPractice(scene, onFeed, (x, z, manual, yaw, facing, armed) => {
-          // Orbit behind the feet with a level horizon through the turn.
-          camera.rotation.set(-0.365, yaw, 0, "YXZ");
-          camera.position.set(x + 1.23 * Math.sin(yaw), 1.82, z + 1.23 * Math.cos(yaw));
-          onMove(x, z, manual, yaw, facing, armed);
+        practice = setupPractice(scene, onFeed, (x, z, manual, facing, swipe) => {
+          camera.rotation.set(-0.365, 0, 0);
+          camera.position.set(x, 1.82, z + 1.23);
+          onMove(x, z, manual, facing, swipe);
         });
       else if (mode === "flight")
         flight = createFlightPreview(scene);

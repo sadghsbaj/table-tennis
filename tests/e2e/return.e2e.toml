@@ -7,10 +7,6 @@ url = "/#machine"
 
 [[steps]]
 action = "click"
-selector = "button[aria-keyshortcuts='1']"
-
-[[steps]]
-action = "click"
 selector = "button.control"
 
 [[steps]]
@@ -50,7 +46,7 @@ function contains(x, y, matches) {
   }
   return false;
 }
-window.play = (push, duration, deep=false, brush=0, rally=false) => {
+window.play = (push, duration, deep=false, brush=0, early=false) => {
   window.sampled = false;
   requestAnimationFrame(() => {
     window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyR"}));
@@ -61,8 +57,8 @@ window.play = (push, duration, deep=false, brush=0, rally=false) => {
         window.dispatchEvent(key);
       }
     }
-    move(1, rally ? 0 : -104, 110);
-    if (rally) {
+    move(1, 0, 110);
+    if (brush) {
       for (const [type, ms] of [["mousedown", 1100], ["mouseup", 1700]]) {
         const event = new MouseEvent(type, {button:0});
         Object.defineProperty(event, "timeStamp", {value: base + elapsed + ms});
@@ -70,8 +66,8 @@ window.play = (push, duration, deep=false, brush=0, rally=false) => {
       }
     }
     const stroke = deep ? 185 : brush ? 165 : 171;
-    const sweep = stroke + (rally ? 3 : 6);
-    for (let k = stroke; k < stroke + 24; k++) move(k, k >= sweep ? brush : 0, -push);
+    if (early) move(140, brush*3, 0);
+    for (let k = stroke; k < stroke + 24; k++) move(k, !early && k >= stroke + 6 ? brush : 0, -push);
     requestAnimationFrame(() => {
       const start = elapsed;
       target = start + 1490;
@@ -178,21 +174,21 @@ expr = "play(32, 2170, false, 16); true"
 action = "expect"
 assert = "text"
 selector = "output .result"
-text = "54 cm past net · Curved 7 cm left"
+text = "56 cm past net · Curved 7 cm left"
 
 [[steps]]
 action = "screenshot"
 out = "curve.png"
 
-# Switch under pointer lock and start the same sweep 25 ms earlier.
+# A single swipe around 300 ms earlier should give the same result.
 [[steps]]
 action = "press"
-key = "2"
+key = "r"
 
 [[steps]]
 action = "expect"
-assert = "visible"
-selector = "footer .spin"
+assert = "eval"
+expr = "!document.querySelector('output .result')"
 
 [[steps]]
 action = "eval"
