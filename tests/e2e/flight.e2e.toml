@@ -19,6 +19,15 @@ action = "eval"
 expr = """window.timeline = document.querySelector('[aria-label="Flight time"]'); true"""
 
 [[steps]]
+action = "click"
+selector = "text=Air"
+
+[[steps]]
+action = "expect"
+assert = "hidden"
+selector = "text=Clear spin"
+
+[[steps]]
 action = "expect"
 assert = "eval"
 expr = "timeline.valueAsNumber > 0 && Math.abs(Number(timeline.max) - 0.457) < 0.001"
@@ -91,7 +100,7 @@ key = "End"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "timeline.valueAsNumber === 0 && Math.abs(Number(timeline.max) - 0.563) < 0.001"
+expr = "Math.abs(timeline.valueAsNumber - 0.563) < 0.001"
 
 [[steps]]
 action = "click"
@@ -106,6 +115,20 @@ key = "End"
 action = "expect"
 assert = "eval"
 expr = "Math.abs(Number(timeline.max) - Math.sqrt(2 / 9.81)) < 0.0001"
+
+[[steps]]
+action = "click"
+selector = "text=Air"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Math.abs(Number(timeline.max) - 0.462) < 0.001"
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Flight time']"
+key = "Home"
 
 [[steps]]
 action = "screenshot"

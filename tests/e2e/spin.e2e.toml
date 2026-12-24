@@ -1,0 +1,117 @@
+name = "Compare spin, drag and gravity on the same launch"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/#flight"
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Flight time']"
+key = "End"
+
+[[steps]]
+action = "eval"
+expr = """
+window.timeline = document.querySelector('[aria-label="Flight time"]');
+window.airTime = () => Number(timeline.max);
+window.topTime = airTime();
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".compare strong"
+text = "11 cm apart"
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Topspin or backspin']"
+key = "Home"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "airTime() > topTime && Math.abs(timeline.valueAsNumber - airTime()) < 1e-9"
+
+[[steps]]
+action = "click"
+selector = "text=Clear spin"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".compare strong"
+text = "Same spot"
+
+[[steps]]
+action = "select"
+selector = "select[aria-label='Reference path']"
+value = "gravity"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "parseInt(document.querySelector('.compare strong').textContent, 10) > 20"
+
+[[steps]]
+action = "select"
+selector = "select[aria-label='Reference path']"
+value = "flat"
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Sidespin']"
+key = "End"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Top view']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "parseInt(document.querySelector('.compare strong').textContent, 10) > 10"
+
+[[steps]]
+action = "screenshot"
+out = "sidespin.png"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Reset view']"
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Speed']"
+key = "Home"
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Angle']"
+key = "Home"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".compare strong"
+text = "Net"
+
+[[steps]]
+action = "viewport"
+width = 640
+height = 320
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "screenshot"
+out = "net.png"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

@@ -9,6 +9,7 @@ interface PlayerState {
 export interface BallState {
   position: Vector3;
   velocity: Vector3;
+  angularVelocity: Vector3; // Right-hand rule about world axes, radians per second.
 }
 
 export interface GameState {
@@ -44,6 +45,7 @@ export function createGameState(format: MatchFormat): GameState {
     ball: {
       position: { x: 0, y: TABLE.height + BALL.radius, z: TABLE.length / 4 },
       velocity: { x: 0, y: 0, z: 0 },
+      angularVelocity: { x: 0, y: 0, z: 0 },
     },
   };
 }

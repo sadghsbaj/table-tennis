@@ -87,6 +87,12 @@
       {mode === "court" ? "Character" : "Court"}
     </a>
     {#if mode === "flight"}
+      <button class="glass" aria-label="Top view" onclick={() => viewer?.overhead()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 17V7h18v10zM12 5v14M6 12h12" />
+        </svg>
+        <span class="test-label">Top view</span>
+      </button>
       <button class="glass" aria-label="Reset view" onclick={() => viewer?.reset()}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />

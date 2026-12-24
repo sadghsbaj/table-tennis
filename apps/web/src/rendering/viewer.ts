@@ -28,6 +28,7 @@ export interface SceneViewer {
   pose(stance: Stance): void;
   skeleton(visible: boolean): void;
   focus(): void;
+  overhead(): void;
   reset(): void;
   dispose(): void;
 }
@@ -71,6 +72,18 @@ function setupOrbit(
   orbit.update();
   orbit.saveState();
   return orbit;
+}
+
+// Keep the path in the open part of the canvas, including the overhead view.
+function frameFlight(camera: PerspectiveCamera, width: number, height: number): number {
+  // FlightControls docks to the right on short landscape screens.
+  if (width >= 500 && height <= 480) {
+    camera.setViewOffset(width, height, 146, -26, width, height);
+    return Math.max(0.39, 0.54 * height / (width - 292));
+  }
+  camera.setViewOffset(width, height, 0, Math.min(60, height * 0.08), width, height);
+  const available = Math.max(0.38, 1 - 310 / height);
+  return Math.max(0.34, 0.2 / available, 0.54 * height / width);
 }
 
 export function mountViewer(
@@ -130,9 +143,11 @@ export function mountViewer(
     // Keep room for the full length when the phone is held upright.
     const controlsHeight = width <= 900 ? 260 : 175;
     const available = Math.max(0.45, 1 - controlsHeight / height);
-    const tangent = character
-      ? Math.max(0.215 / available, 0.125 / size.aspect)
-      : Math.max(showFlight ? 0.34 : 0.39, 0.54 / size.aspect);
+    const tangent = showFlight
+      ? frameFlight(camera, width, height)
+      : character
+        ? Math.max(0.215 / available, 0.125 / size.aspect)
+        : Math.max(0.39, 0.54 / size.aspect);
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent));
     camera.updateProjectionMatrix();
     renderer.setSize(size.width, size.height, false);
@@ -194,6 +209,10 @@ export function mountViewer(
         renderer.shadowMap.needsUpdate = true;
       },
       skeleton: (visible) => studio?.skeleton(visible),
+      overhead() {
+        camera.position.set(0.1, 4.25, 0);
+        orbit.update();
+      },
       focus() {
         if (!studio)
           return;

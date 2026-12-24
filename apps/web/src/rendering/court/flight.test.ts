@@ -1,8 +1,8 @@
-import { BALL, TABLE } from "@table-tennis/game";
-import { Vector3 } from "three";
+import { BALL, SIMULATION_HZ, TABLE } from "@table-tennis/game";
+import { Quaternion, Vector3 } from "three";
 import { expect, test } from "vitest";
 
-import { launchLimits, sampleFlight, traceFlight } from "./flight";
+import { launchLimits, sampleFlight, traceFlight } from "./trajectory";
 
 function values({ min, max, step }: { min: number; max: number; step: number }): number[] {
   const count = Math.round((max - min) / step) + 1;
@@ -12,7 +12,7 @@ function values({ min, max, step }: { min: number; max: number; step: number }):
 test("drop height measures the gap below the ball and ends between ticks", () => {
   const centre = new Vector3();
   for (const height of values(launchLimits.height)) {
-    const path = traceFlight({ kind: "drop", height });
+    const path = traceFlight({ kind: "drop", height }, "gravity");
     const seconds = Math.sqrt(2 * height / 9.81);
     // At 120 Hz, linear interpolation stays within 0.1 mm of the parabola.
     expect(Math.abs(path.duration - seconds)).toBeLessThan(0.0001);
@@ -28,11 +28,11 @@ test("drop height measures the gap below the ball and ends between ticks", () =>
   }
 });
 
-test("every selectable shot clears the net and reaches the far side of the table", () => {
+test("every gravity-only shot clears the net and reaches the far side of the table", () => {
   const centre = new Vector3();
   for (const speed of values(launchLimits.speed)) {
     for (const angle of values(launchLimits.angle)) {
-      const path = traceFlight({ kind: "shot", speed, angle });
+      const path = traceFlight({ kind: "shot", speed, angle, topspin: 0, sidespin: 0 }, "gravity");
       sampleFlight(path, 0, centre);
       const start = centre.clone();
       sampleFlight(path, path.duration, centre);
@@ -51,7 +51,10 @@ test("every selectable shot clears the net and reaches the far side of the table
 });
 
 test("the launch angle divides speed between vertical and horizontal motion", () => {
-  const path = traceFlight({ kind: "shot", speed: 4.5, angle: 20 });
+  const path = traceFlight(
+    { kind: "shot", speed: 4.5, angle: 20, topspin: 0, sidespin: 0 },
+    "gravity",
+  );
   const centre = new Vector3();
   sampleFlight(path, 0, centre);
   const start = centre.clone();
@@ -61,4 +64,46 @@ test("the launch angle divides speed between vertical and horizontal motion", ()
   expect(Math.hypot(centre.x - start.x, centre.z - start.z)).toBeCloseTo(0.9 * Math.cos(angle), 12);
   sampleFlight(path, 0, centre);
   expect(centre).toEqual(start);
+});
+
+const flat = { kind: "shot", speed: 4.5, angle: 20, topspin: 0, sidespin: 0 } as const;
+
+test("the comparison isolates drag from topspin, backspin and sideways curvature", () => {
+  const baseline = traceFlight(flat, "gravity");
+  const drag = traceFlight(flat, "air");
+  const top = traceFlight({ ...flat, topspin: 30 }, "air");
+  const back = traceFlight({ ...flat, topspin: -30 }, "air");
+  const left = traceFlight({ ...flat, sidespin: -50 }, "air");
+  const right = traceFlight({ ...flat, sidespin: 50 }, "air");
+  expect(baseline.end.z).toBeLessThan(drag.end.z);
+  expect(top.end.z).toBeGreaterThan(drag.end.z);
+  expect(back.end.z).toBeLessThan(drag.end.z);
+  expect(left.end.x).toBeLessThan(drag.end.x);
+  expect(right.end.x).toBeGreaterThan(drag.end.x);
+  expect(top.end.distanceTo(drag.end)).toBeCloseTo(0.11, 2);
+});
+
+test("spin can turn a legal shot into a net hit and the preview ends at contact", () => {
+  const short = { ...flat, speed: 4, angle: 20 };
+  expect(traceFlight(short, "air").net).toBe(false);
+  const path = traceFlight({ ...short, topspin: 50 }, "air");
+  expect(path.net).toBe(true);
+  const centre = new Vector3();
+  sampleFlight(path, path.duration + 1, centre);
+  const clearance = Math.max(0, centre.y - TABLE.height - TABLE.netHeight);
+  expect(Math.hypot(centre.z, clearance)).toBeCloseTo(BALL.radius, 12);
+  expect(centre.distanceTo(path.end)).toBeLessThan(1e-12);
+});
+
+test("scrubbing mixed spin keeps the true direction beyond half a turn per tick", () => {
+  const path = traceFlight({ ...flat, topspin: 50, sidespin: -50 }, "air");
+  const centre = new Vector3();
+  const rotation = new Quaternion();
+  const speed = 2 * Math.PI * Math.hypot(50, 50);
+  for (const t of [0.2, 0, 0.5 / SIMULATION_HZ, 0.2]) {
+    sampleFlight(path, t, centre, rotation);
+    const angle = speed * (1 - Math.exp(-0.08 * t)) / 0.08;
+    const expected = new Quaternion().setFromAxisAngle(path.axis, angle);
+    expect(rotation.angleTo(expected)).toBeLessThan(0.001);
+  }
 });

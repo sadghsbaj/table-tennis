@@ -8,6 +8,7 @@ test("the same half-second flight is identical at different render rates", () =>
     const ball = {
       position: { x: 0.3, y: 1.1, z: 1.2 },
       velocity: { x: -0.5, y: 2, z: -4 },
+      angularVelocity: { x: -120, y: 75, z: 15 },
     };
     const clock = createFixedStepClock(() => stepFreeFlight(ball));
     for (let frame = 0; frame <= fps / 2; frame++)
@@ -15,7 +16,7 @@ test("the same half-second flight is identical at different render rates", () =>
     return ball;
   }
   const reference = replay(120);
-  expect(reference.position.y).toBeCloseTo(0.87375, 12);
+  expect(reference.angularVelocity.x).toBeCloseTo(-120 * Math.exp(-0.04), 10);
   for (const fps of [30, 60, 144, 240])
     expect(replay(fps)).toEqual(reference);
 });

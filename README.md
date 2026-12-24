@@ -7,15 +7,16 @@ are stationary props for scale. Rallies come later.
 
 ## Inspect ball flight
 
-Open **Ball flight** or go to `/#flight`. Use **Shot** to change the launch
-speed and angle, or **Drop** to release the ball from rest above the table.
-The dots mark equal time intervals. The ring marks where the bottom of the
-ball reaches the surface. Drag the timeline to pause and inspect any moment,
-then play at quarter, half or full speed. Drag the court to orbit.
+Open **Ball flight** or go to `/#flight`. White dots trace your shot at equal
+time intervals. The mint path shows the same launch without spin by default.
+The rings mark where each ball would land. The preview stops at the table
+or net, holds briefly and repeats.
 
-This [first flight test](specs/plans/005-ball-flight.md) isolates gravity.
-The preview holds the last frame briefly before looping. Air resistance,
-spin and collisions come later.
+- Drag **Topspin** left of centre for backspin. Try **Sidespin** in **Top view**.
+- Select **vs Gravity** and **Clear spin** to isolate drag, or switch **Air**
+  off to replay the [gravity reference](specs/plans/005-ball-flight.md).
+- Use **Drop** to compare fall times from a chosen height.
+- Drag the timeline to pause, zoom in and replay at **0.1×** to see rotation.
 
 ## Inspect the player
 
