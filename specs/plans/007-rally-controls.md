@@ -10,13 +10,12 @@ back towards the centre and recover. Each choice should feel deliberate.
 
 ## What the player does
 
-| Input           | Response to try                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| WASD or arrows  | Step along the table axes. Steps alone leave the view heading unchanged.                                                  |
-| Tap Q or E      | Turn left or right by one stance. Start with −12°, square and +12°. Tap the opposite key to return to square.             |
-| Move the mouse  | Guide the blade freely. Push forward for pace and diagonally for placement. A small push should suffice for a rally ball. |
-| Hold left mouse | Drag sideways to set sidespin. Keep holding until the hit. Release early to cancel and move the blade freely.             |
-| Right-click     | Keep the current manual forehand and backhand switch. Preserve Auto until the first switch.                               |
+| Input          | Response to try                                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| WASD or arrows | Step along the table axes. Steps alone leave the view heading unchanged.                                                  |
+| Tap Q or E     | Turn left or right by one stance. Start with −12°, square and +12°. Tap the opposite key to return to square.             |
+| Move the mouse | Guide the blade freely. Push forward for pace and diagonally for placement. A small push should suffice for a rally ball. |
+| Right-click    | Keep the current manual forehand and backhand switch. Preserve Auto until the first switch.                               |
 
 ### Why move if a block is easy?
 
@@ -43,15 +42,11 @@ blade travels further. Let the player reverse immediately. Avoid a cooldown.
   immediately. Never add the block's speed on top of a drive.
   A stretched block should return a weaker ball. A rushed drive can go long.
   Keep the current short-to-deep range and avoid random misses.
-- **Spin.** Hold the left button to use lateral mouse travel for spin,
-  even during the countdown or rehearsal. Full strength takes 48 scaled
-  counts. Drag right to start right and bend back left. Reverse the drag
-  to reduce or reverse the spin. A forward push still controls pace.
-  Use footwork to line up or release to reach sideways again.
-- **Recovery.** Show the preparation immediately, carry the wrist through
-  impact and give control back on reversal. Clear the stored gesture on
-  contact, a miss, release, face switch, entering pause, reset or lost capture.
-  The visible blade must touch the ball. Never steer a ball after impact.
+- **Spin.** A diagonal drive brushes the ball automatically. The contact
+  solver uses relative surface velocity and rubber friction. A slower
+  diagonal mainly aims, a faster sweep adds more bend. Keep both mouse
+  axes available on every tick regardless of button state.
+- **Recovery.** The visible blade must touch the ball. Never steer a ball after impact.
 
 ## Playtest
 

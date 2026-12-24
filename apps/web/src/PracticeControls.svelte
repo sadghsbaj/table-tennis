@@ -5,7 +5,7 @@
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import type { Practice } from "./rendering/court/practice";
 
-  let { canvas, practice, feed, playerX, playerZ, manual, facing, swipe }: {
+  let { canvas, practice, feed, playerX, playerZ, manual, facing }: {
     canvas: HTMLCanvasElement;
     practice: Practice;
     feed: number;
@@ -13,7 +13,6 @@
     playerZ: number;
     manual: boolean;
     facing: number;
-    swipe: number | null;
   } = $props();
   let paused = $state(false);
   let capture = $state<Capture>("idle");
@@ -21,7 +20,6 @@
   let settings = $state(false);
   let block = $state(true);
   let alternate = $state(false);
-  const holding = $derived(swipe !== null);
   const cx = $derived(37 + 30 * playerX / FOOTWORK.halfWidth);
   const cy = $derived(6 + 18 * (playerZ - FOOTWORK.near) / (FOOTWORK.far - FOOTWORK.near));
   const left = $derived(facing > 0.02);
@@ -90,23 +88,6 @@
 
 <svelte:window onkeydown={shortcut} />
 
-{#if capture === "active" && swipe !== null}
-  <div class="brush">
-    <strong
-      >{Math.abs(swipe) < 0.05
-        ? "Drag left or right"
-        : swipe > 0 ? "Starts right · bends left" : "Starts left · bends right"}</strong
-    >
-    <div class="meter">
-      <i
-        style:left={50 + 50 * Math.min(0, swipe) + "%"}
-        style:width={50 * Math.abs(swipe) + "%"}
-      ></i>
-    </div>
-    {paused ? "Resume with Space" : "Hold until you hit the ball"}
-  </div>
-{/if}
-
 <footer class={{ active: capture === "active" }}>
   <span class="count">Ball {String(feed).padStart(2, "0")}</span>
   {#if capture === "active"}
@@ -136,7 +117,6 @@
       <span>{left ? "↖ Left" : right ? "Right ↗" : "Stance"}</span>
       <kbd class={{ chosen: right }}>E</kbd>
     </span>
-    <span class={{ spin: true, holding }}><kbd>LMB</kbd> Spin · Drag ↔</span>
     <span>
       <kbd>RMB</kbd>Flip <span class={{ mode: true, manual }}>{manual ? "Manual" : "Auto"}</span>
     </span>
@@ -235,9 +215,8 @@
         </label>
         <div class="tips">
           <b>Stance</b> Tap Q or E to turn your shoulders and view. Tap the opposite key to square
-          up. Aim with the mouse. <b>Sidespin</b> Line up the paddle first. Hold the left mouse
-          button and drag sideways. Keep holding until the hit. Drag right to start right and bend
-          left.
+          up. Aim with the mouse. <b>Sidespin</b> Push diagonally to brush across the ball. A faster
+          sideways stroke adds more spin. Contact is automatic.
         </div>
         <button class="trace" onclick={saveTrace}>Save last 10 attempts · JSON</button>
       </section>
@@ -255,7 +234,7 @@
     align-items: center;
   }
 
-  footer, section, p, .brush {
+  footer, section, p {
     position: absolute;
     bottom: var(--edge);
     box-sizing: border-box;
@@ -416,75 +395,11 @@
     cursor: pointer;
   }
 
-  .brush {
-    top: 0.9rem;
-    bottom: auto;
-    width: 14rem;
-    padding: 0.55rem 1rem;
-    border-radius: 1rem;
-    font-size: 0.77rem;
-    text-align: center;
-    pointer-events: none;
-  }
-
-  .meter {
-    position: relative;
-    height: 0.32rem;
-    margin: 0.4rem 0;
-    border-radius: 1rem;
-    background: #ffffff33;
-  }
-
-  .meter::after {
-    content: "";
-    position: absolute;
-    top: -0.14rem;
-    left: 50%;
-    width: 2px;
-    height: 0.6rem;
-    background: #fff;
-  }
-
-  .meter i {
-    position: absolute;
-    inset-block: 0;
-    border-radius: 1rem;
-    background: #7ef1d8;
-  }
-
-  @media (max-width: 42rem) and (max-aspect-ratio: 1) {
-    .brush {
-      top: auto;
-      bottom: calc(var(--edge) + 4.2rem);
-      padding: 0.4rem 0.85rem;
-    }
-  }
-
-  @media (max-height: 35rem) and (min-aspect-ratio: 1) {
-    .brush {
-      top: 0.25rem;
-      bottom: auto;
-      padding: 0.28rem 0.65rem;
-      font-size: 0;
-    }
-    .brush strong {
-      font-size: 0.7rem;
-    }
-    .meter {
-      height: 0.2rem;
-      margin: 0.2rem 0 0;
-    }
-  }
-
   .turn span {
     min-width: 3.4rem;
   }
 
-  .spin {
-    min-width: 7.3rem;
-  }
-
-  .holding kbd, .chosen {
+  .chosen {
     color: #112d42;
     background: #7ef1d8;
   }
@@ -553,7 +468,7 @@
   }
 
   @media (max-width: 44rem) {
-    .turn span, .spin {
+    .turn span {
       min-width: 0;
     }
     .stance {

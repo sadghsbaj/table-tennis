@@ -18,10 +18,9 @@ The three lights count down to each feed, 2.5 seconds apart.
   the opposite key to square up. The view turns with your shoulders.
   The blade keeps its aim relative to the table.
 - **Mouse** moves the blade. Push diagonally to aim, faster for depth.
-- **Sidespin** works on a soft block. Stay in the middle and hold the left
-  mouse button. Drag right once, stop moving and keep holding until you
-  hit the ball. It starts right and bends left. Release to move the blade
-  sideways again. Try the opposite drag on the next ball.
+- **Sidespin** comes from brushing across the ball. Move forward with a
+  slight sideways sweep. A faster brush adds more spin. The mouse always
+  controls the blade, even if you hold the left button.
 - Reach right for forehand or left for backhand. **Right-click** flips the
   paddle and takes over switching until the drill restarts.
 - **Space** pauses the feed for rehearsal. **R** restarts from ball 01.

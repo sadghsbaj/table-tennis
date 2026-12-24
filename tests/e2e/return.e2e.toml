@@ -49,7 +49,7 @@ function contains(x, y, matches) {
   }
   return false;
 }
-window.play = (push, duration, deep=false, brush=0, early=false) => {
+window.play = (push, duration, deep=false, brush=0, held=false) => {
   window.sampled = false;
   requestAnimationFrame(() => {
     window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyR"}));
@@ -61,7 +61,7 @@ window.play = (push, duration, deep=false, brush=0, early=false) => {
       }
     }
     move(1, 0, 110);
-    if (brush) {
+    if (held) {
       for (const [type, ms] of [["mousedown", 1100], ["mouseup", 1700]]) {
         const event = new MouseEvent(type, {button:0});
         Object.defineProperty(event, "timeStamp", {value: base + elapsed + ms});
@@ -69,8 +69,7 @@ window.play = (push, duration, deep=false, brush=0, early=false) => {
       }
     }
     const stroke = deep ? 185 : brush ? 165 : 171;
-    if (early) move(140, brush*3, 0);
-    for (let k = stroke; k < stroke + 24; k++) move(k, !early && k >= stroke + 6 ? brush : 0, -push);
+    for (let k = stroke; k < stroke + 24; k++) move(k, k >= stroke + 6 ? brush : 0, -push);
     requestAnimationFrame(() => {
       const start = elapsed;
       // After the bounce, the ball and its contact shadow should be distinct.
@@ -185,13 +184,13 @@ expr = "play(32, 2170, false, 16); true"
 action = "expect"
 assert = "text"
 selector = "output .result"
-text = "56 cm past net · Curved 7 cm left"
+text = "64 cm past net · Curved 6 cm left"
 
 [[steps]]
 action = "screenshot"
 out = "curve.png"
 
-# A single swipe around 300 ms earlier should give the same result.
+# Holding the primary button must not capture the sideways axis.
 [[steps]]
 action = "press"
 key = "r"
@@ -209,7 +208,7 @@ expr = "play(32, 2170, false, 16, true); true"
 action = "expect"
 assert = "text"
 selector = "output .result"
-text = "56 cm past net · Curved 7 cm left"
+text = "64 cm past net · Curved 6 cm left"
 
 [[steps]]
 action = "screenshot"

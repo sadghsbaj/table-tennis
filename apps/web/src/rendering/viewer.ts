@@ -99,7 +99,7 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
   if (mode === "machine") {
-    // Keep the far launch clear of the spin hint even at the back line
+    // Keep the far launch visible from the back line
     // on wide displays. Leave room below the hand for the controls.
     return Math.max(0.41, 0.75 / camera.aspect, 0.28 / Math.max(0.4, 1 - 174 / height));
   }
@@ -254,7 +254,7 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine")
-        practice = setupPractice(scene, onFeed, (x, z, manual, facing, swipe) => {
+        practice = setupPractice(scene, onFeed, (x, z, manual, facing) => {
           // Orbit with the shoulders around the ready hand. Looking down
           // separates the bounce from the rubber without chasing the mouse.
           const radius = 1.51;
@@ -264,7 +264,7 @@ export function mountViewer(
             2.28,
             z - 0.33 + radius * Math.cos(facing),
           );
-          onMove(x, z, manual, facing, swipe);
+          onMove(x, z, manual, facing);
         });
       else if (mode === "flight")
         flight = createFlightPreview(scene);

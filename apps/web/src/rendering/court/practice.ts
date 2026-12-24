@@ -36,13 +36,7 @@ type Draw = (
   log: PracticeLog,
 ) => void;
 
-export type DrawPlayer = (
-  x: number,
-  z: number,
-  manual: boolean,
-  facing: number,
-  swipe: number | null,
-) => void;
+export type DrawPlayer = (x: number, z: number, manual: boolean, facing: number) => void;
 
 function practicePlayer(): PlayerState {
   const seat = createGameState("singles").home[0];
@@ -116,7 +110,6 @@ export function createPractice(
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
       hand.paddle.manual,
       previousYaw + (player.yaw - previousYaw) * alpha,
-      hand.swipe,
     );
   }
 

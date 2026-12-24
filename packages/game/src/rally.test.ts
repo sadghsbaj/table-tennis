@@ -62,7 +62,7 @@ function motion(
   const sample = input(
     tick >= swipe && tick < swipe + 4 ? dx : 0,
     tick >= start && tick < start + 24 ? power : 0,
-    held && tick >= 10,
+    held,
   );
   if (tick >= walk)
     sample.movement.right = side;
@@ -96,11 +96,7 @@ function play(stroke: Stroke): CourtContact[] {
 
 test.each([-1, 1])("turning towards %i preserves central shots on both faces", (turn: number) => {
   for (const flip of [true, false]) {
-    for (const stroke of [
-      { power: 0 },
-      { power: 32 },
-      { power: 32, held: true, dx: 16, swipe: 130 },
-    ]) {
+    for (const stroke of [{ power: 0 }, { power: 32 }, { power: 32, dx: 12, swipe: 171 }]) {
       const square = play({ ...stroke, flip });
       expect(square.at(1)?.kind).toBe("paddle");
       expect(play({ ...stroke, turn, flip })).toEqual(square);
@@ -157,96 +153,34 @@ test("the block adds no extra pace to a prepared push", () => {
   }
 });
 
-test.each([false, true])("an early or late brush still curves with flip=%s", (flip: boolean) => {
+test.each([false, true])("a diagonal stroke brushes either way with flip=%s", (flip: boolean) => {
   for (const dir of [-1, 1]) {
-    for (const swipe of [35, 105, 130, 168, 171, 174]) {
-      const hits = play({ flip, dx: 16 * dir, swipe, held: true, power: 32 });
-      const strike = hits.at(1);
-      const landing = hits.at(2);
-      if (strike?.kind !== "paddle" || landing?.kind !== "table")
-        throw new Error("Missing brush return");
-      const { position, velocity } = strike.outgoing;
-      const straight = position.x + velocity.x * (landing.point.z - position.z) / velocity.z;
-      expect(landing.point.z).toBeLessThan(0);
-      expect(dir * landing.point.x).toBeGreaterThan(0.2);
-      expect(dir * (straight - landing.point.x)).toBeGreaterThan(0.04);
-    }
+    const stroke = { flip, dx: 16 * dir, swipe: 171, power: 32 };
+    const hits = play(stroke);
+    const strike = hits.at(1);
+    const landing = hits.at(2);
+    if (strike?.kind !== "paddle" || landing?.kind !== "table")
+      throw new Error("Missing brush return");
+    const { position, velocity } = strike.outgoing;
+    const straight = position.x + velocity.x * (landing.point.z - position.z) / velocity.z;
+    expect(landing.point.z).toBeLessThan(0);
+    expect(dir * landing.point.x).toBeGreaterThan(0.2);
+    expect(dir * (straight - landing.point.x)).toBeGreaterThan(0.04);
+    expect(play({ ...stroke, held: true })).toEqual(hits);
   }
 });
 
-test("the modifier works with a block and leaves an ordinary diagonal available", () => {
-  const early = play({ dx: 16, held: true, swipe: 35 });
-  expect(early).toEqual(play({ dx: 16, held: true, swipe: 165 }));
-  const brushed = early.at(1);
-  const driven = play({ dx: 16, power: 32 }).at(1);
-  expect(brushed?.outgoing.angularVelocity.y).toBeGreaterThan(80);
-  expect(Math.abs(driven?.outgoing.angularVelocity.y ?? Infinity)).toBeLessThan(10);
-  expect(play({ dx: 16, held: true, power: 32, x: 200 }).some((hit) => hit.kind === "paddle")).toBe(
-    false,
-  );
-});
-
-test(
-  "spin can be prepared before a feed and adjusted without moving the hand sideways",
-  () => {
-    const player = home();
-    const hand = createRallyHand(player);
-    const controls = { block: true };
-    const rest = hand.blade;
-    stepRallyHand(hand, player, controls, input(70, -5, true));
-    expect(hand.swipe).toBe(1);
-    expect(hand.blade).toEqual(rest);
-    stepRallyHand(hand, player, controls, input(-72, 0, true));
-    expect(hand.swipe).toBeCloseTo(-0.5);
-    stepRallyHand(hand, player, controls, input(0, -20, true));
-    expect(hand.swipe).toBeCloseTo(-0.5);
-    expect(hand.blade.position.z).toBeGreaterThan(rest.position.z);
-    expect(hand.blade.position.x).toBe(rest.position.x);
-    stepRallyHand(hand, player, controls, input(30));
-    expect(hand.swipe).toBeNull();
-    expect(hand.blade.position.x).toBeGreaterThan(rest.position.x);
-  },
-);
-
-test("a hit or miss consumes the swipe even if the player keeps holding", () => {
+test("pressing, holding and releasing the mouse never takes over either axis", () => {
   const player = home();
-  const hand = createRallyHand(player);
-  const ball = createBallMachine().ball;
-  ball.velocity.z = 3;
-  for (const next of [undefined, { ...ball, position: { x: 0.6, y: 1, z: 2 } }]) {
-    stepRallyHand(hand, player, { block: true }, input(48, 0, true), ball);
-    expect(hand.swipe).toBe(1);
-    stepRallyHand(hand, player, { block: true }, input(0, 0, true), next);
-    expect(hand.swipe).toBe(0);
+  const free = createRallyHand(player);
+  const held = createRallyHand(player);
+  for (let tick = 0; tick < 120; tick++) {
+    const sample = input(tick < 60 ? 6 : -8, tick < 40 ? -2 : 3);
+    const pose = stepRallyHand(free, player, { block: true }, sample);
+    sample.primary = { held: tick < 80, pressed: tick === 0, released: tick === 80 };
+    expect(stepRallyHand(held, player, { block: true }, sample)).toEqual(pose);
   }
-});
-
-test("a swipe prepared before stepping into a wide feed survives the approach", () => {
-  for (const side of [-1, 1]) {
-    const shot = { side, walk: 146, held: true, dx: 16 * side };
-    const early = play({ ...shot, swipe: 35 });
-    expect(early.at(1)?.kind).toBe("paddle");
-    expect(early).toEqual(play({ ...shot, swipe: 165 }));
-    expect(early).not.toEqual(play({ ...shot, dx: 0 }));
-  }
-});
-
-test("release, flip or lost capture clears a prepared brush", () => {
-  const ball = createBallMachine().ball;
-  ball.position.z = 1.24;
-  ball.velocity.z = 3;
-  const flip = input(0, 0, true);
-  flip.paddle.flip = true;
-  for (const stop of [input(), flip, undefined]) {
-    const player = home();
-    const hand = createRallyHand(player);
-    stepRallyHand(hand, player, { block: true }, input(14, 15, true), ball);
-    stepRallyHand(hand, player, { block: true }, input(16, -1, true), ball);
-    stepRallyHand(hand, player, { block: true }, input(0, -1, true), ball);
-    expect(hand.swipe).toBeCloseTo(30 / 48);
-    stepRallyHand(hand, player, { block: true }, stop, ball);
-    expect(hand.swipe).toBeNull();
-  }
+  expect(held.blade.position.x).toBeLessThan(0);
 });
 
 test.each([-1, 1])("a running player can block and control depth on a wide feed to side %i", (

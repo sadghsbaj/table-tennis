@@ -87,24 +87,11 @@ function playFeed(input: InputBuffer, fps: number): Replay {
   return { contacts, position, blade };
 }
 
-test("the Rally brush keeps the same impact at 30 to 240 FPS", () => {
-  function drive(fps: number): Replay {
-    const input = new InputBuffer();
-    input.push({ kind: "motion", time: 10, dx: 0, dy: 110 });
-    input.push({ kind: "primary", time: 1100, down: true });
-    for (let tick = 165; tick < 189; tick++)
-      input.push({
-        kind: "motion",
-        time: (tick + 0.5) * 1000 / SIMULATION_HZ,
-        dx: tick >= 168 && tick < 172 ? 16 : 0,
-        dy: -32,
-      });
-    return playFeed(input, fps);
-  }
-  const reference = drive(120);
-  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.56, 2);
+test("holding a mouse button leaves a diagonal stroke unchanged at 30 to 240 FPS", () => {
+  const reference = brush(120, false, 1);
+  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.64, 2);
   for (const fps of [30, 60, 144, 240])
-    expect(drive(fps)).toEqual(reference);
+    expect(brush(fps, false, 1, 1, true)).toEqual(reference);
 });
 
 test("both faces return from either end of the footwork area before reload", () => {
@@ -297,12 +284,13 @@ test("either rubber reaches a feed 15 cm off centre but still misses at 24 cm", 
   }
 });
 
-function brush(fps: number, flip: boolean, direction: number, packet = 1): Replay {
+function brush(fps: number, flip: boolean, direction: number, packet = 1, held = false): Replay {
   const input = new InputBuffer();
   input.push({ kind: "motion", time: 10, dx: 0, dy: 110 });
   if (flip)
     input.push({ kind: "flip", time: 70 });
-  input.push({ kind: "primary", time: 1000, down: true });
+  if (held)
+    input.push({ kind: "primary", time: 1000, down: true });
   for (let tick = 165; tick < 189; tick += packet) {
     const time = (tick + 0.5) * 1000 / SIMULATION_HZ;
     const dx = tick >= 171 ? direction * 16 * packet : 0;
@@ -320,10 +308,10 @@ test("a late sweep on either rubber bends back from the initial heading", () => 
       const landing = contacts.at(2);
       if (hit?.kind !== "paddle" || landing?.kind !== "table")
         throw new Error("Missing curved return");
-      expect(dir * hit.outgoing.angularVelocity.y).toBeGreaterThan(80);
+      expect(dir * hit.outgoing.angularVelocity.y).toBeGreaterThan(60);
       expect(dir * landing.point.x).toBeGreaterThan(0.3);
       const label = returnResult(contacts, hit, landing.time, position);
-      expect(label).toMatch(dir > 0 ? /Curved [67] cm left/ : /Curved [67] cm right/);
+      expect(label).toMatch(dir > 0 ? /Curved [56] cm left/ : /Curved [56] cm right/);
       for (const fps of [30, 60, 144, 240])
         expect(brush(fps, flip, dir)).toEqual(reference);
     }
@@ -340,7 +328,7 @@ test("a diagonal aims and a late brush adds spin even with grouped mouse input",
     expect(aim.outgoing.angularVelocity.y).toBeLessThan(30);
     expect(contacts.at(2)?.point.x).toBeCloseTo(0.27, 1);
     expect(returnResult(contacts, aim, 2, position)).not.toContain("Curved");
-    expect(curve.outgoing.angularVelocity.y).toBeGreaterThan(80);
-    expect(curve.outgoing.angularVelocity.y).toBeLessThan(92);
+    expect(curve.outgoing.angularVelocity.y).toBeGreaterThan(60);
+    expect(curve.outgoing.angularVelocity.y).toBeLessThan(80);
   }
 });

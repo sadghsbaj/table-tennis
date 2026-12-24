@@ -23,7 +23,6 @@
   let playerZ = $state(0);
   let manual = $state(false);
   let facing = $state(0);
-  let swipe = $state<number | null>(null);
   let shot = $state.raw<PracticeHit>();
   let result = $state("");
   let skeleton = $state(false);
@@ -60,12 +59,11 @@
           shot = hit;
           result = outcome;
         },
-        (x, z, locked, angle, spin) => {
+        (x, z, locked, angle) => {
           playerX = x;
           playerZ = z;
           manual = locked;
           facing = angle;
-          swipe = spin;
         },
       );
       if (!viewer)
@@ -186,7 +184,6 @@
         {playerZ}
         {manual}
         {facing}
-        {swipe}
       />
       {#if shot}
         <output class="glass" aria-label="Last shot">
