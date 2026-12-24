@@ -266,6 +266,8 @@ and on the other rubber in the [input tests](../../apps/web/src/rendering/court/
 
 ## Follow-up playtests
 
+- [4.4 Rally controls](007-rally-controls.md) separates the camera, stance,
+  block and sidespin experiments after the first free-play review.
 - Try one wide ball that requires a step.
 - Test placement and pace separately with the [stroke experiments](../design/gameplay.md).
 - Keep the machine as a solo practice option. Try adjustable speed, interval,

@@ -13,7 +13,7 @@ of the previous step before adding another mechanic.
 | 1     | [Simulation and rendering](adrs/0001-workspace.md) | A fixed-step replay produces the same state at 30, 60 and 144 render FPS.                               |
 | 2     | [Court and camera](adrs/0002-rendering.md)         | Players can judge a bounce and see contact from the center and both corners.                            |
 | 3     | Ball physics                                       | Repeatable shots cover bounce, net contact, drag and shots that land long.                              |
-| 4     | One return                                         | A ball machine lets players practice direction and pace independently.                                  |
+| 4     | [Rally controls](plans/007-rally-controls.md)      | Players can repeat a safe return, aim a drive and deliberately curve a shot in practice.                |
 | 5     | Singles                                            | A full local game against a bot includes serves, scoring, pause and restart.                            |
 | 6     | Presentation                                       | One finished court, animated players, sound and a readable HUD make each contact clear.                 |
 | 7     | Depth and doubles                                  | Spin, bot difficulty and 2v2 with a bot partner hold up in playtests.                                   |
