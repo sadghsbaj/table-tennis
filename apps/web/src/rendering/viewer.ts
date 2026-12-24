@@ -14,13 +14,17 @@ import type { FrameMeter } from "../frame-rate";
 
 import { createStudio, type Studio } from "./character/studio";
 import { createEquipment } from "./court/equipment";
+import { createFlightPreview, type FlightPreview } from "./court/flight";
 import { createHall } from "./court/hall";
 import { disposeModel } from "./court/model";
 import { createTable } from "./court/table";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
 
+export type ViewMode = "court" | "character" | "flight";
+
 export interface SceneViewer {
+  flight?: FlightPreview;
   pose(stance: Stance): void;
   skeleton(visible: boolean): void;
   focus(): void;
@@ -40,11 +44,42 @@ function sunlight(): DirectionalLight {
   return sun;
 }
 
+function setupOrbit(
+  camera: PerspectiveCamera,
+  canvas: HTMLCanvasElement,
+  mode: ViewMode,
+): OrbitControls {
+  const orbit = new OrbitControls(camera, canvas);
+  const character = mode === "character";
+  if (character) {
+    camera.position.set(1.05, 1.35, 4.7);
+    orbit.target.y = 0.9;
+  } else if (mode === "flight") {
+    camera.position.set(3.25, 1.58, 1.25);
+    orbit.target.y = 0.86;
+  } else {
+    camera.position.set(2.89, 1.64, 2.04);
+    orbit.target.y = 0.35;
+  }
+  orbit.minDistance = character ? 0.75 : 1.68;
+  orbit.maxDistance = character ? 7 : 3.86;
+  orbit.minPolarAngle = 0.025;
+  // Clear the bench at the back of the orbit and the tabletop at close range.
+  orbit.maxPolarAngle = character ? Math.PI / 2 : Math.PI / 2 - 0.12;
+  orbit.enablePan = character;
+  orbit.rotateSpeed = 0.65;
+  orbit.update();
+  orbit.saveState();
+  return orbit;
+}
+
 export function mountViewer(
   canvas: HTMLCanvasElement,
   meter: FrameMeter,
-  character: boolean,
+  mode: ViewMode,
 ): SceneViewer | null {
+  const character = mode === "character";
+  const showFlight = mode === "flight";
   const context = canvas.getContext("webgl2", { antialias: true, alpha: character });
   if (!context)
     return null;
@@ -55,23 +90,11 @@ export function mountViewer(
   const scene = new Scene();
   const sun = sunlight();
   const camera = new PerspectiveCamera(45, 1, 0.025, 24);
-  if (character)
-    camera.position.set(1.05, 1.35, 4.7);
-  else
-    camera.position.set(2.89, 1.64, 2.04);
-  const orbit = new OrbitControls(camera, canvas);
-  orbit.target.set(0, character ? 0.9 : 0.35, 0);
-  orbit.minDistance = character ? 0.75 : 1.68;
-  orbit.maxDistance = character ? 7 : 3.86;
-  orbit.minPolarAngle = 0.025;
-  // Clear the bench at the back of the orbit and the tabletop at close range.
-  orbit.maxPolarAngle = character ? Math.PI / 2 : Math.PI / 2 - 0.12;
-  orbit.enablePan = character;
-  orbit.rotateSpeed = 0.65;
-  orbit.update();
-  orbit.saveState();
+  const orbit = setupOrbit(camera, canvas, mode);
 
   let studio: Studio | undefined;
+  let flight: FlightPreview | undefined;
+  let previous: number | undefined;
   let focused = false;
   let frame: number | undefined;
   let disposed = false;
@@ -81,10 +104,14 @@ export function mountViewer(
     if (frame !== undefined)
       cancelAnimationFrame(frame);
     frame = undefined;
+    previous = undefined;
     meter.reset();
   }
 
   function draw(timestamp: number): void {
+    if (flight && previous !== undefined)
+      flight.advance(Math.min(0.1, (timestamp - previous) / 1000));
+    previous = timestamp;
     renderer.render(scene, camera);
     meter.frame(timestamp);
     frame = requestAnimationFrame(draw);
@@ -105,7 +132,7 @@ export function mountViewer(
     const available = Math.max(0.45, 1 - controlsHeight / height);
     const tangent = character
       ? Math.max(0.215 / available, 0.125 / size.aspect)
-      : Math.max(0.39, 0.54 / size.aspect);
+      : Math.max(showFlight ? 0.34 : 0.39, 0.54 / size.aspect);
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent));
     camera.updateProjectionMatrix();
     renderer.setSize(size.width, size.height, false);
@@ -143,7 +170,10 @@ export function mountViewer(
       scene.add(new HemisphereLight(0xe5f2ff, 0xffdebc, 1.94));
       scene.add(createHall());
       scene.add(createTable());
-      scene.add(createEquipment());
+      if (showFlight)
+        flight = createFlightPreview(scene);
+      else
+        scene.add(createEquipment());
     }
     canvas.addEventListener("webglcontextlost", pause);
     canvas.addEventListener("webglcontextrestored", restore);
@@ -152,6 +182,7 @@ export function mountViewer(
     observer.observe(canvas);
     restore();
     return {
+      flight,
       pose(stance) {
         studio?.pose(stance);
         if (studio && focused) {

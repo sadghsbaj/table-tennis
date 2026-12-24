@@ -11,6 +11,8 @@
   <ControlPreview />
 {:else}
   {#key route}
-    <Viewer character={route === "#character"} />
+    <Viewer
+      mode={route === "#character" ? "character" : route === "#flight" ? "flight" : "court"}
+    />
   {/key}
 {/if}

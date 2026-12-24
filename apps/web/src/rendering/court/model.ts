@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   CanvasTexture,
   CylinderGeometry,
+  InstancedMesh,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
@@ -98,6 +99,8 @@ export function disposeModel(root: Object3D): void {
       return;
     if (part instanceof SkinnedMesh)
       resources.add(part.skeleton);
+    if (part instanceof InstancedMesh)
+      resources.add(part);
     resources.add(part.geometry);
     const materials = Array.isArray(part.material) ? part.material : [part.material];
     for (const material of materials) {

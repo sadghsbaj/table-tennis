@@ -1,16 +1,19 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
+  import FlightControls from "./FlightControls.svelte";
   import FpsOverlay from "./FpsOverlay.svelte";
-  import { mountViewer, type SceneViewer } from "./rendering/viewer";
+  import { mountViewer, type SceneViewer, type ViewMode } from "./rendering/viewer";
   import type { FrameMeter } from "./frame-rate";
 
-  let { character }: { character: boolean } = $props();
+  let { mode }: { mode: ViewMode } = $props();
+  const character = $derived(mode === "character");
+  const title = $derived(mode === "flight" ? "Ball flight" : "Table Tennis");
   let skeleton = $state(false);
   let ready = $state(true);
   let canvas: HTMLCanvasElement;
   let meter: FrameMeter;
-  let viewer: SceneViewer | null;
+  let viewer = $state.raw<SceneViewer | null>(null);
   let message = $state("");
   let fullscreen = $state(!!document.fullscreenElement);
 
@@ -25,7 +28,7 @@
 
   onMount(() => {
     try {
-      viewer = mountViewer(canvas, meter, character);
+      viewer = mountViewer(canvas, meter, mode);
       if (!viewer)
         message = "Preview unavailable. This browser needs WebGL 2.";
     } catch (error) {
@@ -46,15 +49,24 @@
     aria-label={character ? "Player model" : "Table tennis court"}
   ></canvas>
   <header>
-    <h1 class="glass">
+    <h1 class="glass" aria-label={title}>
       <svg viewBox="0 0 42 38" aria-hidden="true">
         <path d="M3 32 14 21l5 5L8 37z" fill="#192e47" />
         <path d="M11 23C6 10 26 0 34 8s-2 28-15 23z" fill="#ff6137" />
         <path d="m11 23 8 8" stroke="#1b304a" stroke-width="4" />
         <circle cx="7" cy="8" r="4.3" fill="#192e47" />
       </svg>
-      <span class="title">Table Tennis</span>
+      <span class="title">{title}</span>
     </h1>
+    {#if mode === "court"}
+      <a class="glass" href="#flight" aria-label="Ball flight">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 17Q9 -3 18 10" stroke-dasharray="2 3" />
+          <circle cx="19" cy="14" r="3" />
+        </svg>
+        <span class="test-label">Ball flight</span>
+      </a>
+    {/if}
     {#if import.meta.env.DEV && character}
       <a class="glass" href="/review/" aria-label="Asset review">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -63,24 +75,33 @@
         <span class="test-label">Review</span>
       </a>
     {/if}
-    <a class="glass" href={character ? "#court" : "#character"}>
+    <a class="glass" href={mode === "court" ? "#character" : "#court"}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        {#if character}
+        {#if mode !== "court"}
           <path d="M3 19V5h18v14zM12 5v14M3 12h18" />
         {:else}
           <circle cx="12" cy="7" r="4" />
           <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" />
         {/if}
       </svg>
-      {character ? "Court" : "Character"}
+      {mode === "court" ? "Character" : "Court"}
     </a>
-    <a class="glass" href="#controls" aria-label="Paddle test">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="5" y="2" width="14" height="20" rx="7" />
-        <path d="M12 6v4" />
-      </svg>
-      <span class="test-label">Paddle test</span>
-    </a>
+    {#if mode === "flight"}
+      <button class="glass" aria-label="Reset view" onclick={() => viewer?.reset()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
+        </svg>
+        <span class="test-label">Reset view</span>
+      </button>
+    {:else}
+      <a class="glass" href="#controls" aria-label="Paddle test">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="2" width="14" height="20" rx="7" />
+          <path d="M12 6v4" />
+        </svg>
+        <span class="test-label">Paddle test</span>
+      </a>
+    {/if}
     {#if document.fullscreenEnabled}
       <button
         class="glass expand"
@@ -99,6 +120,10 @@
   </header>
   {#if message}
     <p role="status">{message}</p>
+  {:else if mode === "flight"}
+    {#if viewer?.flight}
+      <FlightControls flight={viewer.flight} />
+    {/if}
   {:else}
     {#if character}
       <div class="tools glass">
@@ -266,7 +291,7 @@
     pointer-events: auto;
   }
 
-  a:hover, .expand:hover {
+  a:hover, button.glass:hover {
     background: white;
   }
 
@@ -280,6 +305,7 @@
   }
 
   .expand {
+    flex-shrink: 0;
     width: 2.85rem;
     padding: 0;
   }
@@ -345,6 +371,15 @@
     }
     footer > span svg {
       display: none;
+    }
+  }
+
+  @media (max-width: 22rem) {
+    header {
+      gap: 0.25rem;
+    }
+    a.glass, h1.glass {
+      padding: 0 0.55rem;
     }
   }
 </style>

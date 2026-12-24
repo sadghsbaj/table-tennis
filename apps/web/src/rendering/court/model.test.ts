@@ -1,4 +1,4 @@
-import { BoxGeometry, Mesh, MeshStandardMaterial, Texture } from "three";
+import { BoxGeometry, InstancedMesh, Mesh, MeshStandardMaterial, Texture } from "three";
 import { expect, test, vi } from "vitest";
 
 import { disposeModel } from "./model";
@@ -15,4 +15,11 @@ test("dispose all material slots and release shared texture maps once", () => {
   disposeModel(mesh);
   for (const dispose of disposals)
     expect(dispose).toHaveBeenCalledOnce();
+});
+
+test("release the instance buffer used by flight markers along with the mesh", () => {
+  const markers = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 12);
+  const dispose = vi.spyOn(markers, "dispose");
+  disposeModel(markers);
+  expect(dispose).toHaveBeenCalledOnce();
 });

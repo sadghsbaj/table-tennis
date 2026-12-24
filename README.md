@@ -5,6 +5,18 @@ opens in an inspection view. Drag to orbit, scroll or pinch to zoom, and use
 **Reset** to return to the starting angle. The paddle and ball on the table
 are stationary props for scale. Rallies come later.
 
+## Inspect ball flight
+
+Open **Ball flight** or go to `/#flight`. Use **Shot** to change the launch
+speed and angle, or **Drop** to release the ball from rest above the table.
+The dots mark equal time intervals. The ring marks where the bottom of the
+ball reaches the surface. Drag the timeline to pause and inspect any moment,
+then play at quarter, half or full speed. Drag the court to orbit.
+
+This [first flight test](specs/plans/005-ball-flight.md) isolates gravity.
+The preview holds the last frame briefly before looping. Air resistance,
+spin and collisions come later.
+
 ## Inspect the player
 
 Open **Character** or go to `/#character`. Toggle **Ready stance** to compare
