@@ -41,6 +41,8 @@ export interface PaddleState {
 }
 
 const REST = { x: 0.13, z: -0.33 };
+const NEW_GESTURE = 5; // sensitivity-adjusted mouse counts, per axis
+const CORRECTION = 0.006; // m per tick
 const MAX_STEP = 8 / SIMULATION_HZ;
 const TURN_STEP = 1 / (0.15 * SIMULATION_HZ);
 const RECOVERY_TICKS = Math.round(0.15 * SIMULATION_HZ);
@@ -63,7 +65,7 @@ export function lateralReach(x: number, shoulder: number): number {
 // open the wrist for a falling ball and close it more on a drive.
 function wristPitch(depth: number, retreat: number, forward: number, lean: number): number {
   const back = Math.max(0, depth);
-  const ready = 0.015 + 0.72 * depth + 0.405 * back;
+  const ready = 0.015 + depth * (depth > 0 ? 1.125 : 0.58);
   const step = (0.062 + 0.16 * back) * retreat;
   const drive = (0.135 + 0.34 * depth) * lean;
   return clamp(ready + step - 0.56 * forward - drive, -0.22, 0.53);
@@ -119,14 +121,31 @@ function follow(delta: number, speed: number): number {
   return Math.abs(delta) < 0.0001 ? delta : delta * speed;
 }
 
-export function recoverPaddle({ target }: PaddleState): void {
-  target.x += follow(-target.x, 0.1);
-  target.z += follow(REST.z - target.z, 0.1);
+// Accumulate small movements in the same direction. Once the player
+// takes over an axis, keep it under their control for the rest of the stroke.
+function trackMotion(last: number, sample: number): number {
+  return Math.abs(last) >= NEW_GESTURE ? last : last * 0.86 + sample;
+}
+
+export function recoverPaddle(
+  { target }: PaddleState,
+  reposition: TickInput["paddle"],
+  motion: TickInput["paddle"],
+  elapsed: number,
+): void {
+  // Ease into recovery over 100 ms instead of snapping back after a drive.
+  const rate = 0.14 * Math.min(1, (elapsed + 1) / (0.1 * SIMULATION_HZ));
+  reposition.right = trackMotion(reposition.right, motion.right);
+  reposition.forward = trackMotion(reposition.forward, motion.forward);
+  if (Math.abs(reposition.right) < NEW_GESTURE)
+    target.x += follow(-target.x, rate);
+  if (Math.abs(reposition.forward) < NEW_GESTURE)
+    target.z += follow(REST.z - target.z, rate);
 }
 
 function aim(from: number, target: number, motion: number): number {
-  // A reversal cancels travel left over from a fast flick.
-  return ((target - from) * motion < 0 ? from : target) + motion;
+  // Cancel travel left over from a flick, but preserve millimetre corrections.
+  return (Math.abs(target - from) > 0.002 && (target - from) * motion < 0 ? from : target) + motion;
 }
 
 // Averaging over two and then three ticks evens out mouse packets arriving
@@ -141,15 +160,17 @@ function smooth(history: PaddleState["recentPush"], motion: number): number {
 
 function sweepTravel(state: PaddleState, right: number, forward: number): number {
   const history = state.recentSweep;
-  if (right * (history[0] + history[1] + history[2]) < 0 || forward < 0)
+  if (right * (history[0] + history[1] + history[2]) < 0)
     history.fill(0);
-  if (forward <= 0 && !history.some(Boolean))
+  if (forward <= 0.0015 && !history.some(Boolean))
     return right;
   return smooth(history, right);
 }
 
 function pushTravel(history: PaddleState["recentPush"], motion: number): number {
-  if (motion < 0) {
+  // Filter small corrections symmetrically. Clearing every negative
+  // packet would throw away queued forward travel and pull a still hand back.
+  if (motion < -CORRECTION || motion < 0 && history.some((v) => v > CORRECTION)) {
     history.fill(0);
     return motion;
   }
@@ -173,21 +194,22 @@ function commitFace(state: PaddleState, forehand: boolean): void {
     state.turnSpeed = 0;
 }
 
-function holdFace(state: PaddleState, right: number, forward: number): boolean {
+function holdFace(state: PaddleState, right: number, forward: number, receiving: boolean): boolean {
   const pushing = isPush(state.intent, right, forward);
   if (!state.stroke) {
-    if (!pushing)
+    if (!pushing && !receiving)
       return false;
     // If the elbow threshold was crossed a moment ago, finish towards the
     // face still visible to the player. Never hold the blade halfway through.
-    commitFace(state, state.turn >= 0.5);
+    if (pushing)
+      commitFace(state, state.turn >= 0.5);
     state.stroke = { remaining: RECOVERY_TICKS, pullback: 0, restX: state.target.x };
   }
   const stroke = state.stroke;
   const continuing = stroke.remaining > 0 && forward > 0.0015;
-  if (pushing || continuing)
+  if (pushing || continuing || receiving)
     stroke.remaining = RECOVERY_TICKS;
-  stroke.pullback = Math.max(0, stroke.pullback - forward);
+  stroke.pullback = receiving ? 0 : Math.max(0, stroke.pullback - forward);
   if (stroke.remaining > 0) {
     stroke.remaining--;
     stroke.restX = state.target.x;
@@ -211,6 +233,7 @@ export function stepPaddle(
   input: TickInput["paddle"] | undefined,
   player?: PlayerState,
   shoulder = 0,
+  receiving = false,
 ): void {
   const { target, lean } = state;
   const from = state.pose.position;
@@ -239,10 +262,12 @@ export function stepPaddle(
   lean.lateral += follow(clamp((x - from.x) * SIMULATION_HZ / 3, -1, 1) - lean.lateral, 0.24);
   lean.forward += follow(clamp((from.z - z) * SIMULATION_HZ / 3, -1, 1) - lean.forward, 0.24);
 
-  // An explicit switch overrides the reach thresholds until a fresh start.
+  // Leave time to finish a turn before contact. A late reach keeps the
+  // current face, and a manual switch still takes priority.
   if (input?.flip)
     flipFace(state);
-  if (!state.manual && !holdFace(state, right, forward)) {
+  const reaching = Math.abs(x) > Math.abs(from.x) || forward < 0;
+  if (!state.manual && !holdFace(state, right, forward, receiving) && reaching) {
     if (x > FOREHAND_AT)
       state.forehand = true;
     else if (x < BACKHAND_AT)

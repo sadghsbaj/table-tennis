@@ -9,7 +9,7 @@ type Offset = { x: number; y: number };
 const MAX_REACH = 0.135;
 const MAX_STEP = 1.55 / SIMULATION_HZ;
 const CENTRE = 0.04;
-const FALL_OFF = 0.235;
+export const REACH_LIMIT = 0.235;
 const CONTACT_WINDOW = 0.032;
 const STEP_DAMPING = 0.6;
 const APPROACH = 0.16;
@@ -40,7 +40,7 @@ function correction(
     return { x: 0, y: 0 };
   const lateral = feet?.x ?? 0;
   if (time < CONTACT_WINDOW) {
-    if (Math.abs(position.x - blade.position.x) > FALL_OFF)
+    if (Math.abs(position.x - blade.position.x) > REACH_LIMIT)
       return offset;
     return throughContact(offset, lateral);
   }
@@ -52,14 +52,14 @@ function correction(
   // for the actual rebound before correcting height in that case.
   const y = crossing.y < TABLE.height && velocity.y < 0 ? 0 : crossing.y - blade.position.y;
   const distance = Math.hypot(x, y);
-  if (distance >= FALL_OFF)
+  if (distance >= REACH_LIMIT)
     return { x: 0, y: 0 };
   // Only deliberate lateral mouse travel takes precedence over reaching.
   const speed = (blade.position.x - from.position.x + offset.x) * SIMULATION_HZ;
   const weight = 1 / (1 + Math.abs(speed - lateral) * 0.55);
   const amount = distance <= CENTRE
     ? 0
-    : Math.min(distance - CENTRE, MAX_REACH, (FALL_OFF - distance) * 2) / distance;
+    : Math.min(distance - CENTRE, MAX_REACH, (REACH_LIMIT - distance) * 2) / distance;
   const lead = lateral * STEP_DAMPING * CONTACT_WINDOW;
   const target = { x: x * amount * weight + lead, y: y * amount };
   const ramp = Math.min(1, (APPROACH - time) / 0.035);

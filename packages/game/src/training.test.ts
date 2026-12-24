@@ -8,6 +8,7 @@ import {
   stepTraining,
   stepTrainingHand,
   type CourtContact,
+  type PlayerState,
   type RallyHand,
   type TickInput,
   type Training,
@@ -16,7 +17,8 @@ import {
 function session(): {
   match: Training;
   hand: RallyHand;
-  step(right?: number, forward?: number): void;
+  player: PlayerState;
+  step(right?: number, forward?: number, walking?: number): void;
   hits: CourtContact[];
 } {
   const match = createTraining();
@@ -25,9 +27,9 @@ function session(): {
     throw new Error("Missing practice player");
   const hand = createRallyHand(player);
   const hits: CourtContact[] = [];
-  function step(right = 0, forward = 0): void {
+  function step(right = 0, forward = 0, walking = 0): void {
     const input: TickInput = {
-      movement: { right: 0, forward: 0 },
+      movement: { right: 0, forward: walking },
       paddle: { right, forward },
       primary: { held: false, pressed: false, released: false },
     };
@@ -35,7 +37,7 @@ function session(): {
     const to = stepTrainingHand(match, hand, player, { block: true }, input);
     hits.push(...stepTraining(match, { from, to }));
   }
-  return { match, hand, step, hits };
+  return { match, hand, step, hits, player };
 }
 
 test(
@@ -107,7 +109,7 @@ test("moving the mouse during recovery keeps the new target when the mouse stops
   const { match, hand, step } = session();
   for (let i = 0; i < 210; i++)
     step();
-  expect(match.recoveryAt).toBeDefined();
+  expect(match.recovery).toBeDefined();
   step(-70, -50);
   const target = { ...hand.paddle.target };
   expect(target.x).toBeLessThan(-0.08);
@@ -186,4 +188,50 @@ test("a short ball the partner cannot reach counts once on the far half", () => 
     stepTraining(match);
   expect(match.outcome).toBe("Winner");
   expect(match.returns).toBe(1);
+});
+
+test.each([[1, 0, 0], [0, -2, 0], [20, 0, 0.025]] as const)(
+  "a correction of %i right and %i forward leaves enough recovery for the next block",
+  (right: number, forward: number, expectedX: number) => {
+    const { match, hand, step } = session();
+    step(0, -110);
+    for (let tick = 1; tick < 198; tick++)
+      step(0, tick >= 165 && tick < 189 ? 38 : 0);
+    step(right, forward);
+    for (let tick = 199; tick < 275; tick++)
+      step();
+    expect(hand.paddle.target.z).toBeCloseTo(-0.33, 3);
+    expect(hand.paddle.target.x).toBeCloseTo(expectedX, 3);
+    for (let tick = 275; tick < 520; tick++)
+      step();
+    expect(match.returns).toBe(2);
+  },
+);
+
+test("a late reach across the elbow keeps a full face through contact", () => {
+  for (const start of [141, 148, 153]) {
+    const { player, step, hits, match, hand } = session();
+    player.position.x = -0.3;
+    for (let tick = 0; tick < 300; tick++)
+      step(tick >= start && tick < start + 20 ? 12 : 0);
+    const rubber = hits.at(1);
+    if (rubber?.kind !== "paddle")
+      throw new Error("Missing return");
+    expect(rubber.rim).toBe(false);
+    expect(hand.paddle.turn).toBe(0);
+    expect(Math.abs(rubber.normal.z)).toBeGreaterThan(0.98);
+    expect(match.returns).toBe(1);
+  }
+});
+
+test("the player can settle a block near the table or while moving back", () => {
+  for (const close of [true, false]) {
+    const { player, step, hits, match } = session();
+    if (close)
+      player.position.z = 1.55;
+    for (let tick = 0; tick < 800; tick++)
+      step(0, close && tick === 1 ? -10 : 0, !close && tick >= 145 && tick < 182 ? -1 : 0);
+    expect(hits.slice(0, 4).map((hit) => hit.kind)).toEqual(["table", "paddle", "table", "paddle"]);
+    expect(match.returns).toBeGreaterThanOrEqual(3);
+  }
 });

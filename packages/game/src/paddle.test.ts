@@ -226,3 +226,15 @@ test("the reach limit cannot release a push when a sideways sweep shortens depth
   expect(paddle.pose.position.z - depth).toBeGreaterThan(0.03);
   expect(paddle.turn).toBe(0);
 });
+
+test("small opposing packets cancel without eating a steady lateral reach", () => {
+  for (const amplitude of [1, 2, 4]) {
+    const hand = createPaddle();
+    const start = hand.pose.position.z;
+    for (let i = 0; i < 120; i++)
+      stepPaddle(hand, { right: i < 20 ? 8 : 0, forward: i % 2 ? amplitude : -amplitude });
+    settle(hand);
+    expect(hand.pose.position.z).toBeCloseTo(start, 6);
+    expect(hand.pose.position.x).toBeCloseTo(0.2, 6);
+  }
+});

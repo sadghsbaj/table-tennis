@@ -18,7 +18,7 @@ export interface Training extends BallMachine {
   best: number;
   outcome: Outcome | undefined;
   restartAt: number;
-  recoveryAt: number | undefined;
+  recovery: { at: number; right: number; forward: number } | undefined;
 }
 
 export function createTraining(): Training {
@@ -32,18 +32,18 @@ export function createTraining(): Training {
     best: 0,
     outcome: undefined,
     restartAt: 0,
-    recoveryAt: undefined,
+    recovery: undefined,
   };
 }
 
 function finish(state: Training, outcome: Outcome): void {
   state.outcome = outcome;
-  state.recoveryAt = state.age + 12;
+  state.recovery = { at: state.age + 12, right: 0, forward: 0 };
   state.restartAt = state.age + Math.round(0.65 * SIMULATION_HZ);
 }
 
 // Allow the follow-through, then bring an idle hand back to centre. A new
-// gesture takes priority for the entire return, even after the mouse stops.
+// gesture takes priority on its own axis, even after the mouse stops.
 export function stepTrainingHand(
   state: Training,
   hand: RallyHand,
@@ -51,12 +51,12 @@ export function stepTrainingHand(
   controls: RallyControls,
   input?: TickInput,
 ): PaddlePose {
-  if (state.recoveryAt !== undefined && state.age >= state.recoveryAt && input) {
-    const { right, forward, flip } = input.paddle;
-    if (right || forward || flip || state.age - state.recoveryAt > 60)
-      state.recoveryAt = undefined;
+  const { recovery } = state;
+  if (recovery && input && state.age >= recovery.at) {
+    if (state.age - recovery.at > SIMULATION_HZ / 2)
+      state.recovery = undefined;
     else
-      recoverPaddle(hand.paddle);
+      recoverPaddle(hand.paddle, recovery, input.paddle, state.age - recovery.at);
   }
   const live = state.age >= 0 && !state.struck && !state.outcome;
   return stepRallyHand(hand, player, controls, input, live ? state.ball : undefined);
@@ -79,7 +79,7 @@ function strike(state: Training): void {
   state.struck = !state.struck;
   state.bounced = false;
   if (state.struck) {
-    state.recoveryAt = state.age + 21;
+    state.recovery = { at: state.age + 21, right: 0, forward: 0 };
     state.counter = planCounter(state.ball, state.partner, state.age, state.returns, state.feed);
   }
 }
