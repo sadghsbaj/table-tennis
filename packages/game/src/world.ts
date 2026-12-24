@@ -4,7 +4,10 @@ export const TABLE = Object.freeze({
   width: 1.525,
   length: 2.74,
   height: 0.76,
+  thickness: 0.032,
   netHeight: 0.1525,
+  netOverhang: 0.1525,
+  postRadius: 0.014,
 });
 
 export const BALL = Object.freeze({ radius: 0.02, mass: 0.0027 });

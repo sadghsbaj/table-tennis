@@ -3,7 +3,9 @@ import { Box3, CanvasTexture, Mesh, Vector3, type Group } from "three";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { disposeModel } from "./model";
+import { createNetMotion } from "./net-motion";
 import { createTable } from "./table";
+import { traceFlight } from "./trajectory";
 
 function model(): Group {
   const brush = {
@@ -85,3 +87,45 @@ test("all four diagonal braces connect the upright to a mount on the apron", () 
   }
   disposeModel(table);
 });
+
+test(
+  "a net hit moves the tape and mesh together, with fixed ends and repeatable scrubbing",
+  () => {
+    const table = model();
+    const animate = createNetMotion(table);
+    const path = traceFlight(
+      { kind: "shot", speed: 4, angle: 15, topspin: 10, sidespin: 0 },
+      "air",
+      true,
+    );
+    if (!path.impact)
+      throw new Error("Missing net hit");
+    const time = path.impact.time;
+    for (const name of ["Net", "Net tape"]) {
+      const part = table.getObjectByName(name);
+      if (!(part instanceof Mesh))
+        throw new Error("Missing " + name);
+      const positions = part.geometry.getAttribute("position");
+      let centre = 0;
+      for (let i = 0; i < positions.count; i++) {
+        if (Math.abs(positions.getX(i)) < 0.001 && positions.getY(i) > 0) {
+          centre = i;
+          break;
+        }
+      }
+      const before = positions.getZ(centre);
+      const end = positions.getZ(0);
+      animate(path, time + 0.018);
+      const bent = positions.getZ(centre);
+      expect(bent).toBeLessThan(before - 0.01);
+      expect(positions.getZ(0)).toBeCloseTo(end, 7);
+      animate(path, 0);
+      expect(positions.getZ(centre)).toBe(before);
+      animate(path, time + 0.018);
+      expect(positions.getZ(centre)).toBe(bent);
+      animate(path, time + 0.3);
+      expect(positions.getZ(centre)).toBe(before);
+    }
+    disposeModel(table);
+  },
+);

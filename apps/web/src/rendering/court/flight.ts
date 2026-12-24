@@ -13,6 +13,7 @@ import {
 } from "three";
 
 import { finish, paint } from "./model";
+import { createNetMotion } from "./net-motion";
 import { sampleFlight, type FlightPath } from "./trajectory";
 
 export interface FlightPreview {
@@ -77,7 +78,7 @@ function createGuide(parent: Object3D, reference: boolean): (path?: FlightPath) 
 
   return (path) => {
     dots.visible = !!path;
-    ring.visible = !!path?.impact;
+    ring.visible = !!path?.landing;
     if (!path)
       return;
     dots.count = 0;
@@ -87,8 +88,8 @@ function createGuide(parent: Object3D, reference: boolean): (path?: FlightPath) 
     }
     dots.instanceMatrix.needsUpdate = true;
     dots.computeBoundingSphere();
-    if (path.impact) {
-      const { x, z } = path.impact.position;
+    if (path.landing) {
+      const { x, z } = path.landing.point;
       ring.position.set(x, TABLE.height + (reference ? 0.0006 : 0.0008), z);
     }
   };
@@ -101,6 +102,7 @@ function pausedTime(path: FlightPath, next: FlightPath, elapsed: number): number
 }
 
 export function createFlightPreview(parent: Object3D): FlightPreview {
+  const moveNet = createNetMotion(parent);
   const ball = markedBall();
   const shadow = ballShadow();
   const guide = createGuide(parent, false);
@@ -115,6 +117,7 @@ export function createFlightPreview(parent: Object3D): FlightPreview {
       return;
     elapsed = time;
     sampleFlight(path, time, ball.position, ball.quaternion);
+    moveNet(path, Math.min(time, path.duration));
     const { x, y, z } = ball.position;
     shadow.visible = Math.abs(z) < TABLE.length / 2 && Math.abs(x) < TABLE.width / 2;
     shadow.position.set(x, TABLE.height + 0.0006, z);

@@ -14,8 +14,8 @@ small steps and review the feel of each change before adding another mechanic.
    and [rig](../../apps/web/src/rendering/character/rig.ts) in standing and ready
    poses. Add footwork and paddle control in separate steps. Compare elevated
    third person and first person using identical ball paths at several window sizes.
-3. **Ball flight.** Start with [free fall, drag, spin and table bounce](005-ball-flight.md).
-   Test table, net and out-of-bounds cases independently of rendering.
+3. **Ball flight.** Test [flight, spin, table bounce, net contacts and misses](005-ball-flight.md)
+   independently of rendering. Review the same shots in the hall.
 4. **One return.** Repeat a slow central feed. Try the [mouse controls](../design/gameplay.md)
    before adding wide feeds and footwork. Check whether players understand misses.
 5. **Rally.** Add a bot, a point decision and a quick restart. Play a complete

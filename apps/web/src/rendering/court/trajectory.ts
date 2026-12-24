@@ -1,18 +1,19 @@
 import {
   BALL,
-  netContactFraction,
+  missedTable,
   SIMULATION_HZ,
-  stepFreeFlight,
-  stepTableFlight,
+  stepCourtFlight,
   TABLE,
   type BallState,
+  type CourtContact,
   type FlightModel,
-  type TableBounce,
+  type Miss,
 } from "@table-tennis/game";
 import { Quaternion, Vector3 } from "three";
 
 export type Launch = {
     kind: "shot";
+    origin?: { x: number; z: number; heading: number };
     speed: number;
     angle: number;
     topspin: number;
@@ -29,6 +30,7 @@ export const launchLimits = {
 
 const END_HEIGHT = TABLE.height + BALL.radius;
 const HEADING = Math.atan(0.25);
+const RECEIVER = -TABLE.length / 2 - 0.4;
 const TURN = 2 * Math.PI;
 
 function launchBall(settings: Launch): BallState {
@@ -41,10 +43,11 @@ function launchBall(settings: Launch): BallState {
   }
   const elevation = settings.angle * Math.PI / 180;
   const horizontal = settings.speed * Math.cos(elevation);
-  const sin = Math.sin(HEADING);
-  const cos = Math.cos(HEADING);
+  const { x, z, heading } = settings.origin ?? { x: 0.3, z: 1.15, heading: HEADING };
+  const sin = Math.sin(heading);
+  const cos = Math.cos(heading);
   return {
-    position: { x: 0.3, y: 1.1, z: 1.15 },
+    position: { x, y: 1.1, z },
     velocity: {
       x: -horizontal * sin,
       y: settings.speed * Math.sin(elevation),
@@ -62,15 +65,14 @@ function launchBall(settings: Launch): BallState {
 interface Sample {
   time: number;
   position: Vector3;
-  angle: number;
+  rotation: Quaternion;
+  // Axis and unwrapped angle travelled since the preceding sample.
+  axis: Vector3;
+  turn: number;
 }
 
-// Sample.time is relative to launch. TableBounce.time is relative to one tick.
-interface Impact extends Sample {
-  incoming: BallState;
-  outgoing: BallState;
-  rotation: Quaternion;
-  axis: Vector3;
+interface Impact extends CourtContact {
+  position: Vector3;
 }
 
 export interface FlightPath {
@@ -79,94 +81,143 @@ export interface FlightPath {
   duration: number;
   end: Vector3;
   net: boolean;
+  contacts: Impact[];
   impact: Impact | undefined;
+  landing: Impact | undefined;
+  miss: Miss | undefined;
 }
 
-// End the replay at the next descent to table height or 40 cm past the far end.
-const RECEIVER_Z = -TABLE.length / 2 - 0.4;
-
-function endFraction(from: Vector3, to: Vector3): number | undefined {
-  const height = to.y <= END_HEIGHT ? (from.y - END_HEIGHT) / (from.y - to.y) : 1;
-  const depth = to.z <= RECEIVER_Z ? (from.z - RECEIVER_Z) / (from.z - to.z) : 1;
-  if (to.y <= END_HEIGHT || to.z <= RECEIVER_Z)
-    return Math.min(height, depth);
-}
-
-function spinSpeed(ball: BallState): number {
+function speed(ball: BallState): number {
   const w = ball.angularVelocity;
   return Math.hypot(w.x, w.y, w.z);
 }
 
-// The camera, timeline and guides all read the same run of the shared simulation.
+// A contact can change the spin axis between two regular ticks. Save the exact
+// orientation there and compose the next turn in world coordinates.
+function recorder(ball: BallState): {
+  samples: Sample[];
+  axis: Vector3;
+  last: Sample;
+  record(state: BallState, time: number): Sample;
+  contact(hit: CourtContact, time: number): Impact;
+} {
+  let axis = new Vector3().copy(ball.angularVelocity).normalize();
+  let spin = speed(ball);
+  const samples: Sample[] = [];
+  let last: Sample;
+  function record(state: BallState, time: number): Sample {
+    const from = samples.at(-1);
+    if (from && time <= from.time)
+      return from;
+    const next = speed(state);
+    const turn = from ? (spin + next) * (time - from.time) / 2 : 0;
+    const rotation = new Quaternion().setFromAxisAngle(axis, turn);
+    if (from)
+      rotation.multiply(from.rotation);
+    const point = { time, position: new Vector3().copy(state.position), axis, rotation, turn };
+    last = point;
+    samples.push(point);
+    spin = next;
+    return point;
+  }
+  const initial = record(ball, 0);
+  return {
+    samples,
+    axis: initial.axis,
+    get last() {
+      return last;
+    },
+    record,
+    contact(hit: CourtContact, time: number): Impact {
+      const sample = record(hit.incoming, time);
+      axis = new Vector3().copy(hit.outgoing.angularVelocity).normalize();
+      spin = speed(hit.outgoing);
+      return { ...hit, time, position: sample.position };
+    },
+  };
+}
+
+function isLanding(hit: CourtContact): boolean {
+  return hit.kind === "table" || hit.kind === "edge";
+}
+
+function isNet(hit: CourtContact): boolean {
+  return hit.kind === "net" || hit.kind === "cord" || hit.kind === "post";
+}
+
+// After a legal bounce, follow the return to table height or 40 cm past the far end.
+function replayEnd(from: Sample, to: Sample): void {
+  const a = from.position;
+  const b = to.position;
+
+  const height = b.y <= END_HEIGHT && a.y > END_HEIGHT ? (a.y - END_HEIGHT) / (a.y - b.y) : 1;
+  const depth = b.z <= RECEIVER && a.z > RECEIVER ? (a.z - RECEIVER) / (a.z - b.z) : 1;
+  const fraction = Math.min(height, depth);
+  to.position.lerpVectors(a, b, fraction);
+  to.time = from.time + fraction * (to.time - from.time);
+  to.turn *= fraction;
+  to.rotation.setFromAxisAngle(to.axis, to.turn).multiply(from.rotation);
+}
+
 export function traceFlight(
   settings: Launch,
   model: FlightModel,
   followBounce = false,
 ): FlightPath {
   const ball = launchBall(settings);
-  const axis = new Vector3().copy(ball.angularVelocity).normalize();
-  let speed = spinSpeed(ball);
-  let previous: Sample = { time: 0, position: new Vector3().copy(ball.position), angle: 0 };
-  const samples = [previous];
+  const track = recorder(ball);
+  const contacts: Impact[] = [];
+  let landing: Impact | undefined;
+  let miss: Miss | undefined;
 
-  function record(state: BallState, time: number): Sample {
-    const nextSpeed = spinSpeed(state);
-    // Keep angles unwrapped. A fast spin can exceed half a turn in one tick.
-    const angle = previous.angle + (speed + nextSpeed) * (time - previous.time) / 2;
-    const position = new Vector3().copy(state.position);
-    previous = { time, position, angle };
-    samples.push(previous);
-    speed = nextSpeed;
-    return previous;
-  }
-
-  function finish(from: Sample, fraction: number, impact?: Impact): FlightPath {
-    const end = from.position.clone().lerp(previous.position, fraction);
-    const duration = from.time + (previous.time - from.time) * fraction;
-    const angle = from.angle + (previous.angle - from.angle) * fraction;
-    samples[samples.length - 1] = { position: end, time: duration, angle };
-    return { samples, axis, duration, end, impact, net: !impact };
-  }
-
-  function afterImpact(hit: TableBounce, tick: number): FlightPath {
-    const impact: Impact = {
-      ...previous,
-      incoming: hit.incoming,
-      outgoing: hit.outgoing,
-      rotation: new Quaternion().setFromAxisAngle(axis, previous.angle),
-      axis: new Vector3().copy(hit.outgoing.angularVelocity).normalize(),
+  function finish(): FlightPath {
+    return {
+      samples: track.samples,
+      axis: track.axis,
+      duration: track.last.time,
+      end: track.last.position,
+      net: contacts.some(isNet),
+      contacts,
+      impact: contacts.at(0),
+      landing,
+      miss,
     };
-    if (!followBounce)
-      return { samples, axis, duration: impact.time, end: impact.position, impact, net: false };
+  }
 
-    // The shared step already simulated the fraction of this tick after contact.
-    speed = spinSpeed(hit.outgoing);
-    if (hit.time < 1 / SIMULATION_HZ)
-      record(ball, (tick + 1) / SIMULATION_HZ);
-    for (let i = tick + 1; i < 2 * SIMULATION_HZ; i++) {
-      const from = previous;
-      stepFreeFlight(ball, model);
-      const next = record(ball, (i + 1) / SIMULATION_HZ);
-      const fraction = endFraction(from.position, next.position);
-      if (fraction !== undefined)
-        return finish(from, fraction, impact);
+  function recordHits(hits: CourtContact[], start: number): boolean {
+    for (const hit of hits) {
+      const event = track.contact(hit, start + hit.time);
+      contacts.push(event);
+      if (isLanding(hit)) {
+        if (landing)
+          return true;
+        landing = event;
+      }
+      if (!followBounce)
+        return true;
     }
-    throw new Error("Rebound exceeds the two-second preview");
+    return false;
   }
 
-  for (let tick = 0; tick < SIMULATION_HZ; tick++) {
-    const from = previous;
-    const hit = stepTableFlight(ball, model);
-    const next = hit
-      ? record(hit.incoming, tick / SIMULATION_HZ + hit.time)
-      : record(ball, (tick + 1) / SIMULATION_HZ);
-    const net = netContactFraction(from.position, next.position);
-    if (net !== undefined)
-      return finish(from, net);
-    if (hit)
-      return afterImpact(hit, tick);
+  for (let tick = 0; tick < SIMULATION_HZ * 2; tick++) {
+    if (recordHits(stepCourtFlight(ball, model), tick / SIMULATION_HZ))
+      return finish();
+    const last = track.last;
+    const next = track.record(ball, (tick + 1) / SIMULATION_HZ);
+    if (landing && reachedEnd(last, next)) {
+      replayEnd(last, next);
+      return finish();
+    }
+    if (!landing)
+      miss ??= missedTable(next.position);
+    if (next.position.y < TABLE.height - 0.2)
+      return finish();
   }
-  throw new Error("No contact in the first second of the preview");
+  return finish();
+}
+
+function reachedEnd(from: Sample, to: Sample): boolean {
+  return to.position.z <= RECEIVER || from.position.y > END_HEIGHT && to.position.y <= END_HEIGHT;
 }
 
 export function sampleFlight(
@@ -176,7 +227,6 @@ export function sampleFlight(
   rotation?: Quaternion,
 ): void {
   const seconds = Math.max(0, Math.min(time, path.duration));
-  // The exact impact is an extra sample between two regular ticks.
   const index = Math.max(1, path.samples.findIndex((sample) => sample.time >= seconds));
   const from = path.samples.at(index - 1);
   const to = path.samples.at(index);
@@ -184,14 +234,5 @@ export function sampleFlight(
     throw new Error("Missing flight samples");
   const fraction = (seconds - from.time) / (to.time - from.time);
   target.lerpVectors(from.position, to.position, fraction);
-  if (!rotation)
-    return;
-  const angle = from.angle + (to.angle - from.angle) * fraction;
-  const impact = path.impact;
-  if (impact && seconds > impact.time) {
-    // The new axis is in world space. Keep the orientation reached at contact.
-    rotation.setFromAxisAngle(impact.axis, angle - impact.angle).multiply(impact.rotation);
-  } else {
-    rotation.setFromAxisAngle(path.axis, angle);
-  }
+  rotation?.setFromAxisAngle(to.axis, to.turn * fraction).multiply(from.rotation);
 }

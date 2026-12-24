@@ -1,8 +1,8 @@
 import {
   createBallPreview,
   SIMULATION_HZ,
+  stepCourtFlight,
   stepFreeFlight,
-  stepTableFlight,
   type BallState,
 } from "@table-tennis/game";
 import { expect, test, vi } from "vitest";
@@ -36,8 +36,7 @@ test("the bounce and the outgoing shot are identical at different render rates",
     };
     const contacts: number[] = [];
     const clock = createFixedStepClock((end) => {
-      const bounce = stepTableFlight(ball);
-      if (bounce)
+      for (const bounce of stepCourtFlight(ball))
         contacts.push(end - 1000 / SIMULATION_HZ + bounce.time * 1000);
     });
     for (let frame = 0; frame <= fps * 2 / 3; frame++)

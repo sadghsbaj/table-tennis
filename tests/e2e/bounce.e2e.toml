@@ -122,7 +122,7 @@ key = "Home"
 action = "expect"
 assert = "eval"
 expr = """
-document.querySelector('[aria-label="Pause at impact"]').disabled &&
+!document.querySelector('[aria-label="Pause at impact"]').disabled &&
 document.querySelector('header').getBoundingClientRect().bottom <
 document.querySelector('section').getBoundingClientRect().top
 """

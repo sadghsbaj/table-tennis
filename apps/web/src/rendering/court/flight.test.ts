@@ -2,6 +2,7 @@ import { BALL, SIMULATION_HZ, TABLE } from "@table-tennis/game";
 import { Quaternion, Vector3 } from "three";
 import { expect, test } from "vitest";
 
+import { shotResult, shots } from "./shots";
 import { launchLimits, sampleFlight, traceFlight } from "./trajectory";
 
 function values({ min, max, step }: { min: number; max: number; step: number }): number[] {
@@ -165,10 +166,74 @@ test(
   },
 );
 
-test("a net hit ends the preview even when bounce is active", () => {
-  const shot = { ...flat, angle: 15, speed: 4, sidespin: 50 };
+test("a cord hit can return to the home half or fall on the far half", () => {
+  const shot = { ...flat, speed: 4, topspin: 5, angle: 17 };
   const path = traceFlight(shot, "air", true);
   expect(path.net).toBe(true);
-  expect(path.impact).toBeUndefined();
-  expect(path.end).toEqual(traceFlight(shot, "air").end);
+  expect(path.impact?.kind).toBe("cord");
+  expect(path.landing?.position.z).toBeLessThan(0);
+  expect(path.impact?.position).toEqual(traceFlight(shot, "air").end);
+  expect(shotResult(path)).toBe("Cord · in");
+  expect(shotResult(traceFlight({ ...shot, angle: 16, topspin: 0 }, "air", true))).toBe(
+    "Cord · short",
+  );
+});
+
+test(
+  "shot presets are reproducible launches and contact markers follow the simulated ball",
+  () => {
+    const outcomes = [];
+    for (const { launch } of shots) {
+      const path = traceFlight(launch, "air", true);
+      outcomes.push(shotResult(path));
+      const centre = new Vector3();
+      const rotation = new Quaternion();
+      for (const hit of path.contacts) {
+        sampleFlight(path, hit.time, centre, rotation);
+        expect(centre.distanceTo(hit.position)).toBeLessThan(1e-10);
+        expect(rotation.length()).toBeCloseTo(1, 10);
+      }
+      sampleFlight(path, path.duration, centre);
+      expect(centre.distanceTo(path.end)).toBeLessThan(1e-10);
+    }
+    expect(outcomes).toEqual([
+      "In",
+      "Net · short",
+      "Cord · in",
+      "Post · out",
+      "Edge · in",
+      "Out · side",
+      "Out · wide",
+      "Out · long",
+    ]);
+  },
+);
+
+test("a soft second graze settles on the cord without penetrating it", () => {
+  for (const [speed, angle, sidespin] of [[4, 15, -20], [4, 15, 40], [4, 16, -25]] as const) {
+    const shot = { ...flat, speed, angle, topspin: 20, sidespin };
+    const path = traceFlight(shot, "air", true);
+    expect(path.contacts.some((hit) => hit.kind === "cord")).toBe(true);
+    for (const { position: p } of path.samples) {
+      const distance = Math.hypot(p.z, Math.max(0, p.y - TABLE.height - TABLE.netHeight));
+      expect(distance).toBeGreaterThanOrEqual(BALL.radius - 1e-9);
+    }
+  }
+});
+
+test("the ball stays above the cord as it rolls into a post", () => {
+  const shot = {
+    ...flat,
+    origin: { x: 0.3, z: 1.15, heading: -0.279 },
+    speed: 4,
+    angle: 18,
+    topspin: 25,
+    sidespin: -5,
+  };
+  const path = traceFlight(shot, "air", true);
+  const post = path.contacts.find((hit) => hit.kind === "post");
+  if (!post)
+    throw new Error("Missing post contact");
+  const p = post.position;
+  expect(Math.hypot(p.z, p.y - TABLE.height - TABLE.netHeight)).toBeCloseTo(BALL.radius, 8);
 });

@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { BallState } from "@table-tennis/game";
 
+  import { shotResult, shots } from "./rendering/court/shots";
   import { launchLimits, traceFlight, type Launch } from "./rendering/court/trajectory";
   import type { FlightPreview } from "./rendering/court/flight";
 
   let { flight }: { flight: FlightPreview } = $props();
   let shot = $state(true);
+  let preset = $state(0);
   let angle = $state(20);
   let speed = $state(4.5);
   let height = $state(0.3);
@@ -19,11 +21,19 @@
   let time = $state(0);
   const launch = $derived<Launch>(
     shot
-      ? { kind: "shot", speed, angle, topspin: air ? topspin : 0, sidespin: air ? sidespin : 0 }
+      ? {
+        kind: "shot",
+        origin: shots.at(preset)?.launch.origin,
+        speed,
+        angle,
+        topspin: air ? topspin : 0,
+        sidespin: air ? sidespin : 0,
+      }
       : { kind: "drop", height },
   );
   const path = $derived(traceFlight(launch, air ? "air" : "gravity", bounce));
   const impact = $derived(path.impact);
+  const outcome = $derived(shotResult(path));
   const duration = $derived(path.duration);
   const reference = $derived.by(() => {
     if (!air)
@@ -35,12 +45,12 @@
     return traceFlight({ ...launch, topspin: 0, sidespin: 0 }, "air", bounce);
   });
   const result = $derived.by(() => {
-    if (!impact)
-      return "Net";
+    if (shot && outcome !== "In")
+      return outcome;
     if (!reference)
-      return "";
-    if (!reference.impact)
-      return "Clears net";
+      return shot ? outcome : "";
+    if (!impact || !reference.impact || reference.net)
+      return outcome;
     if (!shot)
       return "+" + Math.round(1000 * (impact.time - reference.impact.time)) + " ms";
     const cm = Math.round(impact.position.distanceTo(reference.impact.position) * 100);
@@ -71,6 +81,22 @@
     flight.seek(seconds);
   }
 
+  function chooseShot(index: number): void {
+    const example = shots.at(index);
+    if (!example)
+      return;
+    preset = index;
+    speed = example.launch.speed;
+    angle = example.launch.angle;
+    topspin = example.launch.topspin;
+    sidespin = example.launch.sidespin;
+    compare = index === 0 ? "flat" : "off";
+    air = true;
+    bounce = true;
+    playing = true;
+    flight.playing = true;
+  }
+
   $effect(() => {
     flight.launch(path, (seconds) => time = seconds);
   });
@@ -89,7 +115,20 @@
 <section aria-label="Ball flight">
   <div class="options">
     <div class="switch">
-      <button aria-pressed={shot} onclick={() => shot = true}>Shot</button>
+      {#if shot}
+        <select
+          aria-label="Shot preset"
+          title="Shot presets"
+          value={preset}
+          onchange={(event) => chooseShot(event.currentTarget.selectedIndex)}
+        >
+          {#each shots as example, index (example.name)}
+            <option value={index}>{example.name}</option>
+          {/each}
+        </select>
+      {:else}
+        <button onclick={() => shot = true}>Shot</button>
+      {/if}
       <button aria-pressed={!shot} onclick={() => shot = false}>Drop</button>
     </div>
     <button class="toggle" aria-pressed={air} onclick={() => air = !air}><span></span> Air</button>
@@ -107,7 +146,9 @@
         </button>
       {/if}
       <div class="compare">
-        <strong class={{ net: path.net }}>{result}</strong>
+        <strong class={{ net: path.net || !!path.miss, legal: outcome.endsWith("· in") }}
+          >{result}</strong
+        >
         {#if shot}
           <select aria-label="Reference path" bind:value={compare}>
             <option value="flat">vs No spin</option>
@@ -119,7 +160,7 @@
         {/if}
       </div>
     {:else}
-      <span class="baseline">Gravity only</span>
+      <span class="baseline">{shot ? outcome + " · " : ""}Gravity only</span>
     {/if}
   </div>
   <div class="settings">
@@ -172,7 +213,7 @@
     </button>
     <div class="readings">
       {#if !impact}
-        <span>No table contact</span>
+        <span>No contact</span>
       {:else if !bounce}
         <span>Stop at contact</span>
       {:else if shot}
@@ -288,6 +329,10 @@
     color: #ff9555;
   }
 
+  .legal {
+    color: #4effe3;
+  }
+
   .switch {
     gap: 0;
     padding: 0.2rem;
@@ -311,9 +356,13 @@
     background: #ffffff21;
   }
 
-  button[aria-pressed=true] {
+  .switch select, button[aria-pressed=true] {
     color: #162d49;
     background: white;
+  }
+
+  .switch select {
+    color-scheme: light;
   }
 
   label {
@@ -446,6 +495,14 @@
       flex-wrap: wrap;
     }
 
+    .switch select {
+      padding: 0 0.25rem;
+    }
+
+    .options {
+      column-gap: 0.3rem;
+    }
+
     label {
       flex-basis: 45%;
     }
@@ -486,6 +543,14 @@
 
     .impact .toggle {
       gap: 0.35rem;
+    }
+
+    .switch button, .clear, .toggle {
+      padding: 0 0.35rem;
+    }
+
+    .toggle {
+      gap: 0.25rem;
     }
 
     .options {

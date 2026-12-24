@@ -36,9 +36,8 @@ We have yet to calibrate them against a specific modern ball.
 
 ## 3.3 Table bounce
 
-[stepTableFlight](../../packages/game/src/bounce.ts) advances one 120 Hz tick.
-When the centre crosses 0.78 m on the way down, bisect the tick using the
-same flight model. Test the table bounds at that instant. Save both contact
+[stepCourtFlight](../../packages/game/src/bounce.ts) advances one 120 Hz tick.
+On the flat top the centre reaches 0.78 m at contact. Save both contact
 states, apply the impulse and simulate the remaining time. A hop that fits
 entirely in the remainder settles vertically to avoid repeated tiny impacts.
 
@@ -56,6 +55,31 @@ entirely in the remainder settles vertically to avoid repeated tiny impacts.
   friction coefficient approximates [plastic ball measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC5304273/).
   Both coefficients are estimates for this practice table.
 
+## 3.4 Net, edges and misses
+
+The [collision search](../../packages/game/src/collision.ts) checks the finite
+deck, net sheet and cylindrical posts. Find the earliest contact with the
+ball surface by bisecting the same flight model used for play. When both
+endpoints are clear, check the closest approach between them. Record the
+contact point, normal, time within the tick and both ball states. Repeat for
+the remaining time. Collapse tiny repeated contacts on one support and cap
+the solver at four impacts per tick.
+
+- Use the nearest point to distinguish the flat top, an upper edge or corner
+  and a vertical side. An upward edge normal can deflect the ball outwards.
+  The vertical side is outside the playing surface under
+  [ITTF §2.1.2](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=39).
+- A return can touch the net assembly and still land on the far half
+  ([ITTF §2.7.1](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=42)).
+  Use the contact normal and friction model with lower restitution for the
+  fabric (0.12), cord (0.36) and posts (0.60). These are gameplay estimates.
+  The [visible vibration](../../apps/web/src/rendering/court/net-motion.ts)
+  follows the impulse and playback time. It does not feed back into the solver.
+- Confirm a clean miss once the whole ball passes below the deck. Distinguish
+  wide and long shots. A side hit has its own outcome. These are trajectory
+  labels for a rally shot. Serve lets, point decisions, clamps and the floor
+  remain separate work.
+
 ## Review in the hall
 
 Open `/#flight`. The [preview](../../apps/web/src/rendering/court/trajectory.ts)
@@ -63,7 +87,8 @@ caches one run per path. Dots mark every second tick. Playback interpolates
 position and accumulated angle so a fast spin can exceed half a turn per
 tick without reversing on replay.
 
-- **Shot** uses a fixed cross-court direction. Angles are measured up from
+- **Shot** starts cross-court. The [examples](../../apps/web/src/rendering/court/shots.ts)
+  change the launch position, heading or controls. Angles are measured up from
   horizontal. The sliders use turns per second relative to the shot heading.
   Positive topspin bends the path down. Positive sidespin bends it right.
   Compare the white path with the mint reference at the same speed and angle.
@@ -71,17 +96,15 @@ tick without reversing on replay.
 - **Drop** measures the initial gap between the ball and the table. It starts
   at 30 cm for the bounce check. The comparison reports the difference in
   time to first contact. The peak comes from the highest replay sample after it.
-- **Impact** pauses on the exact landing sample. The rings and distance
-  comparison stay at the first landing. Changing the controls while paused
-  there follows that contact. The outgoing spin acts about its new world
-  axis from the orientation at impact.
+- **Impact** pauses on the first contact sample. The ring marks the first
+  table landing even when the ball clips the net on its way there. After
+  each contact the spin acts about its new world axis from the orientation
+  reached at impact.
 
 With **Bounce** enabled the replay ends at the next descent to table height
 or 40 cm past the far end, whichever comes first. Turning it off restores
-the first-contact cutoff. A [net hit](../../packages/game/src/net.ts) still
-ends playback, including a graze between samples. These launches stay
-between the sidelines. Net response, posts, edge deflections and point
-decisions remain separate steps.
+the first-contact cutoff. On a miss, follow the ball to 20 cm below the
+surface. All replays are limited to two seconds.
 
 ## Verification
 
@@ -89,9 +112,12 @@ The [simulation tests](../../packages/game/src/flight.test.ts) compare drops
 with analytical solutions and a mixed-spin shot with a 120 kHz midpoint
 reference. [Bounce tests](../../packages/game/src/bounce.test.ts) check the
 drop height, remaining tick time, friction, energy and table bounds.
+[Edge](../../packages/game/src/edge.test.ts) and [net](../../packages/game/src/net.test.ts)
+tests cover grazing, fast and successive contacts.
 [Clock tests](../../apps/web/src/fixed-step.test.ts) replay the
 same flight at 30–240 FPS. [Preview tests](../../apps/web/src/rendering/court/flight.test.ts)
 check launch direction, contact and rotation. Chrome covers
 [playback](../../tests/e2e/flight.e2e.toml),
-[spin comparisons](../../tests/e2e/spin.e2e.toml) and
-[impact inspection](../../tests/e2e/bounce.e2e.toml).
+[spin comparisons](../../tests/e2e/spin.e2e.toml),
+[impact inspection](../../tests/e2e/bounce.e2e.toml) and
+[shot outcomes](../../tests/e2e/contacts.e2e.toml).

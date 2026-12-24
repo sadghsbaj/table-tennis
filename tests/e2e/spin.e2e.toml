@@ -100,7 +100,7 @@ key = "Home"
 action = "expect"
 assert = "text"
 selector = ".compare strong"
-text = "Net"
+text = "Cord"
 
 [[steps]]
 action = "viewport"

@@ -1,5 +1,13 @@
 import { TABLE } from "@table-tennis/game";
-import { DoubleSide, Group, MeshStandardMaterial, RepeatWrapping } from "three";
+import {
+  BoxGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  RepeatWrapping,
+} from "three";
 
 import { box, cylinder, finish, paint, panel } from "./model";
 
@@ -12,8 +20,8 @@ function addTop(table: Group): void {
   const deck = box(
     table,
     finish(0x0d56ac, 0.86),
-    [width, 0.032, length],
-    [0, height - 0.016, 0],
+    [width, TABLE.thickness, length],
+    [0, height - TABLE.thickness / 2, 0],
     0.005,
   );
   deck.name = "Playing surface";
@@ -129,7 +137,7 @@ function stand(): Group {
 
 function net(): Group {
   const assembly = new Group();
-  const postX = width / 2 + 0.1525;
+  const postX = width / 2 + TABLE.netOverhang - TABLE.postRadius;
   const top = height + netHeight;
   const tape = finish(white);
   const clamp = finish(navy);
@@ -146,14 +154,24 @@ function net(): Group {
     side: DoubleSide,
     depthWrite: false,
   });
-  panel(assembly, fabric, postX * 2, netHeight, [0, height + netHeight / 2, 0]).name = "Net";
-  box(assembly, tape, [postX * 2, 0.016, 0.006], [0, top - 0.008, 0], 0.002);
+  const mesh = new Mesh(new PlaneGeometry(postX * 2, netHeight, 72, 10), fabric);
+  mesh.name = "Net";
+  mesh.position.y = height + netHeight / 2;
+  mesh.receiveShadow = true;
+  const band = new Mesh(new BoxGeometry((postX - TABLE.postRadius) * 2, 0.016, 0.006, 72), tape);
+  band.name = "Net tape";
+  band.position.y = top - 0.008;
+  band.castShadow = true;
+  band.receiveShadow = true;
+  assembly.add(mesh, band);
   box(assembly, clamp, [postX * 2, 0.004, 0.003], [0, height + 0.003, 0]);
   const post = new Group();
   box(post, clamp, [0.204, 0.034, 0.055], [-0.08, -0.038, 0], 0.006);
   box(post, clamp, [0.035, 0.069, 0.055], [-0.133, -0.02, 0], 0.005);
-  cylinder(post, clamp, 0.014, netHeight + 0.027, [0, netHeight / 2 - 0.0135, 0]);
-  cylinder(post, finish(orange), 0.016, 0.017, [0, netHeight + 0.002, 0]);
+  const cap = 0.017;
+  const shaft = netHeight - cap;
+  cylinder(post, clamp, TABLE.postRadius, shaft + 0.027, [0, (shaft - 0.027) / 2, 0]);
+  cylinder(post, finish(orange), TABLE.postRadius, cap, [0, shaft + cap / 2, 0]);
   box(post, tape, [0.012, netHeight, 0.005], [-0.019, netHeight / 2, 0]);
   for (const side of [-1, 1]) {
     const copy = post.clone();

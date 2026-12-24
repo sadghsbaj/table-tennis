@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 import {
   BALL,
   SIMULATION_HZ,
+  stepCourtFlight,
   stepFreeFlight,
-  stepTableFlight,
   TABLE,
   type BallState,
 } from "./index";
@@ -25,7 +25,7 @@ test("a 30 cm drop in air rebounds to about 23 cm", () => {
   let bounces = 0;
   let peak = 0;
   for (let i = 0; i < SIMULATION_HZ * 0.65; i++) {
-    if (stepTableFlight(ball))
+    if (stepCourtFlight(ball).at(0))
       bounces++;
     expect(ball.position.y).toBeGreaterThanOrEqual(height);
     if (bounces)
@@ -41,7 +41,7 @@ test("a fast impact splits the tick and advances the rest at the new velocity", 
   const time = 0.003;
   const remaining = 1 / SIMULATION_HZ - time;
   ball.position.y += 14 * time + 4.905 * time ** 2;
-  const hit = stepTableFlight(ball, "gravity");
+  const hit = stepCourtFlight(ball, "gravity").at(0);
   if (!hit)
     throw new Error("Missing table contact");
   expect(hit.time).toBeCloseTo(time, 9);
@@ -52,14 +52,14 @@ test("a fast impact splits the tick and advances the rest at the new velocity", 
   expect(hit.outgoing.velocity.y).toBeCloseTo(launch, 8);
   expect(ball.position.y).toBeCloseTo(height + launch * remaining - 4.905 * remaining ** 2, 8);
   expect(ball.position.z).toBeCloseTo(-0.5 - time * 3 - remaining * 1.8, 8);
-  expect(stepTableFlight(ball, "gravity")).toBeUndefined();
+  expect(stepCourtFlight(ball, "gravity").at(0)).toBeUndefined();
   expect(hit.outgoing.position.y).toBe(height);
 });
 
 test("friction reaches rolling contact without reversing slip", () => {
   const ball = shot(0.6, -2, -0.8);
   ball.angularVelocity.y = 80;
-  const hit = stepTableFlight(ball, "gravity");
+  const hit = stepCourtFlight(ball, "gravity").at(0);
   expect(hit?.time).toBe(0);
   expect(ball.velocity.x).toBeCloseTo(0.36, 12);
   expect(ball.velocity.z).toBeCloseTo(-0.48, 12);
@@ -70,7 +70,7 @@ test("friction reaches rolling contact without reversing slip", () => {
 
 test("a sliding contact shares one friction budget between both axes", () => {
   const ball = shot(3, -1, -4);
-  stepTableFlight(ball, "gravity");
+  stepCourtFlight(ball, "gravity").at(0);
   const limit = 0.25 * 1.909;
   expect(ball.velocity.x).toBeCloseTo(3 - 0.6 * limit, 12);
   expect(ball.velocity.z).toBeCloseTo(-4 + 0.8 * limit, 12);
@@ -94,7 +94,7 @@ test(
       const ball = shot(0, -4, -3);
       ball.angularVelocity.x = spin;
       const before = energy(ball);
-      const hit = stepTableFlight(ball);
+      const hit = stepCourtFlight(ball).at(0);
       if (!hit)
         throw new Error("Missing table contact");
       expect(energy(hit.outgoing)).toBeLessThan(before);
@@ -111,29 +111,29 @@ test("only the top face at the instant of crossing can cause a bounce", () => {
   const edge = shot(10, -2, 0);
   edge.position.x = TABLE.width / 2 - 0.02;
   edge.position.y += 0.002;
-  expect(stepTableFlight(edge, "gravity")).toBeDefined();
+  expect(stepCourtFlight(edge, "gravity").at(0)).toBeDefined();
   expect(edge.position.x).toBeGreaterThan(TABLE.width / 2);
 
   const wide = shot(10, -2, 0);
   wide.position.x = TABLE.width / 2 - 0.01;
   wide.position.y += 0.01;
   const long = shot();
-  long.position.z = -TABLE.length / 2 - 0.001;
+  long.position.z = -TABLE.length / 2 - 0.03;
   const below = shot(0, 3);
   below.position.y -= 0.005;
   for (const ball of [wide, long, below, shot(0, 2)]) {
     const free = structuredClone(ball);
     stepFreeFlight(free);
-    expect(stepTableFlight(ball)).toBeUndefined();
+    expect(stepCourtFlight(ball).at(0)).toBeUndefined();
     expect(ball).toEqual(free);
   }
 });
 
 test("small hops settle without sinking or emitting repeated contacts at rest", () => {
   const ball = shot(0, -0.01, 0);
-  expect(stepTableFlight(ball)).toBeDefined();
+  expect(stepCourtFlight(ball).at(0)).toBeDefined();
   for (let i = 0; i < SIMULATION_HZ; i++) {
-    expect(stepTableFlight(ball)).toBeUndefined();
+    expect(stepCourtFlight(ball).at(0)).toBeUndefined();
     expect(ball.position.y).toBe(height);
     expect(ball.velocity.y).toBe(0);
   }
