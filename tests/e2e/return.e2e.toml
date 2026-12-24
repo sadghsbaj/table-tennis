@@ -148,11 +148,32 @@ text = "35 cm past net"
 action = "screenshot"
 out = "deep-stance.png"
 
+# A fast topspin drive can still land on the table.
+[[steps]]
+action = "eval"
+expr = "play(140, 2010); true"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output[aria-label='Last shot'] span:first-of-type"
+text = "12.1 m/s"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output .result"
+text = "129 cm past net"
+
+[[steps]]
+action = "screenshot"
+out = "drive.png"
+
 # This faster ball has already passed the far edge and fallen below the
 # surface. The ball must stay hidden behind the playing surface.
 [[steps]]
 action = "eval"
-expr = "play(140, 2010); true"
+expr = "play(170, 2010); true"
 
 [[steps]]
 action = "expect"
@@ -163,7 +184,7 @@ expr = "window.sampled && !window.throughTable"
 action = "expect"
 assert = "text"
 selector = "output[aria-label='Last shot'] span:first-of-type"
-text = "9.5 m/s"
+text = "14.1 m/s"
 
 [[steps]]
 action = "expect"

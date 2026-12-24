@@ -34,6 +34,7 @@ export interface PaddleState {
   turn: number;
   turnSpeed: number;
   lean: { lateral: number; forward: number };
+  driveLift: number;
   intent: { lateral: number; forward: number };
   recentPush: [number, number, number];
   recentSweep: [number, number, number];
@@ -115,6 +116,7 @@ export function createPaddle(): PaddleState {
     turn: 0,
     turnSpeed: 0,
     lean,
+    driveLift: 0,
     intent: { lateral: 0, forward: 0 },
     recentPush: [0, 0, 0],
     recentSweep: [0, 0, 0],
@@ -181,9 +183,28 @@ function pushTravel(history: PaddleState["recentPush"], motion: number): number 
     return motion;
   }
   const speed = smooth(history, motion) * SIMULATION_HZ;
-  // Follow delicate touches one-to-one. Above about 1 m/s, add pace
-  // gradually so a firmer wrist can play deeper without an abrupt jump.
-  return Math.min(speed, 0.84 + 0.17 * speed) / SIMULATION_HZ;
+  // Keep the fine control of a push. A fast flick uses more of the
+  // remaining arm travel. Both transitions are continuous.
+  const push = Math.min(speed, 0.84 + 0.17 * speed);
+  return (push + 0.2 * Math.max(0, speed - 7)) / SIMULATION_HZ;
+}
+
+// Brush up and close the face on a fast drive. Use the actual movement
+// of the blade after filtering and reach limits, excluding footsteps.
+function drive(state: PaddleState, speed: number, depth: number): void {
+  const effort = Math.max(0, speed - 2);
+  const amount = Math.min(1, effort / 3.35);
+  const { pose } = state;
+  const forward = REST.z - pose.position.z;
+  // Leave the face more open behind the end line for a falling ball.
+  const pitch = -0.22 - 0.14 * forward + depth * (depth > 0 ? 0.35 : 0.07);
+  pose.pitch += (pitch - pose.pitch) * amount * (2 - amount);
+
+  // Keep the swing low over the deck. Carry the rise through contact
+  // and let it decay again as the hand slows down.
+  const rise = effort * Math.max(0, 0.3 + 0.8 * Math.min(0, depth));
+  state.driveLift = Math.min(0.10, state.driveLift * 0.90 + rise / SIMULATION_HZ);
+  pose.position.y += state.driveLift;
 }
 
 // Measure mouse travel in metres before the reach limit can turn sideways
@@ -290,4 +311,9 @@ export function stepPaddle(
   if (state.turn === 0 || state.turn === 1)
     state.turnSpeed = 0;
   state.pose = pose(x, z, state.turn, lean, player);
+  drive(
+    state,
+    (from.z - z) * SIMULATION_HZ,
+    player ? Math.abs(player.position.z) - READY_DEPTH : 0,
+  );
 }

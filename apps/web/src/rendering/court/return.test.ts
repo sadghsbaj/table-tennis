@@ -166,8 +166,8 @@ test("the same feed can fall short, catch the net, land deeper or go long", () =
   expect(replay(120, 4).contacts.at(2)?.point.z).toBeGreaterThan(0);
   expect(replay(120, 6).contacts.at(2)?.kind).toBe("net");
   expect(replay(120, 8).contacts.at(2)?.point.z).toBeCloseTo(-0.23, 2);
-  expect(replay(120, 68).contacts.at(2)?.point.z).toBeCloseTo(-1.02, 2);
-  const long = replay(120, 140);
+  expect(replay(120, 68).contacts.at(2)?.point.z).toBeCloseTo(-0.90, 2);
+  const long = replay(120, 170);
   expect(long.contacts.map((hit) => hit.kind)).toEqual(["table", "paddle"]);
   expect(long.position.z).toBeLessThan(-1.37);
   expect(long.position.y).toBeLessThan(0.76);
@@ -178,7 +178,7 @@ test(
   () => {
     for (const side of ["forehand", "backhand"] as const) {
       let depth = 0;
-      for (let push = 8; push <= 100; push++) {
+      for (let push = 8; push <= 145; push += push < 100 ? 1 : 5) {
         const { contacts } = replay(120, push, side);
         const landing = contacts.at(2);
         if (landing?.kind !== "table")
@@ -190,6 +190,28 @@ test(
     }
   },
 );
+
+test("a fast flick lifts the rubber and drives a topspin ball inside the end line", () => {
+  for (const face of ["forehand", "backhand"] as const) {
+    const reference = replay(120, 140, face);
+    const hit = reference.contacts.at(1);
+    if (hit?.kind !== "paddle")
+      throw new Error("Missing drive");
+    expect(hit.rim).toBe(false);
+    expect(hit.surfaceVelocity.y).toBeGreaterThan(2);
+    expect(hit.outgoing.angularVelocity.x).toBeLessThan(-95);
+    expect(hit.outgoing.velocity.z).toBeLessThan(-12);
+    expect(reference.contacts.at(2)?.kind).toBe("table");
+    expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-1.29, 2);
+    for (const fps of [30, 60, 144, 240])
+      expect(replay(fps, 140, face)).toEqual(reference);
+    for (const packet of [2, 3]) {
+      const landing = replay(120, 140, face, 0, packet).contacts.at(2);
+      expect(landing?.kind).toBe("table");
+      expect(landing?.point.z).toBeCloseTo(-1.29, 1);
+    }
+  }
+});
 
 test("accelerating then easing off preserves short, medium and deep placement", () => {
   function depth(start: number, peak: number): number {
