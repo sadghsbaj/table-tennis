@@ -1,0 +1,122 @@
+name = "Watch, pause and restart the central feed"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "click"
+selector = "a[href='#machine']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Ball machine practice'][data-engine]"
+
+# Watch the lane below the net. Pause on the first frame with an orange ball.
+[[steps]]
+action = "eval"
+expr = """
+const court = document.querySelector("canvas");
+const strip = document.createElement("canvas");
+strip.width = 16;
+strip.height = 140;
+const brush = strip.getContext("2d", { willReadFrequently: true });
+let attempts = 0;
+requestAnimationFrame(function watch() {
+  brush.drawImage(court, 0, 0, court.width, court.height, -632, -335, 1280, 720);
+  const pixels = brush.getImageData(0, 0, 16, 140).data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] > 220 && pixels[i+1] < 175 && pixels[i+2] < 80) {
+      document.querySelector("button.play").click();
+      return;
+    }
+  }
+  if (++attempts < 1200) requestAnimationFrame(watch);
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "button.play"
+text = "Resume"
+
+[[steps]]
+action = "screenshot"
+out = "incoming.png"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "button.play"
+text = "Pause"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".count"
+text = "Ball 02"
+
+[[steps]]
+action = "click"
+selector = "text=Pause"
+
+[[steps]]
+action = "press"
+key = "r"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".count"
+text = "Ball 01"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "button.play"
+text = "Pause"
+
+[[steps]]
+action = "viewport"
+width = 320
+height = 568
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "click"
+selector = "text=Restart"
+
+[[steps]]
+action = "click"
+selector = "a[href='#court']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "a[href='#machine']"
+
+[[steps]]
+action = "viewport"
+width = 545
+height = 480
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

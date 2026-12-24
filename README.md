@@ -5,6 +5,16 @@ opens in an inspection view. Drag to orbit, scroll or pinch to zoom, and use
 **Reset** to return to the starting angle. The paddle and ball on the table
 are stationary props for scale. Rallies come later.
 
+## Try the ball machine
+
+Open **Ball machine** or go to `/#machine`. Watch the three lights on the
+launcher. Every 2.25 seconds it sends the same slow ball down the centre.
+Use **Space** to pause or resume and **R** to restart from ball 01.
+
+The [first drill](specs/plans/006-one-return.md) tests the fixed home camera
+and incoming pace. Watch the bounce and decide when you would block the ball.
+Paddle contact comes next.
+
 ## Inspect ball flight
 
 Open **Ball flight** or go to `/#flight`. White dots trace your shot at equal

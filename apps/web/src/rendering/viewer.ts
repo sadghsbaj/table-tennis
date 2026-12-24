@@ -13,18 +13,22 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { FrameMeter } from "../frame-rate";
 
 import { createStudio, type Studio } from "./character/studio";
+import { createCourtBall } from "./court/ball";
 import { createEquipment } from "./court/equipment";
 import { createFlightPreview, type FlightPreview } from "./court/flight";
 import { createHall } from "./court/hall";
+import { createLauncher } from "./court/launcher";
 import { disposeModel } from "./court/model";
+import { createPractice, type Practice } from "./court/practice";
 import { createTable } from "./court/table";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
 
-export type ViewMode = "court" | "character" | "flight";
+export type ViewMode = "court" | "character" | "flight" | "machine";
 
 export interface SceneViewer {
   flight?: FlightPreview;
+  practice?: Practice;
   pose(stance: Stance): void;
   skeleton(visible: boolean): void;
   focus(): void;
@@ -45,11 +49,16 @@ function sunlight(): DirectionalLight {
   return sun;
 }
 
-function setupOrbit(
+function setupCamera(
   camera: PerspectiveCamera,
   canvas: HTMLCanvasElement,
   mode: ViewMode,
-): OrbitControls {
+): OrbitControls | undefined {
+  if (mode === "machine") {
+    camera.position.set(0, 1.82, 3.1);
+    camera.rotation.x = -0.365;
+    return;
+  }
   const orbit = new OrbitControls(camera, canvas);
   const character = mode === "character";
   if (character) {
@@ -87,13 +96,42 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
   return Math.max(0.34, 0.2 / available, 0.61 * height / width);
 }
 
+function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
+  if (mode === "machine") {
+    // Fit the near corners horizontally and leave a clear lane above the controls.
+    return Math.max(0.331, 0.432 / camera.aspect, 0.215 / Math.max(0.4, 1 - 144 / height));
+  }
+  if (mode === "flight")
+    return frameFlight(camera, width, height);
+  if (mode === "character") {
+    const controlsHeight = width <= 900 ? 260 : 175;
+    const available = Math.max(0.45, 1 - controlsHeight / height);
+    return Math.max(0.215 / available, 0.125 / camera.aspect);
+  }
+  return Math.max(0.39, 0.54 / camera.aspect);
+}
+
+function setupPractice(scene: Scene, onFeed: (feed: number) => void): Practice {
+  const signal = createLauncher(scene);
+  const showBall = createCourtBall(scene);
+  let currentFeed = 0;
+  return createPractice((path, time, ready, feed) => {
+    signal(ready);
+    showBall(path, time);
+    if (currentFeed !== feed) {
+      currentFeed = feed;
+      onFeed(feed);
+    }
+  });
+}
+
 export function mountViewer(
   canvas: HTMLCanvasElement,
   meter: FrameMeter,
   mode: ViewMode,
+  onFeed: (feed: number) => void,
 ): SceneViewer | null {
   const character = mode === "character";
-  const showFlight = mode === "flight";
   const context = canvas.getContext("webgl2", { antialias: true, alpha: character });
   if (!context)
     return null;
@@ -104,10 +142,11 @@ export function mountViewer(
   const scene = new Scene();
   const sun = sunlight();
   const camera = new PerspectiveCamera(45, 1, 0.025, 24);
-  const orbit = setupOrbit(camera, canvas, mode);
+  const orbit = setupCamera(camera, canvas, mode);
 
   let studio: Studio | undefined;
   let flight: FlightPreview | undefined;
+  let practice: Practice | undefined;
   let previous: number | undefined;
   let focused = false;
   let frame: number | undefined;
@@ -119,10 +158,12 @@ export function mountViewer(
       cancelAnimationFrame(frame);
     frame = undefined;
     previous = undefined;
+    practice?.suspend();
     meter.reset();
   }
 
   function draw(timestamp: number): void {
+    practice?.advance(timestamp);
     if (flight && previous !== undefined)
       flight.advance(Math.min(0.1, (timestamp - previous) / 1000));
     previous = timestamp;
@@ -141,14 +182,7 @@ export function mountViewer(
       return;
     }
     camera.aspect = size.aspect;
-    // Keep room for the full length when the phone is held upright.
-    const controlsHeight = width <= 900 ? 260 : 175;
-    const available = Math.max(0.45, 1 - controlsHeight / height);
-    const tangent = showFlight
-      ? frameFlight(camera, width, height)
-      : character
-        ? Math.max(0.215 / available, 0.125 / size.aspect)
-        : Math.max(0.39, 0.54 / size.aspect);
+    const tangent = framing(camera, width, height, mode);
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent));
     camera.updateProjectionMatrix();
     renderer.setSize(size.width, size.height, false);
@@ -168,7 +202,7 @@ export function mountViewer(
     pause();
     observer.disconnect();
     canvas.removeEventListener("webglcontextlost", pause);
-    orbit.dispose();
+    orbit?.dispose();
     canvas.removeEventListener("webglcontextrestored", restore);
     document.removeEventListener("visibilitychange", resize);
     window.removeEventListener("resize", resize);
@@ -186,7 +220,9 @@ export function mountViewer(
       scene.add(new HemisphereLight(0xe5f2ff, 0xffdebc, 1.94));
       scene.add(createHall());
       scene.add(createTable());
-      if (showFlight)
+      if (mode === "machine")
+        practice = setupPractice(scene, onFeed);
+      else if (mode === "flight")
         flight = createFlightPreview(scene);
       else
         scene.add(createEquipment());
@@ -199,9 +235,10 @@ export function mountViewer(
     restore();
     return {
       flight,
+      practice,
       pose(stance) {
         studio?.pose(stance);
-        if (studio && focused) {
+        if (studio && focused && orbit) {
           const offset = studio.focus().sub(orbit.target);
           camera.position.add(offset);
           orbit.target.add(offset);
@@ -211,11 +248,13 @@ export function mountViewer(
       },
       skeleton: (visible) => studio?.skeleton(visible),
       overhead() {
+        if (!orbit)
+          return;
         camera.position.set(0.1, 4.25, 0);
         orbit.update();
       },
       focus() {
-        if (!studio)
+        if (!studio || !orbit)
           return;
         focused = true;
         orbit.target.copy(studio.focus());
@@ -225,7 +264,7 @@ export function mountViewer(
       },
       reset() {
         focused = false;
-        orbit.reset();
+        orbit?.reset();
       },
       dispose,
     };

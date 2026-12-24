@@ -8,7 +8,12 @@
 
   let { mode }: { mode: ViewMode } = $props();
   const character = $derived(mode === "character");
-  const title = $derived(mode === "flight" ? "Ball flight" : "Table Tennis");
+  const machine = $derived(mode === "machine");
+  const title = $derived(
+    machine ? "Ball machine" : mode === "flight" ? "Ball flight" : "Table Tennis",
+  );
+  let feed = $state(1);
+  let paused = $state(false);
   let skeleton = $state(false);
   let ready = $state(true);
   let canvas: HTMLCanvasElement;
@@ -26,9 +31,29 @@
     });
   }
 
+  function togglePractice(): void {
+    paused = !paused;
+    viewer?.practice?.setPaused(paused);
+  }
+
+  function restartPractice(): void {
+    paused = false;
+    viewer?.practice?.restart();
+  }
+
+  function shortcut(event: KeyboardEvent): void {
+    if (!viewer?.practice || event.altKey || event.ctrlKey || event.metaKey || event.repeat)
+      return;
+    if (event.code === "Space") {
+      event.preventDefault();
+      togglePractice();
+    } else if (event.code === "KeyR")
+      restartPractice();
+  }
+
   onMount(() => {
     try {
-      viewer = mountViewer(canvas, meter, mode);
+      viewer = mountViewer(canvas, meter, mode, (next) => feed = next);
       if (!viewer)
         message = "Preview unavailable. This browser needs WebGL 2.";
     } catch (error) {
@@ -40,15 +65,16 @@
 </script>
 
 <svelte:document onfullscreenchange={() => fullscreen = !!document.fullscreenElement} />
+<svelte:window onkeydown={shortcut} />
 
 <FpsOverlay bind:this={meter} />
-<main class={["court", { character }]}>
+<main class={["court", { character, machine }]}>
   <canvas
     bind:this={canvas}
     hidden={!!message}
-    aria-label={character ? "Player model" : "Table tennis court"}
+    aria-label={character ? "Player model" : machine ? "Ball machine practice" : "Table tennis court"}
   ></canvas>
-  <header class={{ flight: mode === "flight" }}>
+  <header class={{ flight: mode === "flight", home: mode === "court" }}>
     <h1 class="glass" aria-label={title}>
       <svg viewBox="0 0 42 38" aria-hidden="true">
         <path d="M3 32 14 21l5 5L8 37z" fill="#192e47" />
@@ -59,6 +85,13 @@
       <span class="title">{title}</span>
     </h1>
     {#if mode === "court"}
+      <a class="glass practice" href="#machine" aria-label="Ball machine" title="Ball machine">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 13h16v7H4zM3 8h18l-3 5H6zM7 5V4m5 1V3m5 2V4" />
+          <circle cx="12" cy="16.5" r="1.5" />
+        </svg>
+        <span>Ball machine</span>
+      </a>
       <a class="glass" href="#flight" aria-label="Ball flight">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M2 17Q9 -3 18 10" stroke-dasharray="2 3" />
@@ -75,7 +108,11 @@
         <span class="test-label">Review</span>
       </a>
     {/if}
-    <a class="glass" href={mode === "court" ? "#character" : "#court"}>
+    <a
+      class="glass"
+      href={mode === "court" ? "#character" : "#court"}
+      aria-label={mode === "court" ? "Character" : "Court"}
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         {#if mode !== "court"}
           <path d="M3 19V5h18v14zM12 5v14M3 12h18" />
@@ -84,7 +121,7 @@
           <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" />
         {/if}
       </svg>
-      {mode === "court" ? "Character" : "Court"}
+      <span>{mode === "court" ? "Character" : "Court"}</span>
     </a>
     {#if mode === "flight"}
       <button class="glass" aria-label="Top view" onclick={() => viewer?.overhead()}>
@@ -99,7 +136,7 @@
         </svg>
         <span class="test-label">Reset view</span>
       </button>
-    {:else}
+    {:else if !machine}
       <a class="glass" href="#controls" aria-label="Paddle test">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect x="5" y="2" width="14" height="20" rx="7" />
@@ -126,6 +163,31 @@
   </header>
   {#if message}
     <p role="status">{message}</p>
+  {:else if machine}
+    <footer class="drill">
+      <span class="count">Ball {String(feed).padStart(2, "0")}</span>
+      <button
+        class="play"
+        aria-keyshortcuts="Space"
+        title="Pause or resume (Space)"
+        onclick={togglePractice}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {#if paused}
+            <path d="M6 4v16l13-8z" />
+          {:else}
+            <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+          {/if}
+        </svg>
+        {paused ? "Resume" : "Pause"}
+      </button>
+      <button aria-keyshortcuts="r" title="Restart (R)" onclick={restartPractice}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
+        </svg>
+        Restart
+      </button>
+    </footer>
   {:else if mode === "flight"}
     {#if viewer?.flight}
       <FlightControls flight={viewer.flight} />
@@ -228,8 +290,23 @@
     }
   }
 
+  @media (max-width: 60rem) {
+    .home a:not(.practice) span {
+      display: none;
+    }
+  }
+
+  @media (max-width: 42rem) {
+    .home .title {
+      display: none;
+    }
+    .home a.glass {
+      padding: 0 0.7rem;
+    }
+  }
+
   @media (max-width: 28rem) {
-    .title {
+    .court:not(.machine) .title, .practice span {
       display: none;
     }
   }
@@ -244,6 +321,10 @@
 
   canvas:active {
     cursor: grabbing;
+  }
+
+  .machine canvas {
+    cursor: default;
   }
 
   header, h1, a, button, footer, footer > span {
@@ -301,6 +382,16 @@
     background: white;
   }
 
+  .practice {
+    border-color: #ffffff55;
+    color: white;
+    background: #12263de8;
+  }
+
+  .practice:hover {
+    background: #162d49;
+  }
+
   svg:not(h1 svg) {
     width: 1.22rem;
     fill: none;
@@ -336,6 +427,42 @@
 
   footer button:hover {
     background: #ffffff38;
+  }
+
+  .drill {
+    gap: 0.45rem;
+  }
+
+  .count {
+    margin-right: 0.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .count::before {
+    content: "";
+    width: 0.78rem;
+    height: 0.78rem;
+    border: 2px solid #fff4d8;
+    border-radius: 50%;
+    background: #ff752e;
+  }
+
+  .play {
+    box-sizing: border-box;
+    width: 7rem;
+    padding: 0;
+    color: #112d42;
+    background: #7ef1d8;
+  }
+
+  .play:hover {
+    background: #a4ffea;
+  }
+
+  .drill .play svg {
+    fill: currentColor;
+    stroke: none;
   }
 
   .touch {
@@ -377,6 +504,13 @@
     }
     footer > span svg {
       display: none;
+    }
+    .play {
+      width: 5.85rem;
+      padding: 0;
+    }
+    .count {
+      margin-right: 0.15rem;
     }
   }
 

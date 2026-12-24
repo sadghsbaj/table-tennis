@@ -3,6 +3,7 @@
   import Viewer from "./Viewer.svelte";
 
   let route = $state(location.hash);
+  const scene = $derived(route.slice(1));
 </script>
 
 <svelte:window onhashchange={() => route = location.hash} />
@@ -12,7 +13,7 @@
 {:else}
   {#key route}
     <Viewer
-      mode={route === "#character" ? "character" : route === "#flight" ? "flight" : "court"}
+      mode={scene === "character" || scene === "flight" || scene === "machine" ? scene : "court"}
     />
   {/key}
 {/if}
