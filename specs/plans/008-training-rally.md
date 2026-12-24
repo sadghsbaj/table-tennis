@@ -35,5 +35,8 @@ the wider replies for at least 15 legal returns in 30 seconds. Replay
 identical inputs at 30, 60, 144 and 240 render FPS and compare positions
 and counts. Check pause, release, misses and the next feed in the browser.
 
+The [control review](../reviews/2026-12-24-rally-feel.md) records the inputs
+and results for recovery, moving shots and early contact near the table.
+
 This drill uses paddles and a practice feed. Match serves, scoring,
 opponent difficulty and character animation remain separate steps.
