@@ -46,6 +46,7 @@ type Draw = (
 ) => void;
 
 export type DrawPlayer = (x: number, z: number, manual: boolean, facing: number) => void;
+export type DrawPartner = (...args: [...Parameters<DrawPaddle>, Training, number]) => void;
 
 function practicePlayer(): PlayerState {
   const seat = createGameState("singles").home[0];
@@ -60,7 +61,7 @@ export function createPractice(
   drawPaddle?: DrawPaddle,
   drawPlayer?: DrawPlayer,
   controls: RallyControls = { block: true },
-  drawPartner?: DrawPaddle,
+  drawPartner?: DrawPartner,
 ): Practice {
   const log = new PracticeLog();
   let alternate = false;
@@ -170,10 +171,10 @@ export function createPractice(
 
   function display(alpha: number): void {
     displayPlayer(alpha);
+    const age = machine.age - 1 + alpha;
     // Rehearsal has its own clock. Only the ball clock can move the partner.
     if (training && previousPartner)
-      drawPartner?.(previousPartner, training.partner, alpha);
-    const age = machine.age - 1 + alpha;
+      drawPartner?.(previousPartner, training.partner, alpha, training, age);
     const ready = age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
     const time = (training ? age : Math.max(0, age)) / SIMULATION_HZ;
     draw(track, time, ready, machine.feed, log, training);

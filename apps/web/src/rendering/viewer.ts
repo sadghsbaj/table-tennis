@@ -25,6 +25,7 @@ import { createPracticePaddle } from "./court/paddle";
 import { createPractice, type DrawPlayer, type Practice } from "./court/practice";
 import { returnResult } from "./court/shots";
 import { createTable } from "./court/table";
+import { createPartner } from "./partner/partner";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
 
@@ -101,7 +102,8 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
   if (mode === "machine" || mode === "rally") {
     // At full reach the rubber extends 0.37 units down per unit of depth.
     // Leave a little extra for the grip and a strip for the control bar.
-    const lift = 20;
+    // Give the partner headroom while keeping the near grip above the HUD.
+    const lift = mode === "rally" ? 20 - 0.037 * height : 20;
     const controls = 62;
     camera.setViewOffset(width, height, 0, lift, width, height);
     const available = Math.max(0.5, 1 - 2 * (controls - lift) / height);
@@ -152,7 +154,7 @@ function setupPractice(
   const signal = rally ? undefined : createLauncher(scene);
   const showBall = createCourtBall(scene);
   const showNet = createNetMotion(scene);
-  const partner = rally ? createPracticePaddle(scene, true) : undefined;
+  const partner = rally ? createPartner(scene) : undefined;
   let currentFeed = 0;
   let last: PracticeHit | undefined;
   let result = "";
@@ -265,6 +267,7 @@ export function mountViewer(
     document.removeEventListener("visibilitychange", resize);
     window.removeEventListener("resize", resize);
     disposeModel(scene);
+    scene.clear();
     sun.shadow.dispose();
     renderer.dispose();
   }

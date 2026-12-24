@@ -61,10 +61,40 @@ requestAnimationFrame(() => {
   window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyR"}));
   move(1, 0, 110);
   for (let k = 165; k < 189; k++) move(k, k >= 171 && k < 180 ? 16 : 0, -32);
-  requestAnimationFrame(() => window.target = 2500);
+  requestAnimationFrame(() => window.target = 2228);
+});
+// Sample the navy jersey above the far right corner through the actual
+// WebGL canvas. The hall and a floating paddle alone cannot fill the patch.
+const patch = document.createElement("canvas");
+patch.width = 64;
+patch.height = 30;
+const context = patch.getContext("2d", {willReadFrequently:true});
+requestAnimationFrame(function checkPartner() {
+  if (elapsed < 2228) return requestAnimationFrame(checkPartner);
+  context.drawImage(court, -725, -122, 1280, 720);
+  const pixels = context.getImageData(0,0,64,30).data;
+  let navy = 0;
+  for (let i=0; i<pixels.length; i+=4) {
+    if (pixels[i]<80 && pixels[i+1]<100 && pixels[i+2]>pixels[i]+12) navy++;
+  }
+  if (navy < 850) return requestAnimationFrame(checkPartner);
+  window.partnerVisible = true;
 });
 true
 """
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.partnerVisible === true"
+
+[[steps]]
+action = "screenshot"
+out = "partner-return.png"
+
+[[steps]]
+action = "eval"
+expr = "window.target = 2500; true"
 
 [[steps]]
 action = "expect"
