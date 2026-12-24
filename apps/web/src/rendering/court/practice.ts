@@ -9,6 +9,7 @@ import {
   stepRallyHand,
   stepTraining,
   stepTrainingHand,
+  type CourtContact,
   type PlayerState,
   type RallyControls,
   type Training,
@@ -21,9 +22,12 @@ import { PracticeLog } from "./practice-log";
 import { recordFlight, type FlightPath } from "./trajectory";
 import type { DrawPaddle } from "./paddle";
 
+export type PracticeImpact = CourtContact | "feed";
+type ImpactListener = (hit: PracticeImpact, listenerX: number) => void;
 type PracticeInput = Pick<Controls, "step" | "skipTo" | "reset">;
 
 export interface Practice {
+  setImpactListener(listener: ImpactListener | undefined): void;
   setInput(input: PracticeInput | undefined): void;
   advance(timestamp: number): void;
   suspend(): void;
@@ -64,6 +68,7 @@ export function createPractice(
   const previousFeet = { ...player.position };
   let previousYaw = player.yaw;
   let input: PracticeInput | undefined;
+  let onImpact: ImpactListener | undefined;
   let hand = createRallyHand(player);
   let current = hand.blade;
   let previous = current;
@@ -103,22 +108,36 @@ export function createPractice(
     move(endMs);
     const feed = machine.feed;
     const outgoing = machine.struck;
+    const live = !training?.outcome;
     const sweep = { from: previous, to: current };
     const hits = training
       ? stepTraining(training, sweep)
       : stepBallMachine(machine, sweep, alternate);
+    if (feed !== machine.feed)
+      track = recordFlight(machine.ball);
+    recordImpacts(hits, live);
+    if (training?.age === 0)
+      onImpact?.("feed", player.position.x);
     if (training)
       log.result(training.outcome ?? (training.struck && training.bounced ? "In" : ""));
     if (feed !== machine.feed || outgoing && !machine.struck)
       log.next();
     log.observe(machine, hand, player);
-    if (feed !== machine.feed || machine.age === 0)
+  }
+
+  function recordImpacts(hits: CourtContact[], live: boolean): void {
+    if (machine.age === 0)
       track = recordFlight(machine.ball);
     if (machine.age <= 0)
       return;
     const end = machine.age / SIMULATION_HZ;
-    for (const hit of hits)
+    // Emit each impact once from the simulation, independent of how many
+    // display frames interpolate the same contact.
+    for (const hit of hits) {
       track.contact(hit, end - 1 / SIMULATION_HZ + hit.time);
+      if (live)
+        onImpact?.(hit, player.position.x);
+    }
     track.record(machine.ball, end);
     if (training)
       trimHistory();
@@ -155,6 +174,9 @@ export function createPractice(
   display(0);
   return {
     log,
+    setImpactListener(listener) {
+      onImpact = listener;
+    },
     setInput(source) {
       input = source;
     },

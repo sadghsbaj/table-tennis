@@ -21,6 +21,12 @@ Use the same movement and paddle controls as the ball machine below.
 **Space** pauses for rehearsal, **R** restarts, and **Esc** releases the
 mouse and pauses the rally. Click **Resume rally** to continue.
 
+Press **M** or use the speaker button to mute impacts in either practice
+view. The browser remembers the setting locally. Sound starts with mouse
+capture. Four short table and rubber samples from Sound are trimmed into
+[one mono recording](apps/web/src/audio/contacts.wav). The simulation
+drives their timing, loudness, pitch and stereo position.
+
 ## Try the ball machine
 
 Open **Ball machine** or go to `/#machine`. Click **Control paddle** and

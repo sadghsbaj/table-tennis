@@ -1,0 +1,82 @@
+name = "Play real contact samples, mute mid-rally and release audio on exit"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/#rally"
+
+[[steps]]
+action = "eval"
+expr = """
+window.clips = [];
+const start = AudioBufferSourceNode.prototype.start;
+AudioBufferSourceNode.prototype.start = function (time, offset, duration) {
+  window.mixer = this.context;
+  clips.push({offset, duration, length: this.buffer.duration});
+  return start.apply(this, arguments);
+};
+true
+"""
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.length >= 4 && clips.slice(0,4).map(c => c.offset).join() === '0.48,0,0.72,0.24' && clips.every(c => c.duration === 0.24 && Math.abs(c.length - 0.96) < 0.001)"
+
+[[steps]]
+action = "press"
+key = "m"
+
+[[steps]]
+action = "eval"
+expr = "window.beforeMute = clips.length; true"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".score strong"
+text = "Returns 2"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.length === beforeMute"
+
+[[steps]]
+action = "press"
+key = "m"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.length > beforeMute"
+
+[[steps]]
+action = "eval"
+expr = "document.exitPointerLock(); true"
+
+[[steps]]
+action = "click"
+selector = "button.sound"
+
+[[steps]]
+action = "click"
+selector = "a[href='#machine']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "button.sound[aria-pressed='false']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "mixer.state === 'closed'"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

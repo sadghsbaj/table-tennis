@@ -2,6 +2,7 @@
   import { FOOTWORK } from "@table-tennis/game";
   import { onMount } from "svelte";
 
+  import { ContactSounds } from "./audio/contacts";
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import type { Practice } from "./rendering/court/practice";
 
@@ -18,6 +19,8 @@
   let paused = $state(false);
   let started = $state(false);
   let capture = $state<Capture>("idle");
+  const sounds = new ContactSounds();
+  let muted = $state(false);
   let sensitivity = $state(1);
   let settings = $state(false);
   let block = $state(true);
@@ -29,8 +32,23 @@
   let controls: Controls;
 
   function activate(): void {
+    if (controls.active)
+      return;
     settings = false;
+    if (!muted)
+      void sounds.start();
     controls.activate();
+  }
+
+  function toggleSound(): void {
+    muted = !muted;
+    if (!muted && capture === "active")
+      void sounds.start();
+    try {
+      window.localStorage.setItem("practice.mute", String(muted));
+    } catch {
+      // Keep playing with the current setting when storage is disabled.
+    }
   }
 
   function toggle(): void {
@@ -73,6 +91,8 @@
         toggle();
     } else if (event.code === "Escape")
       settings = false;
+    else if (event.code === "KeyM")
+      toggleSound();
     else if (event.code === "KeyR")
       restart();
   }
@@ -89,6 +109,15 @@
   }
 
   onMount(() => {
+    try {
+      muted = window.localStorage.getItem("practice.mute") === "true";
+    } catch {
+      muted = false;
+    }
+    practice.setImpactListener((event, x) => {
+      if (!muted && capture === "active")
+        sounds.play(event, x);
+    });
     if (rally)
       practice.setPaused(true);
     controls = bindControls(
@@ -103,12 +132,25 @@
     return () => {
       canvas.removeEventListener("click", activate);
       practice.setInput(undefined);
+      practice.setImpactListener(undefined);
+      sounds.dispose();
       controls.dispose();
     };
   });
 </script>
 
 <svelte:window onkeydown={shortcut} />
+
+{#snippet speaker()}
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 9h4l5-4v14l-5-4H3z" />
+    {#if muted}
+      <path d="m16 10 5 5m0-5-5 5" />
+    {:else}
+      <path d="M15.5 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12" />
+    {/if}
+  </svg>
+{/snippet}
 
 <footer class={{ active: capture === "active" }}>
   <span class="count">{rally ? "Run" : "Ball"} {String(feed).padStart(2, "0")}</span>
@@ -144,6 +186,9 @@
     </span>
     <span class="pause"><kbd>Space</kbd>{paused ? "Resume" : "Pause"}</span>
     <span class="restart"><kbd>R</kbd>Restart</span>
+    <span class="audio" aria-label={muted ? "Sound off" : "Sound on"}
+      ><kbd>M</kbd>{@render speaker()}</span
+    >
     <span class="release"><kbd>Esc</kbd>Release</span>
   {:else}
     <button class="control" disabled={capture === "pending"} onclick={activate}>
@@ -174,11 +219,27 @@
         {paused ? "Resume" : "Pause"}
       </button>
     {/if}
-    <button aria-keyshortcuts="r" title="Restart (R)" onclick={restart}>
+    <button
+      class="reset"
+      aria-label="Restart"
+      aria-keyshortcuts="r"
+      title="Restart (R)"
+      onclick={restart}
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
       </svg>
-      Restart
+      <span>Restart</span>
+    </button>
+    <button
+      class="sound"
+      aria-label="Impact sounds"
+      title={muted ? "Enable sound (M)" : "Mute (M)"}
+      aria-keyshortcuts="m"
+      aria-pressed={!muted}
+      onclick={toggleSound}
+    >
+      {@render speaker()}
     </button>
     <button
       class="tune"
@@ -325,7 +386,7 @@
     background: #a4ffea;
   }
 
-  .tune {
+  .sound, .tune {
     width: 2.35rem;
     padding: 0;
   }
@@ -496,7 +557,7 @@
     button {
       padding: 0 0.65rem;
     }
-    button:not(.tune) svg, .count {
+    button:not(.tune, .sound) svg, .count {
       display: none;
     }
     .active {
@@ -511,7 +572,7 @@
     }
   }
 
-  @media (max-width: 55rem) {
+  @media (max-width: 60rem) {
     .release, .restart {
       display: none;
     }
@@ -533,6 +594,16 @@
   }
 
   @media (max-width: 27rem) {
+    button.reset span {
+      display: none;
+    }
+    button.reset svg {
+      display: block;
+    }
+    button.reset {
+      width: 2.35rem;
+      padding: 0;
+    }
     .active span:has(.mode), .active span:has(.stance) {
       display: none;
     }
