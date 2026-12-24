@@ -1,6 +1,6 @@
 # 0004 Mutable Svelte booleans trigger an always-true warning
 
-Open · 2026-12-24 · Mimir `lint` · `X15004`
+Verified fixed · 2026-12-24 · Mimir `lint` · `X15004`
 
 Reproduced with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix
 `e99dc0874c60`, at [Table Tennis 9d8462b](https://github.com/sadghsbaj/table-tennis/tree/9d8462b)
@@ -45,3 +45,21 @@ show the spin reset control in the drop and gravity-only views.
 Nesting `{#if shot}` inside `{#if air}` preserves the UI behavior. The
 minimal example with nested blocks and the updated `FlightControls.svelte`
 both pass lint without suppressions.
+
+## Verification
+
+Verified with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix
+`a99708923e17`, at [Table Tennis 519760c](https://github.com/sadghsbaj/table-tennis/tree/519760c).
+The reproduction passes `mimir check`, `mimir lint --only type-aware` and
+`mimir lint` with both `--threads 0` and `--threads 1`.
+
+- For a positive control, replace the declarations with `const air = true;`
+  and `const shot = true;` and remove both buttons. Type-aware lint correctly
+  reports `X15004` in both modes.
+- In a temporary sibling copy of `FlightControls.svelte`, wrap **Clear spin**
+  in a single `{#if air && shot}` and keep a separate `{#if air}` around
+  the comparison. Check and type-aware lint pass in both modes. The original
+  component keeps the shared outer guard because both controls depend on air.
+- In Chrome, open `/#flight` and click **Air**, **Drop**, **Air**, **Shot**
+  in order. **Clear spin** starts visible, stays hidden after the first three
+  clicks and reappears after the last one. Mimir E2E confirmed all four states.
