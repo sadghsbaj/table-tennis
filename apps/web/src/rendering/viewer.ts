@@ -23,6 +23,7 @@ import { disposeModel } from "./court/model";
 import { createNetMotion } from "./court/net-motion";
 import { createPracticePaddle } from "./court/paddle";
 import { createPractice, type DrawPlayer, type Practice } from "./court/practice";
+import { returnResult } from "./court/shots";
 import { createTable } from "./court/table";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
@@ -114,7 +115,7 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
 }
 
 export type PracticeHit = Extract<CourtContact, { kind: "paddle" }>;
-type OnFeed = (feed: number, last: PracticeHit | undefined) => void;
+type OnFeed = (feed: number, last: PracticeHit | undefined, result: string) => void;
 
 function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Practice {
   const signal = createLauncher(scene);
@@ -122,17 +123,22 @@ function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Pr
   const showNet = createNetMotion(scene);
   let currentFeed = 0;
   let last: PracticeHit | undefined;
+  let result = "";
   return createPractice(
     (path, time, ready, feed) => {
       signal(ready);
-      showBall(path, time);
+      const position = showBall(path, time);
       showNet(path, time);
       const hit = path.contacts.find((event) => event.kind === "paddle" && event.time <= time);
       const next = hit?.kind === "paddle" ? hit : feed === 1 ? undefined : last;
-      if (currentFeed !== feed || next !== last) {
+      const label = hit
+        ? returnResult(path.contacts, hit.time, time, position)
+        : next ? result : "";
+      if (currentFeed !== feed || next !== last || result !== label) {
         currentFeed = feed;
         last = next;
-        onFeed(feed, last);
+        result = label;
+        onFeed(feed, last, result);
       }
     },
     createPracticePaddle(scene),

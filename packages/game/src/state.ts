@@ -21,15 +21,16 @@ export interface GameState {
   ball: BallState;
 }
 
+export const READY_DEPTH = TABLE.length / 2 + 0.5;
+
 function team(controllers: readonly PlayerState["controller"][], side: 1 | -1): PlayerState[] {
-  const end = TABLE.length / 2 + 0.5;
   return controllers.map(
     (controller, index) => ({
       controller,
       position: {
         x: controllers.length === 1 ? 0 : side * (index === 0 ? -1 : 1) * TABLE.width / 4,
         y: 0,
-        z: side * end,
+        z: side * READY_DEPTH,
       },
       velocity: { x: 0, y: 0, z: 0 },
     }),

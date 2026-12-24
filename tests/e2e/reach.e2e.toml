@@ -103,7 +103,7 @@ expr = "window.foundBlade"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, -80, 568, 372, true)"
+expr = "probe(0, -80, 558, 405, true)"
 
 [[steps]]
 action = "expect"
@@ -135,7 +135,7 @@ selector = "footer.active"
 
 [[steps]]
 action = "eval"
-expr = "probe(0, 0, 568, 372, true)"
+expr = "probe(0, 0, 558, 405, true)"
 
 [[steps]]
 action = "expect"

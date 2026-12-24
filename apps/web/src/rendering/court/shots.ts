@@ -1,3 +1,6 @@
+import { missedTable, type CourtContact } from "@table-tennis/game";
+import type { Vector3 } from "three";
+
 import type { FlightPath, Launch } from "./trajectory";
 
 type Shot = Extract<Launch, { kind: "shot" }>;
@@ -40,4 +43,33 @@ export function shotResult(path: FlightPath): string {
   if (landing?.kind === "edge")
     return "Edge · in";
   return landing && landing.position.z > 0 ? "Short" : "In";
+}
+
+function landingLabel(z: number, net: boolean): string {
+  if (z < 0)
+    return `${Math.round(-100 * z)} cm past net`;
+  return net ? "Net" : "Too short";
+}
+
+// Only report events that have reached the screen. A cord can still drop in.
+export function returnResult(
+  contacts: readonly CourtContact[],
+  strike: number,
+  time: number,
+  position: Vector3,
+): string {
+  let net = false;
+  for (const hit of contacts) {
+    if (hit.time <= strike || hit.time > time)
+      continue;
+    if (hit.kind === "side")
+      return "Out · side";
+    if (hit.kind === "table" || hit.kind === "edge")
+      return landingLabel(hit.point.z, net);
+    net = true;
+  }
+  const miss = missedTable(position);
+  if (miss)
+    return position.z < 0 ? "Out · " + miss : "Too short";
+  return net ? "Net" : "";
 }

@@ -23,6 +23,7 @@
   let playerZ = $state(0);
   let manual = $state(false);
   let shot = $state.raw<PracticeHit>();
+  let result = $state("");
   let skeleton = $state(false);
   let ready = $state(true);
   let canvas = $state<HTMLCanvasElement>();
@@ -52,9 +53,10 @@
         canvas,
         meter,
         mode,
-        (next, hit) => {
+        (next, hit, outcome) => {
           feed = next;
           shot = hit;
+          result = outcome;
         },
         (x, z, locked) => {
           playerX = x;
@@ -179,6 +181,9 @@
           {shot.rim ? "Rim" : shot.offset < 0.45 ? "Centre" : "Off-centre"}
           <span>{magnitude(shot.outgoing.velocity).toFixed(1)} m/s</span>
           <span>{(magnitude(shot.outgoing.angularVelocity) / (2 * Math.PI)).toFixed(1)} rev/s</span>
+          {#if result}
+            <strong class="result">{result}</strong>
+          {/if}
         </output>
       {/if}
     {/if}
@@ -343,6 +348,11 @@
     color: #7ef1d8;
   }
 
+  .result {
+    padding-left: 0.6rem;
+    border-left: 1px solid #ffffff40;
+  }
+
   output span {
     margin: 0;
     color: #ffcd91;
@@ -464,6 +474,19 @@
   }
 
   @media (max-width: 31rem) {
+    output.glass {
+      flex-wrap: wrap;
+      gap: 0.25rem 0.5rem;
+      max-width: calc(100% - 2 * var(--edge));
+      height: auto;
+      padding: 0.45rem 0.85rem;
+      border-radius: 1rem;
+    }
+    .result {
+      width: 100%;
+      padding-left: 0;
+      border-left: 0;
+    }
     header, footer, footer > span, h1, button, a {
       gap: 0.35rem;
     }

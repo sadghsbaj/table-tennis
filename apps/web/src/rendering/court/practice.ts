@@ -73,7 +73,7 @@ export function createPractice(
     rememberPose();
     const sample = input?.step(endMs);
     stepFootwork(player, sample?.movement);
-    stepPaddle(paddle, sample?.paddle);
+    stepPaddle(paddle, sample?.paddle, player);
     current = placePaddle(paddle.pose, player.position);
   }
 
@@ -81,7 +81,7 @@ export function createPractice(
     move(endMs);
     const feed = machine.feed;
     const hits = stepBallMachine(machine, { from: previous, to: current });
-    if (feed !== machine.feed)
+    if (feed !== machine.feed || machine.age === 0)
       track = recordFlight(machine.ball);
     if (machine.age <= 0)
       return;

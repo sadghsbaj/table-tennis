@@ -5,7 +5,7 @@ import type { BallState } from "./state";
 
 // Hold the ball at the outlet, then leave time for it to clear the home end.
 const READY_TICKS = 0.75 * SIMULATION_HZ;
-const INTERVAL_TICKS = 2.25 * SIMULATION_HZ;
+const INTERVAL_TICKS = 2.5 * SIMULATION_HZ;
 export const MACHINE_OUTLET = Object.freeze({
   x: 0,
   y: TABLE.height + 0.28,
@@ -42,8 +42,11 @@ export function stepBallMachine(machine: BallMachine, paddle?: PaddleSweep): Cou
     machine.struck = false;
     machine.ball = next.ball;
   }
-  if (machine.age === 0)
-    machine.ball.velocity = { x: 0, y: 2.1, z: 4.6 };
+  if (machine.age === 0) {
+    // Forward roll carries the bounce through the full practice depth.
+    machine.ball.velocity = { x: 0, y: 2.22, z: 4.7 };
+    machine.ball.angularVelocity.x = 160;
+  }
   if (machine.age <= 0 || machine.ball.position.y <= BALL.radius)
     return [];
   const hits = stepCourtFlight(machine.ball, "air", machine.struck ? undefined : paddle);

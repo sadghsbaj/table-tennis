@@ -146,7 +146,7 @@ test(
       // Take both faces beyond the opposite switch point before pulling back.
       const duration = sign === 1 ? 18 : 46;
       for (let tick = 0; tick < duration; tick++) {
-        stepPaddle(paddle, { right: sign * 7, forward: 10 });
+        stepPaddle(paddle, { right: sign * 7, forward: 22 });
         expect(paddle.forehand).toBe(chosen);
         expect(paddle.turn).toBe(Number(chosen));
       }
@@ -209,7 +209,7 @@ test("small samples of a slower diagonal push add up before the face can turn", 
 
 test("the reach limit cannot release a push when a sideways sweep shortens depth", () => {
   const paddle = createPaddle();
-  stepPaddle(paddle, { right: 0, forward: 1000 });
+  stepPaddle(paddle, { right: 0, forward: 2000 });
   for (let tick = 0; tick < 7; tick++)
     stepPaddle(paddle, { right: 0, forward: 0 });
   const depth = paddle.pose.position.z;

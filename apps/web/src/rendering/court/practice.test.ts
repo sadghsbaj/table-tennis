@@ -70,7 +70,6 @@ test(
       (from, to, alpha) => {
         blade.lerpVectors(from.position, to.position, alpha);
         expect(to.yaw).toBe(rest.yaw);
-        expect(to.pitch).toBe(rest.pitch);
       },
       (x, z) => feet.set(x, 0, z),
     );
@@ -89,13 +88,14 @@ test(
       practice.advance(time);
       expect(blade.x - feet.x).toBeCloseTo(rest.position.x, 10);
       expect(blade.z - feet.z).toBeCloseTo(rest.position.z, 10);
-      expect(blade.y).toBe(rest.position.y);
+      expect(blade.y).toBeLessThanOrEqual(rest.position.y);
+      expect(blade.y).toBeGreaterThan(1);
     }
     expect(feet.x).toBe(-FOOTWORK.halfWidth);
     expect(feet.z).toBe(FOOTWORK.near);
     const corner = feet.clone();
     practice.setPaused(false);
-    for (let time = 1000; time <= 3400; time += 50)
+    for (let time = 1000; time <= 3600; time += 50)
       practice.advance(time);
     expect(feed).toBe(2);
     expect(feet).toEqual(corner);
@@ -144,7 +144,7 @@ test(
     function replay(fps: number): number[][] {
       const { practice, view } = session();
       const frames: number[][] = [];
-      for (let frame = 0; frame <= 4.5 * fps; frame++) {
+      for (let frame = 0; frame <= 5 * fps; frame++) {
         practice.advance(1000 * frame / fps);
         if (frame % (fps / 6) === 0)
           frames.push([view.feed, view.ready, ...view.position.toArray(), ...view.spin.toArray()]);

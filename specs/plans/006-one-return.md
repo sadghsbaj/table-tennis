@@ -4,14 +4,17 @@
 
 Open `/#machine` and watch from behind the home end. The starting view keeps
 both near corners in view. Three lamps light in sequence over 0.75 seconds.
-The [machine](../../packages/game/src/machine.ts) releases a ball without
-initial spin every 2.25 seconds. Each ball starts at the same outlet.
+The [machine](../../packages/game/src/machine.ts) releases a ball every
+2.5 seconds. Launch at 4.7 m/s towards the player, 2.22 m/s upwards and
+160 rad/s of topspin. The extra forward roll carries the bounce deeper.
+The interval leaves time to see the landing of a return from the back.
 
-| Landmark      | Time after release | Ball centre                            |
-| ------------- | ------------------ | -------------------------------------- |
-| Release       | 0 s                | 28 cm above the far half               |
-| Bounce        | 0.52 s             | 86 cm past the net, on the centre line |
-| Home end line | 0.78 s             | About 1.09 m above the floor           |
+| Landmark                  | Time after release | Ball centre                            |
+| ------------------------- | ------------------ | -------------------------------------- |
+| Release                   | 0 s                | 28 cm above the far half               |
+| Bounce                    | 0.49 s             | 82 cm past the net, on the centre line |
+| Home end line             | 0.67 s             | About 1.07 m above the floor           |
+| 63 cm behind the end line | 0.88 s             | About 0.98 m above the floor           |
 
 These are playtest targets. Only the launch sets velocity. The shared
 [court physics](005-ball-flight.md) determines the landing, rebound and spin.
@@ -41,7 +44,7 @@ must disappear behind the table.
   of centre. Either face stays selected when returning to the central feed.
 - Reach forward. The blade lifts and closes slightly. Forward reach shortens
   at the sides. A reversal cancels any remaining travel from a quick flick.
-  Height follows reach alone so the same motion works with a paused feed.
+  Height follows stance and reach. Rehearse the same motion with a paused feed.
 - Compare slow sweeps with fast reversals. Check for lag at the limits,
   unwanted turns near the middle and visibility during the bounce.
 
@@ -109,31 +112,25 @@ following values are gameplay choices for a generic blade.
   [Contact tests](../../packages/game/src/paddle-contact.test.ts) also cover
   both faces, turning, grazes, simultaneous travel, contact order and energy
   loss in the local contact frame across 500 combinations.
-- Set resting pitch to 0.19 rad. With neutral yaw and the push response
-  below, 157 of 182 central strokes landed directly on the far half,
-  up from 65 at 0.11 rad. Start at
-  release ticks 80–104 in steps of two, pull back 0 or 110 mouse counts,
-  and push 12–24 counts per tick in steps of two for 24 ticks. Use default
-  sensitivity, centre the blade with −104 horizontal counts while loading
-  and count only returns that land directly without touching the net.
 
 [Input replays](../../apps/web/src/rendering/court/return.test.ts) check the
-following examples at default sensitivity. The backhand starts its push
-94 ticks after release with 110 counts of preparation. The 18-count shot
-touches the paddle at 0.848 s and leaves at 6.1 m/s. The same samples play
+following examples from the starting stance at default sensitivity. Centre
+the blade with −104 horizontal counts and pull back 110 counts. Push for
+24 ticks starting 81 ticks after release. The 18-count shot touches the
+paddle at 0.734 s and leaves at 4.9 m/s. The same samples play
 back identically at 30, 60, 120, 144 and 240 FPS. [Chrome](../../tests/e2e/return.e2e.toml)
 checks the centre-line return, the last-hit readout and ball occlusion.
 
 | Forward counts per tick | First result after contact |
 | ----------------------: | -------------------------- |
 |                       0 | Home half                  |
-|                       8 | Net                        |
-|                      12 | 39 cm past the net         |
-|                      18 | 58 cm past the net         |
-|                      24 | 75 cm past the net         |
-|                      32 | 98 cm past the net         |
-|                      40 | 124 cm past the net        |
-|                      54 | Long                       |
+|                       6 | Net                        |
+|                       8 | 23 cm past the net         |
+|                      18 | 39 cm past the net         |
+|                      24 | 48 cm past the net         |
+|                      40 | 70 cm past the net         |
+|                      68 | 102 cm past the net        |
+|                     140 | Long                       |
 
 ### Aim with either face
 
@@ -143,7 +140,7 @@ angle the wrist inwards gradually. Lateral motion steers the visible blade
 in the same direction on either face, with more rotation during a push.
 The [paddle pose](../../packages/game/src/paddle.ts) uses only player input.
 
-Try the 18-count push with −6, 0 and +6 horizontal counts per tick.
+Try the 24-count push with −6, 0 and +6 horizontal counts per tick.
 Both faces land about 28 cm left, within 1 cm of centre and about 28 cm
 right respectively. Repeat after a full reach to check the face stays
 stable as the paddle returns to the centre.
@@ -158,14 +155,16 @@ The controller has no information about the incoming ball or landing point.
   `[1, 2, 2, 1] / 6`. This evens out two- and three-tick mouse packets. Motion
   starts immediately, with a mean delay of 12.5 ms at 120 Hz. A reversal or
   loss of capture cancels the remaining travel.
-- For smoothed forward speed `v` in m/s, keep fine adjustments up to 0.4 m/s
-  linear. Help gentle pushes with `v + max(0, v − 0.4)` until it meets
-  `1.56 + 0.38 v`. Follow that gentler slope for stronger pushes. A very
-  light touch can still fall short and a hard swing can still overshoot.
-- On the reference feed above, the continuous range of clean returns grew
-  from 15–28 to 10–44 whole counts per tick. The range depends on timing,
-  sensitivity and contact position. Compare depth on both faces, then
-  repeat with the same travel grouped into larger packets.
+- For smoothed forward speed `v` in m/s, use `min(v, 0.84 + 0.17 v)`.
+  Fine adjustments stay linear up to about 1 m/s. Faster movements add
+  pace gradually. A light touch can fall short and a hard swing can go long.
+- From the reference stance both faces land progressively deeper across
+  8–100 whole counts per tick. Also test a 20-tick swing with a squared
+  sine speed profile. Vary its start by four ticks each way and check that
+  soft, medium and firm pushes still land in separate bands.
+- Show the first landing distance from the net after contact with the table.
+  Keep the result until the next strike. Distinguish a short return, net,
+  side, wide and long misses.
 
 ### Glancing contact on the rubber
 
@@ -176,7 +175,7 @@ edge over the next 10 mm. Fade the assistance out as the approach becomes
 tangential. Wood keeps its own response. Require separation along the real
 contact normal, including on high-spin shots.
 
-Check the central feed with a 110-count pullback, lateral offsets from −100
+The earlier spinless feed used a 110-count pullback, lateral offsets from −100
 to 100 mm in 2 mm steps, stroke starts at ticks 170–194 in steps of two from
 reset, and straight pushes of 12, 16, 20 and 24 counts for 24 ticks. Both
 runs produced 5,158 contacts and 1,120 rim hits. The number of shots leaving
@@ -184,29 +183,28 @@ the blade with over 2 m/s of lateral speed fell from 460 to 205.
 
 ## 4.2.3 Block · proposed
 
-At 0.85 s the current feed travels at about 2.06 m/s, 14 cm beyond the
+At 0.72 s the current feed travels at about 3 m/s, 15 cm beyond the
 home edge. Try a short forward stroke for a steady mouse. Require actual
 overlap. Keep the stroke visible and let the physics determine the landing.
 Test several easy blocks without a timed click.
-
-For comparison, start a spinless ball at that contact position with velocity
-`(0, 1.7, −4.6)` m/s. It lands about 34 cm past the net. Reducing the upward
-component to 1.4 m/s hits the net. Use these as flight checks only.
 
 ## 4.3.1 Footwork
 
 Use WASD or arrows during mouse capture. [Steps](../../packages/game/src/footwork.ts)
 move the player up to 95 cm either side of centre and between 10 and 95 cm
-behind the end line. Start 50 cm back. At the back of this area, step forward
-to reach the short feed.
+behind the end line. Start 50 cm back. The central feed can be returned
+from either end of this area. Start the stroke later when standing further back.
 
 - Limit speed to 1.8 m/s sideways and 1.05 m/s in depth. Normalize diagonals.
   At 120 Hz, ease velocity towards its target with a 40 ms time constant,
   24 ms when braking and 18 ms on reversal. Ease into the limits. A 50 ms
   lateral tap covers about 7 cm. Losing capture stops movement immediately.
 - Move the camera with the interpolated feet at fixed height and pitch.
-  Keyboard movement leaves the hand pose relative to the body unchanged.
-  Sweep the world paddle once so steps contribute to contact velocity.
+  Keyboard movement preserves lateral reach and extension. Lower the hand
+  slightly near the table and further back. Close the face near the table and
+  open it further back to lift a falling ball. A forward step closes the wrist
+  slightly to temper the extra pace. Sweep the world paddle once so steps
+  contribute to contact velocity.
 - Space freezes the machine for rehearsal. Keep the stance across feeds.
   R returns to the start. [Browser checks](../../tests/e2e/footwork.e2e.toml)
   track the end line and resting blade. [Replays](../../apps/web/src/rendering/court/return.test.ts)

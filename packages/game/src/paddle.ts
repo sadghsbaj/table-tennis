@@ -1,3 +1,4 @@
+import { READY_DEPTH, type PlayerState } from "./state";
 import { SIMULATION_HZ, TABLE, type Vector3 } from "./world";
 import type { TickInput } from "./input";
 
@@ -45,10 +46,29 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function pose(x: number, z: number, turn: number, lean: PaddleState["lean"]): PaddlePose {
+// Take the rising ball with a closed face near the table. Further back,
+// open the wrist for a falling ball and close it more on a drive.
+function wristPitch(depth: number, retreat: number, forward: number, lean: number): number {
+  const back = Math.max(0, depth);
+  const ready = 0.015 + 0.72 * depth + 0.405 * back;
+  const step = (0.062 + 0.16 * back) * retreat;
+  const drive = (0.135 + 0.34 * depth) * lean;
+  return clamp(ready + step - 0.56 * forward - drive, -0.22, 0.53);
+}
+
+function pose(
+  x: number,
+  z: number,
+  turn: number,
+  lean: PaddleState["lean"],
+  player?: PlayerState,
+): PaddlePose {
   const forward = REST.z - z;
   const wide = Math.abs(x - REST.x);
-  const height = TABLE.height + 0.29 + 0.21 * forward - 0.08 * wide * wide;
+  const depth = player ? Math.abs(player.position.z) - READY_DEPTH : 0;
+  const retreat = player ? Math.sign(player.position.z) * player.velocity.z : 0;
+  // Lower the ready hand on either side of the usual contact height.
+  const height = TABLE.height + 0.325 - 0.5 * depth * depth + 0.21 * forward - 0.08 * wide * wide;
   // Both rubbers face straight ahead in the middle. Turn inwards at wide
   // reaches and use the lateral part of a push to steer either face.
   const inward = 0.5 * (x - clamp(x, -0.25, 0.25));
@@ -58,7 +78,7 @@ function pose(x: number, z: number, turn: number, lean: PaddleState["lean"]): Pa
     position: { x, y: height, z },
     roll: 0.68 + 0.64 * wide + 0.9 * forward,
     yaw: -Math.PI * blend + inward - steering,
-    pitch: 0.19 - 0.72 * forward - 0.13 * lean.forward,
+    pitch: wristPitch(depth, retreat, forward, lean.forward),
   };
 }
 
@@ -100,11 +120,9 @@ function pushTravel(history: PaddleState["recentPush"], motion: number): number 
   history[1] = last;
   history[0] = motion;
   const speed = (motion + 2 * last + 2 * previous + oldest) * SIMULATION_HZ / 6;
-  // Metres per second. Preserve small adjustments, help a gentle push
-  // and give stronger strokes a shallower response without capping power.
-  const gentle = speed + Math.max(0, speed - 0.4);
-  const drive = 1.56 + 0.38 * speed;
-  return Math.min(gentle, drive) / SIMULATION_HZ;
+  // Follow delicate touches one-to-one. Above about 1 m/s, add pace
+  // gradually so a firmer wrist can play deeper without an abrupt jump.
+  return Math.min(speed, 0.84 + 0.17 * speed) / SIMULATION_HZ;
 }
 
 // Measure mouse travel in metres before the reach limit can turn sideways
@@ -154,7 +172,11 @@ function flipFace(state: PaddleState): void {
   state.stroke = null;
 }
 
-export function stepPaddle(state: PaddleState, input: TickInput["paddle"] | undefined): void {
+export function stepPaddle(
+  state: PaddleState,
+  input: TickInput["paddle"] | undefined,
+  player?: PlayerState,
+): void {
   const { target, lean } = state;
   const from = state.pose.position;
   if (!input) {
@@ -192,5 +214,5 @@ export function stepPaddle(state: PaddleState, input: TickInput["paddle"] | unde
   state.turn = clamp(state.turn + TURN_STEP * state.turnSpeed, 0, 1);
   if (state.turn === 0 || state.turn === 1)
     state.turnSpeed = 0;
-  state.pose = pose(x, z, state.turn, lean);
+  state.pose = pose(x, z, state.turn, lean, player);
 }

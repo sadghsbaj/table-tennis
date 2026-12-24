@@ -8,7 +8,7 @@ are stationary props for scale. Rallies come later.
 ## Try the ball machine
 
 Open **Ball machine** or go to `/#machine`. Watch the three lights on the
-launcher. Every 2.25 seconds it sends the same slow ball down the centre.
+launcher. Every 2.5 seconds it sends the same topspin ball down the centre.
 
 - Click the court or **Control paddle** to capture the mouse. Reach right
   for forehand (black facing you) or left for backhand (red facing you).
@@ -27,10 +27,13 @@ launcher. Every 2.25 seconds it sends the same slow ball down the centre.
 
 For a [first return](specs/plans/006-one-return.md#422-moving-paddle-contact),
 bring the blade slightly left onto the centre line and pull back a little.
-After the bounce, push smoothly towards the net as the ball approaches the
-end line. Contact happens automatically where the ball touches the blade.
-**Last hit** shows the contact zone, outgoing speed and spin in turns per
-second. A passive block can fall short and a hard push can go long.
+Push smoothly as the ball reaches the end line. From the back of the area,
+let it travel a little further before pushing. Contact happens automatically
+where the ball touches the blade. Keep the same preparation and vary your
+mouse speed through contact. Try landing 20–30 cm past the net, then 80 cm.
+**Last hit** shows contact zone, outgoing speed and spin. After the bounce
+it adds the distance past the net. A passive block can fall short and a hard
+push can go long.
 
 ## Inspect ball flight
 

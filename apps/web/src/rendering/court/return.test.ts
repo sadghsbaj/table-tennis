@@ -52,8 +52,8 @@ function replay(
   if (stance === "forehand")
     input.push({ kind: "motion", time: ms * 48.5, dx: -224, dy: 0 });
   if (stance === "wide")
-    input.push({ kind: "motion", time: ms * 150.5, dx: -70, dy: 0 });
-  const start = stance === "wide" ? 170 : 184;
+    input.push({ kind: "motion", time: ms * 136.5, dx: -70, dy: 0 });
+  const start = stance === "wide" ? 157 : 171;
   for (let tick = start; tick < start + 24; tick += packetTicks)
     input.push({
       kind: "motion",
@@ -80,11 +80,40 @@ function playFeed(input: InputBuffer, fps: number): Replay {
     skipTo: (time) => input.skipTo(time),
     reset: () => input.clear(),
   });
-  for (let frame = 0; frame * 1000 < 2200 * fps; frame++)
+  for (let frame = 0; frame * 1000 < 2450 * fps; frame++)
     practice.advance(1000 * frame / fps);
-  practice.advance(2200);
+  practice.advance(2450);
   return { contacts, position, blade };
 }
+
+test("both faces return from either end of the footwork area before reload", () => {
+  const ms = 1000 / SIMULATION_HZ;
+  function drive(code: string, start: number, push: number, flip: boolean): Replay {
+    const input = new InputBuffer();
+    input.push({ kind: "key", time: 1, code, down: true });
+    input.push({ kind: "key", time: 800, code, down: false });
+    input.push({ kind: "motion", time: 920, dx: -104, dy: 110 });
+    if (flip)
+      input.push({ kind: "flip", time: 950 });
+    for (let tick = start; tick < start + 24; tick++)
+      input.push({ kind: "motion", time: (tick + 0.5) * ms, dx: 0, dy: -push });
+    return playFeed(input, 60);
+  }
+  for (const flip of [false, true]) {
+    for (const [code, start] of [["KeyW", 149], ["KeyS", 185]] as const) {
+      for (const shift of [-4, 0, 4]) {
+        const soft = drive(code, start + shift, 24, flip).contacts;
+        const firm = drive(code, start + shift, 52, flip).contacts;
+        expect(soft.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
+        expect(firm.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
+        expect(soft.at(1)?.point.z).toBeCloseTo(code === "KeyS" ? 2 : 1.15, 1);
+        expect(soft.at(2)?.point.z).toBeLessThan(-0.2);
+        expect(soft.at(2)?.point.z).toBeGreaterThan(-0.7);
+        expect(firm.at(2)?.point.z).toBeLessThan(-0.8);
+      }
+    }
+  }
+});
 
 test("a step into a straight push carries the blade and its momentum through contact", () => {
   function push(fps: number, step: boolean): Replay {
@@ -92,10 +121,10 @@ test("a step into a straight push carries the blade and its momentum through con
     const ms = 1000 / SIMULATION_HZ;
     input.push({ kind: "motion", time: ms * 1.5, dx: 0, dy: 110 });
     if (step) {
-      input.push({ kind: "key", time: ms * 182.5, code: "KeyA", down: true });
-      input.push({ kind: "key", time: ms * 192.5, code: "KeyA", down: false });
+      input.push({ kind: "key", time: ms * 169.5, code: "KeyA", down: true });
+      input.push({ kind: "key", time: ms * 179.5, code: "KeyA", down: false });
     }
-    for (let tick = 184; tick < 208; tick++)
+    for (let tick = 171; tick < 195; tick++)
       input.push({ kind: "motion", time: (tick + 0.5) * ms, dx: 0, dy: -18 });
     return playFeed(input, fps);
   }
@@ -105,9 +134,9 @@ test("a step into a straight push carries the blade and its momentum through con
   const hit = reference.contacts.at(1);
   if (hit?.kind !== "paddle")
     throw new Error("Missing contact during the step");
-  expect(hit.surfaceVelocity.x).toBeCloseTo(-1.57, 2);
-  expect(reference.contacts.at(2)?.point.x).toBeCloseTo(-0.23, 2);
-  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.49, 2);
+  expect(hit.surfaceVelocity.x).toBeCloseTo(-1.60, 2);
+  expect(reference.contacts.at(2)?.point.x).toBeCloseTo(-0.29, 2);
+  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.28, 2);
   for (const fps of [30, 60, 144, 240])
     expect(push(fps, true)).toEqual(reference);
 });
@@ -116,21 +145,21 @@ test("a mouse stroke lands across the net at the same place from 30 to 240 FPS",
   const reference = replay(120, 18);
   expect(reference.contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
   const hit = reference.contacts.at(1);
-  expect(hit?.time).toBeCloseTo(0.8485, 4);
-  expect(hit?.outgoing.velocity.z).toBeCloseTo(-5.97, 2);
-  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.58, 2);
-  expect(reference.contacts.at(2)?.point.x).toBeCloseTo(0, 2);
+  expect(hit?.time).toBeCloseTo(0.7342, 4);
+  expect(hit?.outgoing.velocity.z).toBeCloseTo(-4.63, 2);
+  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.39, 2);
+  expect(reference.contacts.at(2)?.point.x).toBeCloseTo(-0.005, 3);
   for (const fps of [30, 60, 144, 240])
     expect(replay(fps, 18)).toEqual(reference);
 });
 
 test("the same feed can fall short, catch the net, land deeper or go long", () => {
   expect(replay(120, 0).contacts.at(2)?.point.z).toBeGreaterThan(0);
-  expect(replay(120, 6).contacts.at(2)?.point.z).toBeGreaterThan(0);
-  expect(replay(120, 8).contacts.at(2)?.kind).toBe("net");
-  expect(replay(120, 12).contacts.at(2)?.point.z).toBeCloseTo(-0.39, 2);
-  expect(replay(120, 32).contacts.at(2)?.point.z).toBeCloseTo(-0.98, 2);
-  const long = replay(120, 54);
+  expect(replay(120, 4).contacts.at(2)?.point.z).toBeGreaterThan(0);
+  expect(replay(120, 6).contacts.at(2)?.kind).toBe("net");
+  expect(replay(120, 8).contacts.at(2)?.point.z).toBeCloseTo(-0.23, 2);
+  expect(replay(120, 68).contacts.at(2)?.point.z).toBeCloseTo(-1.02, 2);
+  const long = replay(120, 140);
   expect(long.contacts.map((hit) => hit.kind)).toEqual(["table", "paddle"]);
   expect(long.position.z).toBeLessThan(-1.37);
   expect(long.position.y).toBeLessThan(0.76);
@@ -141,7 +170,7 @@ test(
   () => {
     for (const side of ["forehand", "backhand"] as const) {
       let depth = 0;
-      for (let push = 10; push <= 44; push++) {
+      for (let push = 8; push <= 100; push++) {
         const { contacts } = replay(120, push, side);
         const landing = contacts.at(2);
         if (landing?.kind !== "table")
@@ -153,6 +182,31 @@ test(
     }
   },
 );
+
+test("accelerating then easing off preserves short, medium and deep placement", () => {
+  function depth(start: number, peak: number): number {
+    const input = new InputBuffer();
+    input.push({ kind: "motion", time: 100, dx: -104, dy: 160 });
+    for (let tick = 0; tick < 20; tick++) {
+      const speed = peak * Math.sin(Math.PI * (tick + 0.5) / 20) ** 2;
+      const time = (start + tick + 0.5) * 1000 / SIMULATION_HZ;
+      input.push({ kind: "motion", time, dx: 0, dy: -speed });
+    }
+    const landing = playFeed(input, 60).contacts.at(2);
+    if (landing?.kind !== "table")
+      throw new Error("Missing landing after a variable-speed push");
+    return -landing.point.z;
+  }
+  for (const start of [163, 167, 171]) {
+    const short = depth(start, 12);
+    expect(short).toBeGreaterThan(0.15);
+    expect(short).toBeLessThan(0.30);
+    const medium = depth(start, 32);
+    expect(medium).toBeGreaterThan(0.4);
+    expect(medium).toBeLessThan(0.65);
+    expect(depth(start, 68)).toBeGreaterThan(0.8);
+  }
+});
 
 test("grouping the same mouse travel into larger packets keeps similar depth", () => {
   for (const push of [12, 18, 24, 32, 40]) {
@@ -172,14 +226,14 @@ test("a diagonal forehand crosses the elbow and lands on the opposite side", () 
   const { contacts, blade } = replay(60, 18, "wide", -10);
   expect(blade?.yaw).toBeLessThan(-2);
   expect(contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
-  expect(contacts.at(2)?.point.x).toBeCloseTo(-0.53, 2);
-  expect(contacts.at(2)?.point.z).toBeCloseTo(-0.63, 2);
+  expect(contacts.at(2)?.point.x).toBeCloseTo(-0.51, 2);
+  expect(contacts.at(2)?.point.z).toBeCloseTo(-0.45, 2);
 });
 
 test("either face can place the same feed left, straight and right without a turn", () => {
   for (const side of ["backhand", "forehand"] as const) {
     for (const direction of [-1, 0, 1]) {
-      const { contacts, blade } = replay(120, 18, side, direction * 6);
+      const { contacts, blade } = replay(120, 24, side, direction * 6);
       expect(contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
       if (!blade)
         throw new Error("Missing practice paddle");

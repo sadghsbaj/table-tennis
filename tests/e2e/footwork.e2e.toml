@@ -1,4 +1,4 @@
-name = "Move the player while keeping the hand in the same position in the view"
+name = "Move the body with the camera and adjust the ready hand height"
 viewport = "1280x720"
 
 [[steps]]
@@ -37,19 +37,19 @@ function contains(x, y, match) {
 }
 window.key = (code, down=true) =>
   window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {code}));
-window.check = (cx, cy, x, y) => {
+window.check = (cx, cy, x, y, bladeY) => {
   window.aligned = false;
   requestAnimationFrame(function sample() {
     window.aligned = Math.abs(dot.cx.baseVal.value - cx) < 0.01
       && Math.abs(dot.cy.baseVal.value - cy) < 0.01
-      && contains(704, 440, (r,g,b) => r > 165 && g < 95 && b < 100)
+      && contains(704, bladeY, (r,g,b) => r > 165 && g < 95 && b < 100)
       && contains(x, y, (r,g,b) => r > 238 && g > 238 && b > 238);
     if (!window.aligned) requestAnimationFrame(sample);
   });
   return true;
 };
 key("KeyW"); key("KeyD");
-check(67, 6, 125, 628)
+check(67, 6, 125, 628, 460)
 """
 
 [[steps]]
@@ -66,7 +66,7 @@ action = "eval"
 expr = """
 key("KeyW", false); key("KeyD", false);
 key("ArrowDown"); key("ArrowLeft");
-check(7, 24, 1140, 433)
+check(7, 24, 1140, 433, 470)
 """
 
 [[steps]]
@@ -83,7 +83,7 @@ action = "eval"
 expr = """
 key("ArrowDown", false); key("ArrowLeft", false);
 key("KeyR"); key("KeyR", false);
-check(37, 14.47, 450, 517)
+check(37, 14.47, 450, 517, 424)
 """
 
 [[steps]]

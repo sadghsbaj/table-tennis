@@ -6,6 +6,7 @@ import {
   MeshBasicMaterial,
   SphereGeometry,
   type Object3D,
+  type Vector3,
 } from "three";
 
 import { finish, paint, softShadow } from "./model";
@@ -56,7 +57,7 @@ function showThroughBlade(ball: Mesh): Mesh {
 export function createCourtBall(parent: Object3D, revealOccluded = false): (
   path: Pick<FlightPath, "samples">,
   time: number,
-) => void {
+) => Vector3 {
   const ball = markedBall();
   const marker = revealOccluded ? showThroughBlade(ball) : undefined;
   const shadow = softShadow(0.085, 0.085);
@@ -70,10 +71,11 @@ export function createCourtBall(parent: Object3D, revealOccluded = false): (
     shadow.visible = y > TABLE.height &&
       Math.abs(z) < TABLE.length / 2 &&
       Math.abs(x) < TABLE.width / 2;
-    if (!shadow.visible)
-      return;
-    shadow.position.set(x, TABLE.height + 0.0006, z);
-    shadow.scale.setScalar(1 + (y - TABLE.height - BALL.radius) * 2);
-    shadow.material.opacity = 0.76 / shadow.scale.x;
+    if (shadow.visible) {
+      shadow.position.set(x, TABLE.height + 0.0006, z);
+      shadow.scale.setScalar(1 + (y - TABLE.height - BALL.radius) * 2);
+      shadow.material.opacity = 0.76 / shadow.scale.x;
+    }
+    return ball.position;
   };
 }

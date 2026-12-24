@@ -5,7 +5,7 @@ import { BALL, SIMULATION_HZ, TABLE } from "./world";
 import type { CourtContact } from "./bounce";
 import type { BallState } from "./state";
 
-test("one central bounce leaves time to play the ball near the home end", () => {
+test("the bounce carries through the front, neutral and deep contact zones", () => {
   const machine = createBallMachine();
   const contacts: CourtContact[] = [];
   const { ball } = machine;
@@ -16,11 +16,17 @@ test("one central bounce leaves time to play the ball near the home end", () => 
     expect(ball.position).toEqual(outlet);
   }
   expect(machine.age).toBe(0);
-  expect(ball.angularVelocity).toEqual({ x: 0, y: 0, z: 0 });
+  expect(ball.angularVelocity).toEqual({ x: 160, y: 0, z: 0 });
   let arrival = 0;
+  const depths: number[] = [];
   for (let tick = 0; tick < SIMULATION_HZ; tick++) {
     contacts.push(...stepBallMachine(machine));
     expect(ball.position.x).toBe(0);
+    if (ball.position.z >= 1.15 && ball.position.z <= 2.02) {
+      expect(ball.position.y).toBeGreaterThan(0.95);
+      expect(ball.position.y).toBeLessThan(1.11);
+      depths.push(ball.position.z);
+    }
     if (!arrival && ball.position.z >= TABLE.length / 2) {
       arrival = machine.age / SIMULATION_HZ;
       expect(ball.position.y).toBeGreaterThan(1);
@@ -29,15 +35,16 @@ test("one central bounce leaves time to play the ball near the home end", () => 
   }
   expect(contacts).toHaveLength(1);
   expect(contacts[0]?.kind).toBe("table");
-  expect(contacts[0]?.point.z).toBeCloseTo(0.86, 2);
-  expect(arrival).toBeGreaterThan(0.75);
-  expect(arrival).toBeLessThan(0.85);
+  expect(contacts[0]?.point.z).toBeCloseTo(0.82, 2);
+  expect(arrival).toBeCloseTo(0.67, 2);
+  expect(depths.at(0)).toBeLessThan(1.18);
+  expect(depths.at(-1)).toBeGreaterThan(1.99);
   expect(ball.angularVelocity.x).toBeGreaterThan(0);
 });
 
 test("every feed repeats the full flight without carrying spin or timing drift", () => {
   const machine = createBallMachine();
-  const cycle = 2.25 * SIMULATION_HZ;
+  const cycle = 2.5 * SIMULATION_HZ;
   function run(): BallState[] {
     return Array.from(
       { length: cycle },
@@ -63,7 +70,7 @@ test("the drill allows one strike per ball and arms the blade again on reload", 
   const chase = { from, to: { ...from, position: { ...from.position, z: 1.48 } } };
   for (const feed of [1, 2]) {
     const contacts: CourtContact[] = [];
-    for (let tick = 0; tick < 2.25 * SIMULATION_HZ; tick++) {
+    for (let tick = 0; tick < 2.5 * SIMULATION_HZ; tick++) {
       const sweep = machine.struck ? chase : still;
       contacts.push(...stepBallMachine(machine, sweep));
     }
