@@ -25,6 +25,7 @@ export interface PaddleState {
   turnSpeed: number;
   lean: { lateral: number; forward: number };
   intent: { lateral: number; forward: number };
+  recentPush: [number, number, number];
   stroke: { remaining: number; pullback: number; restX: number } | null;
 }
 
@@ -70,6 +71,7 @@ export function createPaddle(): PaddleState {
     turnSpeed: 0,
     lean,
     intent: { lateral: 0, forward: 0 },
+    recentPush: [0, 0, 0],
     stroke: null,
   };
 }
@@ -82,6 +84,25 @@ function follow(delta: number, speed: number): number {
 function aim(from: number, target: number, motion: number): number {
   // A reversal cancels travel left over from a fast flick.
   return ((target - from) * motion < 0 ? from : target) + motion;
+}
+
+// Shape the visible push before collision detection. Averaging over two
+// and then three ticks evens out mouse packets arriving every 2 or 3 ticks.
+function pushTravel(history: PaddleState["recentPush"], motion: number): number {
+  if (motion < 0) {
+    history.fill(0);
+    return motion;
+  }
+  const [last, previous, oldest] = history;
+  history[2] = previous;
+  history[1] = last;
+  history[0] = motion;
+  const speed = (motion + 2 * last + 2 * previous + oldest) * SIMULATION_HZ / 6;
+  // Metres per second. Preserve small adjustments, help a gentle push
+  // and give stronger strokes a shallower response without capping power.
+  const gentle = speed + Math.max(0, speed - 0.4);
+  const drive = 1.56 + 0.38 * speed;
+  return Math.min(gentle, drive) / SIMULATION_HZ;
 }
 
 // Measure mouse travel in metres before the reach limit can turn sideways
@@ -120,15 +141,22 @@ function holdFace(state: PaddleState, right: number, forward: number): boolean {
   return false;
 }
 
-export function stepPaddle(state: PaddleState, input: TickInput["paddle"]): void {
+export function stepPaddle(state: PaddleState, input: TickInput["paddle"] | undefined): void {
   const { target, lean } = state;
   const from = state.pose.position;
-  const right = 0.00125 * input.right;
-  const forward = 0.0011 * input.forward;
+  if (!input) {
+    // Releasing capture must also cancel motion still in the filter.
+    state.recentPush.fill(0);
+    target.x = from.x;
+    target.z = from.z;
+  }
+  const right = 0.00125 * (input?.right ?? 0);
+  const forward = 0.0011 * (input?.forward ?? 0);
+  const travel = pushTravel(state.recentPush, forward);
   // Clamp the target itself so reversing at a limit never pays back lost motion.
   target.x = clamp(aim(from.x, target.x, right), -0.5, 0.72);
   const reach = target.x - REST.x;
-  target.z = clamp(aim(from.z, target.z, -forward), -0.64 + 0.44 * reach * reach, -0.18);
+  target.z = clamp(aim(from.z, target.z, -travel), -0.64 + 0.44 * reach * reach, -0.18);
   const dx = target.x - from.x;
   const dz = target.z - from.z;
   const speed = Math.min(0.65, MAX_STEP / Math.max(MAX_STEP, Math.hypot(dx, dz)));

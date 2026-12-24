@@ -38,6 +38,7 @@ function replay(
   push: number,
   stance: "backhand" | "forehand" | "wide" = "backhand",
   lateral = 0,
+  packetTicks = 1,
 ): {
   contacts: FlightPath["contacts"];
   position: Vector3;
@@ -51,8 +52,13 @@ function replay(
   if (stance === "wide")
     input.push({ kind: "motion", time: ms * 150.5, dx: -70, dy: 0 });
   const start = stance === "wide" ? 170 : 184;
-  for (let tick = start; tick < start + 24; tick++)
-    input.push({ kind: "motion", time: (tick + 0.5) * ms, dx: lateral, dy: -push });
+  for (let tick = start; tick < start + 24; tick += packetTicks)
+    input.push({
+      kind: "motion",
+      time: (tick + 0.5) * ms,
+      dx: lateral * packetTicks,
+      dy: -push * packetTicks,
+    });
   const position = new Vector3();
   let contacts: FlightPath["contacts"] = [];
   let blade: PaddlePose | undefined;
@@ -78,9 +84,9 @@ test("a mouse stroke lands across the net at the same place from 30 to 240 FPS",
   const reference = replay(120, 18);
   expect(reference.contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
   const hit = reference.contacts.at(1);
-  expect(hit?.time).toBeCloseTo(0.8445, 4);
-  expect(hit?.outgoing.velocity.z).toBeCloseTo(-5.83, 2);
-  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.53, 2);
+  expect(hit?.time).toBeCloseTo(0.8485, 4);
+  expect(hit?.outgoing.velocity.z).toBeCloseTo(-5.97, 2);
+  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.58, 2);
   expect(reference.contacts.at(2)?.point.x).toBeCloseTo(0, 2);
   for (const fps of [30, 60, 144, 240])
     expect(replay(fps, 18)).toEqual(reference);
@@ -88,20 +94,54 @@ test("a mouse stroke lands across the net at the same place from 30 to 240 FPS",
 
 test("the same feed can fall short, catch the net, land deeper or go long", () => {
   expect(replay(120, 0).contacts.at(2)?.point.z).toBeGreaterThan(0);
-  expect(replay(120, 12).contacts.at(2)?.kind).toBe("net");
-  expect(replay(120, 24).contacts.at(2)?.point.z).toBeCloseTo(-0.98, 2);
-  const long = replay(120, 32);
+  expect(replay(120, 6).contacts.at(2)?.point.z).toBeGreaterThan(0);
+  expect(replay(120, 8).contacts.at(2)?.kind).toBe("net");
+  expect(replay(120, 12).contacts.at(2)?.point.z).toBeCloseTo(-0.39, 2);
+  expect(replay(120, 32).contacts.at(2)?.point.z).toBeCloseTo(-0.98, 2);
+  const long = replay(120, 54);
   expect(long.contacts.map((hit) => hit.kind)).toEqual(["table", "paddle"]);
   expect(long.position.z).toBeLessThan(-1.37);
   expect(long.position.y).toBeLessThan(0.76);
+});
+
+test(
+  "both faces keep a broad range of pushes playable with progressively deeper landings",
+  () => {
+    for (const side of ["forehand", "backhand"] as const) {
+      let depth = 0;
+      for (let push = 10; push <= 44; push++) {
+        const { contacts } = replay(120, push, side);
+        const landing = contacts.at(2);
+        if (landing?.kind !== "table")
+          throw new Error(`Missing clean landing for ${side} push ${push}`);
+        expect(-landing.point.z).toBeGreaterThan(depth);
+        depth = -landing.point.z;
+      }
+      expect(depth).toBeGreaterThan(1.3);
+    }
+  },
+);
+
+test("grouping the same mouse travel into larger packets keeps similar depth", () => {
+  for (const push of [12, 18, 24, 32, 40]) {
+    const reference = replay(120, push).contacts.at(2);
+    if (reference?.kind !== "table")
+      throw new Error("Missing reference landing");
+    for (const ticks of [2, 3]) {
+      const hit = replay(120, push, "backhand", 0, ticks).contacts.at(2);
+      if (hit?.kind !== "table")
+        throw new Error("Missing landing with grouped input");
+      expect(Math.abs(hit.point.z - reference.point.z)).toBeLessThan(0.02);
+    }
+  }
 });
 
 test("a diagonal forehand crosses the elbow and lands on the opposite side", () => {
   const { contacts, blade } = replay(60, 18, "wide", -10);
   expect(blade?.yaw).toBeLessThan(-2);
   expect(contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
-  expect(contacts.at(2)?.point.x).toBeCloseTo(-0.52, 2);
-  expect(contacts.at(2)?.point.z).toBeCloseTo(-0.59, 2);
+  expect(contacts.at(2)?.point.x).toBeCloseTo(-0.53, 2);
+  expect(contacts.at(2)?.point.z).toBeCloseTo(-0.63, 2);
 });
 
 test("either face can place the same feed left, straight and right without a turn", () => {

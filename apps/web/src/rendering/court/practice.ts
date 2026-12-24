@@ -52,13 +52,8 @@ export function createPractice(draw: Draw, drawPaddle?: DrawPaddle): Practice {
   }
 
   function move(endMs: number): void {
-    const motion = input?.step(endMs);
     previous = current;
-    if (!motion) {
-      paddle.target.x = paddle.pose.position.x;
-      paddle.target.z = paddle.pose.position.z;
-    }
-    stepPaddle(paddle, motion?.paddle ?? { right: 0, forward: 0 });
+    stepPaddle(paddle, input?.step(endMs)?.paddle);
     current = placePaddle(paddle.pose, feet);
   }
 

@@ -82,7 +82,7 @@ expr = "window.sampled && window.marker && window.returned"
 action = "expect"
 assert = "text"
 selector = "output[aria-label='Last shot'] span:first-of-type"
-text = "6.0 m/s"
+text = "6.1 m/s"
 
 [[steps]]
 action = "screenshot"
@@ -92,7 +92,7 @@ out = "return.png"
 # surface. The pale marker must not show through the blue playing surface.
 [[steps]]
 action = "eval"
-expr = "play(32, 2140); true"
+expr = "play(54, 2140); true"
 
 [[steps]]
 action = "expect"

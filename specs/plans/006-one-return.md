@@ -109,8 +109,9 @@ following values are gameplay choices for a generic blade.
   [Contact tests](../../packages/game/src/paddle-contact.test.ts) also cover
   both faces, turning, grazes, simultaneous travel, contact order and energy
   loss in the local contact frame across 500 combinations.
-- Set resting pitch to 0.19 rad. With neutral yaw, a sweep of 182 central
-  strokes yielded 134 direct far-side landings, up from 72 at 0.11 rad. Start at
+- Set resting pitch to 0.19 rad. With neutral yaw and the push response
+  below, 157 of 182 central strokes landed directly on the far half,
+  up from 65 at 0.11 rad. Start at
   release ticks 80–104 in steps of two, pull back 0 or 110 mouse counts,
   and push 12–24 counts per tick in steps of two for 24 ticks. Use default
   sensitivity, centre the blade with −104 horizontal counts while loading
@@ -119,17 +120,20 @@ following values are gameplay choices for a generic blade.
 [Input replays](../../apps/web/src/rendering/court/return.test.ts) check the
 following examples at default sensitivity. The backhand starts its push
 94 ticks after release with 110 counts of preparation. The 18-count shot
-touches the paddle at 0.844 s and leaves at 6.0 m/s. The same samples play
+touches the paddle at 0.848 s and leaves at 6.1 m/s. The same samples play
 back identically at 30, 60, 120, 144 and 240 FPS. [Chrome](../../tests/e2e/return.e2e.toml)
 checks the centre-line return, the last-hit readout and ball occlusion.
 
 | Forward counts per tick | First result after contact |
 | ----------------------: | -------------------------- |
 |                       0 | Home half                  |
-|                      12 | Net                        |
-|                      18 | 53 cm past the net         |
-|                      24 | 98 cm past the net         |
-|                      32 | Long                       |
+|                       8 | Net                        |
+|                      12 | 39 cm past the net         |
+|                      18 | 58 cm past the net         |
+|                      24 | 75 cm past the net         |
+|                      32 | 98 cm past the net         |
+|                      40 | 124 cm past the net        |
+|                      54 | Long                       |
 
 ### Aim with either face
 
@@ -143,6 +147,25 @@ Try the 18-count push with −6, 0 and +6 horizontal counts per tick.
 Both faces land about 28 cm left, within 1 cm of centre and about 28 cm
 right respectively. Repeat after a full reach to check the face stays
 stable as the paddle returns to the centre.
+
+### Control the pace of a rally
+
+Shape forward travel on the [visible paddle](../../packages/game/src/paddle.ts).
+Leave lateral control, pullback, face selection and the contact model alone.
+The controller has no information about the incoming ball or landing point.
+
+- Smooth the current and previous three forward displacements with weights
+  `[1, 2, 2, 1] / 6`. This evens out two- and three-tick mouse packets. Motion
+  starts immediately, with a mean delay of 12.5 ms at 120 Hz. A reversal or
+  loss of capture cancels the remaining travel.
+- For smoothed forward speed `v` in m/s, keep fine adjustments up to 0.4 m/s
+  linear. Help gentle pushes with `v + max(0, v − 0.4)` until it meets
+  `1.56 + 0.38 v`. Follow that gentler slope for stronger pushes. A very
+  light touch can still fall short and a hard swing can still overshoot.
+- On the reference feed above, the continuous range of clean returns grew
+  from 15–28 to 10–44 whole counts per tick. The range depends on timing,
+  sensitivity and contact position. Compare depth on both faces, then
+  repeat with the same travel grouped into larger packets.
 
 ## 4.2.3 Block · proposed
 

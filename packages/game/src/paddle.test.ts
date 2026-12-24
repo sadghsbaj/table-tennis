@@ -56,6 +56,32 @@ test("a fast flick is bounded and reverses immediately, even at the reach limit"
   expect(paddle.pose.position.x).toBeLessThan(limit);
 });
 
+test(
+  "small depth adjustments keep their full travel, and a reversal cancels the push",
+  () => {
+    const paddle = createPaddle();
+    const rest = paddle.pose.position.z;
+    settle(paddle, 0, 3);
+    expect(paddle.pose.position.z).toBeCloseTo(rest - 0.0033, 10);
+    settle(paddle, 0, -3);
+    expect(paddle.pose.position.z).toBeCloseTo(rest, 10);
+    stepPaddle(paddle, { right: 0, forward: 120 });
+    const depth = paddle.pose.position.z;
+    expect(depth).toBeLessThan(rest);
+    settle(paddle, 0, -4);
+    expect(paddle.pose.position.z).toBeCloseTo(depth + 0.0044, 10);
+  },
+);
+
+test("releasing capture clears queued forward motion before recapture", () => {
+  const paddle = createPaddle();
+  stepPaddle(paddle, { right: 0, forward: 90 });
+  const depth = paddle.pose.position.z;
+  stepPaddle(paddle, undefined);
+  settle(paddle);
+  expect(paddle.pose.position.z).toBe(depth);
+});
+
 test("the forehand turns smoothly and small corrections retain the chosen face", () => {
   const paddle = createPaddle();
   settle(paddle, 48);
@@ -153,10 +179,11 @@ test("small samples of a slower diagonal push add up before the face can turn", 
 
 test("the reach limit cannot release a push when a sideways sweep shortens depth", () => {
   const paddle = createPaddle();
-  stepPaddle(paddle, { right: 0, forward: 300 });
+  stepPaddle(paddle, { right: 0, forward: 1000 });
   for (let tick = 0; tick < 7; tick++)
     stepPaddle(paddle, { right: 0, forward: 0 });
   const depth = paddle.pose.position.z;
+  expect(depth).toBeLessThan(-0.63);
   for (let tick = 0; tick < 9; tick++)
     stepPaddle(paddle, { right: 28, forward: 0 });
   expect(paddle.pose.position.z - depth).toBeGreaterThan(0.03);
