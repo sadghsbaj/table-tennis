@@ -95,7 +95,7 @@ function speed(ball: BallState): number {
 
 // A contact can change the spin axis between two regular ticks. Save the exact
 // orientation there and compose the next turn in world coordinates.
-export function recordFlight(ball: BallState): {
+export function recordFlight(ball: BallState, start = 0): {
   samples: Sample[];
   contacts: Impact[];
   axis: Vector3;
@@ -123,7 +123,7 @@ export function recordFlight(ball: BallState): {
     spin = next;
     return point;
   }
-  const initial = record(ball, 0);
+  const initial = record(ball, start);
   return {
     samples,
     contacts,
@@ -231,7 +231,7 @@ export function sampleFlight(
   target: Vector3,
   rotation?: Quaternion,
 ): void {
-  const seconds = Math.max(0, time);
+  const seconds = Math.max(path.samples.at(0)?.time ?? 0, time);
   const last = path.samples.at(-1);
   if (last && seconds >= last.time) {
     target.copy(last.position);

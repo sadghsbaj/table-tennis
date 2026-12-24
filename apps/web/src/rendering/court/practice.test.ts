@@ -1,16 +1,21 @@
 import {
+  BALL,
+  BLADE,
   createPaddle,
   FOOTWORK,
   MACHINE_OUTLET,
   SIMULATION_HZ,
+  TABLE,
   type CourtContact,
   type PaddlePose,
 } from "@table-tennis/game";
-import { Quaternion, Vector3 } from "three";
+import { Box3, Quaternion, Vector3 } from "three";
 import { expect, test } from "vitest";
 
 import { InputBuffer } from "../../input/buffer";
 
+import { disposeModel } from "./model";
+import { paddleModel, poseBlade } from "./paddle";
 import { createPractice, type Practice } from "./practice";
 import { sampleFlight } from "./trajectory";
 
@@ -259,6 +264,51 @@ test(
     practice.advance(18000);
     practice.advance(18100);
     expect(view.ready).toBeGreaterThan(0);
+  },
+);
+
+test(
+  "the toss interpolates through release and the partner clears the deck on low blocks",
+  () => {
+    const input = new InputBuffer();
+    input.push({ kind: "key", time: 1, code: "KeyW", down: true });
+    input.push({ kind: "key", time: 750, code: "KeyW", down: false });
+    const paddle = paddleModel(true);
+    const bounds = new Box3();
+    const ball = new Vector3();
+    let low = Infinity;
+    let peak = 0;
+    let closest = Infinity;
+    let counters = 0;
+    const practice = createPractice(
+      (path, time) => {
+        sampleFlight(path, time, ball);
+        if (time < 0.05) {
+          closest = Math.min(closest, ball.distanceTo(paddle.position));
+          peak = Math.max(peak, ball.y);
+        }
+        counters = path.contacts.filter((hit) => hit.kind === "paddle" && hit.point.z < 0).length;
+      },
+      undefined,
+      undefined,
+      { block: true },
+      (from, to, alpha) => {
+        poseBlade(paddle, from, to, alpha);
+        low = Math.min(low, bounds.setFromObject(paddle, true).min.y);
+      },
+    );
+    practice.setInput({
+      step: (time) => input.consume(time),
+      skipTo: (time) => input.skipTo(time),
+      reset: () => input.clear(),
+    });
+    for (let frame = 0; frame < 600; frame++)
+      practice.advance(frame * 1000 / 240);
+    expect(counters).toBe(1);
+    expect(low).toBeGreaterThan(TABLE.height + 0.01);
+    expect(peak).toBeCloseTo(MACHINE_OUTLET.y + 0.196, 3);
+    expect(closest).toBeCloseTo(BALL.radius + BLADE.thickness / 2 + BLADE.rubberThickness, 4);
+    disposeModel(paddle);
   },
 );
 

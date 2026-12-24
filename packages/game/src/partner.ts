@@ -1,6 +1,7 @@
 import { planCentreHit, stepCourtFlight, type CourtContact } from "./bounce";
 import { flightAt } from "./collision";
-import { MACHINE_OUTLET } from "./machine";
+import { GRAVITY } from "./flight";
+import { FEED_TOPSPIN, FEED_VELOCITY, MACHINE_OUTLET } from "./machine";
 import { CONTACT_DEPTH } from "./reach";
 import { dot } from "./vector";
 import { SIMULATION_HZ, TABLE, type Vector3 } from "./world";
@@ -8,6 +9,7 @@ import type { PaddlePose } from "./paddle";
 import type { BallState } from "./state";
 
 const TICK = 1 / SIMULATION_HZ;
+const TOSS_SECONDS = 0.4;
 const READY: PaddlePose = {
   position: { x: 0, y: 1.08, z: -1.51 },
   pitch: -0.11,
@@ -27,6 +29,55 @@ export interface Counter {
   at: number;
   duration: number;
 }
+
+// The practice toss is a vertical arc ending exactly at the machine outlet.
+// The opening ball is repeatable regardless of the previous exchange.
+export function tossBall(ball: BallState, age: number): void {
+  const time = age * TICK;
+  if (time < -TOSS_SECONDS)
+    return;
+  ball.position.y = MACHINE_OUTLET.y - 0.5 * GRAVITY * time * (time + TOSS_SECONDS);
+  ball.velocity.y = -GRAVITY * (time + TOSS_SECONDS / 2);
+}
+
+function contactPose(position: Vector3, normal: Vector3): PaddlePose {
+  const forehand = position.x < -0.24;
+  // Lay the handle farther to the side when lifting a low return.
+  const low = Math.max(0, (1 - position.y) / 0.085);
+  return {
+    position: {
+      x: position.x - normal.x * CONTACT_DEPTH,
+      y: position.y - normal.y * CONTACT_DEPTH,
+      z: position.z - normal.z * CONTACT_DEPTH,
+    },
+    pitch: -Math.atan2(normal.y, normal.z),
+    // On the partner's right, meet the ball with the opposite rubber.
+    // Reversing the blade axis also brings the handle back towards the body.
+    yaw: Math.asin(normal.x) + (forehand ? Math.PI : 0),
+    roll: -0.97 - 0.34 * Math.max(Math.abs(position.x), low),
+  };
+}
+
+function openingStroke(): Counter {
+  const ball = {
+    position: { ...MACHINE_OUTLET },
+    velocity: { x: 0, y: 0, z: 0 },
+    angularVelocity: { x: 0, y: 0, z: 0 },
+  };
+  tossBall(ball, 0);
+  const hit = planCentreHit(ball, FEED_VELOCITY, FEED_TOPSPIN);
+  if (!hit)
+    throw new Error("Unreachable opening feed");
+  return {
+    start: READY,
+    contact: contactPose(ball.position, hit.normal),
+    speed: hit.speed,
+    at: 0,
+    duration: TOSS_SECONDS * SIMULATION_HZ + 10,
+  };
+}
+
+const FEED = openingStroke();
 
 function contactCost({ x, y, z }: Vector3): number {
   if (Math.abs(x) > 0.96 || z > -0.68 || y < 0.915 || y > 1.45)
@@ -108,18 +159,8 @@ export function planCounter(
   );
   if (!hit || hit.normal.z < 0.65 || dot(hit.speed, hit.speed) > 8 ** 2)
     return;
-  const { normal, speed } = hit;
-  const contact = {
-    position: {
-      x: x - normal.x * CONTACT_DEPTH,
-      y: y - normal.y * CONTACT_DEPTH,
-      z: z - normal.z * CONTACT_DEPTH,
-    },
-    pitch: -Math.atan2(normal.y, normal.z),
-    yaw: Math.asin(normal.x),
-    roll: -1.03,
-  };
-  return { start, contact, speed, at: age + ticks + 0.5, duration: ticks + 0.5 };
+  const contact = contactPose(ball.position, hit.normal);
+  return { start, contact, speed: hit.speed, at: age + ticks + 0.5, duration: ticks + 0.5 };
 }
 
 function blend(a: PaddlePose, b: PaddlePose, t: number): PaddlePose {
@@ -137,25 +178,27 @@ function blend(a: PaddlePose, b: PaddlePose, t: number): PaddlePose {
   };
 }
 
-// Ease through the backswing and finish. Keep the centre tick linear so
-// the visible movement gives the collision solver the planned velocity.
+// The first ball leaves on a tick boundary. Counters meet it halfway
+// through a tick. Stay linear across contact in both cases.
+function strokeTravel(
+  ticks: number,
+  contact: PaddlePose,
+  speed: Vector3,
+  opening: boolean,
+): number {
+  const centre = opening ? TICK : TICK / 2;
+  const time = Math.abs(ticks) * TICK;
+  const space = contact.position.y - TABLE.height - 0.145;
+  const length = ticks < 0 ? Math.max(0.012, Math.min(0.09, space)) : 0.11;
+  const reach = length / Math.max(1, Math.sqrt(dot(speed, speed)));
+  const ease = reach * (1 - Math.exp(-Math.max(0, time - centre) / reach));
+  return Math.sign(ticks) * (Math.min(centre, time) + ease);
+}
+
 export function partnerPose(counter: Counter | undefined, age: number): PaddlePose {
-  if (!counter) {
-    // Brush forward through the opening feed, then settle behind the end line.
-    const serve = {
-      ...READY,
-      pitch: 0,
-      position: { ...MACHINE_OUTLET, z: MACHINE_OUTLET.z - CONTACT_DEPTH },
-    };
-    if (age <= 0)
-      return blend(READY, serve, (age + 24) / 24);
-    return blend(serve, READY, age / 36);
-  }
-  const { start, contact, speed, at, duration } = counter;
+  const { start, contact, speed, at, duration } = counter ?? FEED;
   const ticks = age - at;
-  const time = (Math.abs(ticks) - 0.5) * TICK;
-  const reach = 0.09 / Math.max(1, Math.sqrt(dot(speed, speed)));
-  const travel = Math.sign(ticks) * (TICK / 2 + reach * (1 - Math.exp(-time / reach)));
+  const travel = strokeTravel(ticks, contact, speed, !counter);
   const pose = {
     ...contact,
     position: {
@@ -164,8 +207,15 @@ export function partnerPose(counter: Counter | undefined, age: number): PaddlePo
       z: contact.position.z + speed.z * travel,
     },
   };
-  if (ticks < -6)
-    return blend(start, pose, (ticks + duration - 10) / (duration - 16));
+  if (ticks < -6) {
+    const progress = Math.max(0, (ticks + duration - 10) / Math.max(1, duration - 16));
+    const winding = Math.sin(progress * Math.PI) ** 2;
+    const back = blend(start, pose, progress);
+    back.position.x += winding * (counter ? 0.08 * Math.tanh(5 * contact.position.x) : -0.16);
+    back.position.z -= winding * 0.14;
+    back.roll -= winding * 0.24;
+    return back;
+  }
   if (ticks > 10)
     return blend(pose, READY, (ticks - 10) / 46);
   return pose;

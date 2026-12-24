@@ -76,7 +76,7 @@ export function createPractice(
   let previousPartner = training?.partner;
   const machine = training ?? createBallMachine();
   const loadTicks = -machine.age;
-  let track = recordFlight(machine.ball);
+  let track = recordFlight(machine.ball, -loadTicks / SIMULATION_HZ);
   let clock = createFixedStepClock(step, skip);
   let rehearsal: ReturnType<typeof createFixedStepClock> | undefined;
 
@@ -114,7 +114,7 @@ export function createPractice(
       ? stepTraining(training, sweep)
       : stepBallMachine(machine, sweep, alternate);
     if (feed !== machine.feed)
-      track = recordFlight(machine.ball);
+      track = recordFlight(machine.ball, -loadTicks / SIMULATION_HZ);
     recordImpacts(hits, live);
     if (training?.age === 0)
       onImpact?.("feed", player.position.x);
@@ -126,9 +126,15 @@ export function createPractice(
   }
 
   function recordImpacts(hits: CourtContact[], live: boolean): void {
-    if (machine.age === 0)
+    if (machine.age === 0) {
+      // Spin starts at release. Retain the last unspun sample so the ball
+      // and the partner's paddle meet on the same interpolated frame.
+      const before = track.last;
       track = recordFlight(machine.ball);
-    if (machine.age <= 0)
+      if (training)
+        track.samples.unshift(before);
+    }
+    if (machine.age <= 0 && !training)
       return;
     const end = machine.age / SIMULATION_HZ;
     // Emit each impact once from the simulation, independent of how many
@@ -168,7 +174,8 @@ export function createPractice(
     displayPlayer(alpha);
     const age = machine.age - 1 + alpha;
     const ready = age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
-    draw(track, Math.max(0, age / SIMULATION_HZ), ready, machine.feed, log, training);
+    const time = (training ? age : Math.max(0, age)) / SIMULATION_HZ;
+    draw(track, time, ready, machine.feed, log, training);
   }
 
   display(0);
@@ -216,7 +223,7 @@ export function createPractice(
       else
         Object.assign(machine, createBallMachine());
       rememberPose();
-      track = recordFlight(machine.ball);
+      track = recordFlight(machine.ball, -loadTicks / SIMULATION_HZ);
       clock = createFixedStepClock(step, skip);
       rehearsal = undefined;
       display(0);

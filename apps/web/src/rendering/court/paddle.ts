@@ -85,12 +85,17 @@ export function poseBlade(
   );
 }
 
-export function createPracticePaddle(parent: Object3D, partner = false): DrawPaddle {
+export function paddleModel(partner: boolean): Group {
   const paddle = new Group();
   blade(paddle, partner);
   handle(paddle);
   // The hall bakes its shadow map once. Keep the moving blade out of it.
   paddle.traverse((part) => part.castShadow = false);
+  return paddle;
+}
+
+export function createPracticePaddle(parent: Object3D, partner = false): DrawPaddle {
+  const paddle = paddleModel(partner);
   const shadow = contactShadow(parent, 0.22, 0.1, BLADE.radius);
   parent.add(paddle);
   return (previous, current, alpha) => {

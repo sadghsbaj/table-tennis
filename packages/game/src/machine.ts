@@ -6,6 +6,8 @@ import type { BallState } from "./state";
 // Hold the ball at the outlet, then leave time for it to clear the home end.
 const READY_TICKS = 0.75 * SIMULATION_HZ;
 const INTERVAL_TICKS = 2.5 * SIMULATION_HZ;
+export const FEED_VELOCITY = Object.freeze({ x: 0, y: 2.22, z: 4.7 });
+export const FEED_TOPSPIN = 160;
 export const MACHINE_OUTLET = Object.freeze({
   x: 0,
   y: TABLE.height + 0.28,
@@ -52,8 +54,8 @@ export function stepBallMachine(
     // between the left and right feeds.
     const wide = alternate && machine.feed % 2 === 0;
     const x = wide ? machine.feed % 4 === 2 ? -0.75 : 0.75 : 0;
-    machine.ball.velocity = { x, y: 2.22, z: 4.7 };
-    machine.ball.angularVelocity.x = 160;
+    machine.ball.velocity = { ...FEED_VELOCITY, x };
+    machine.ball.angularVelocity.x = FEED_TOPSPIN;
   }
   if (machine.age <= 0 || machine.ball.position.y <= BALL.radius)
     return [];

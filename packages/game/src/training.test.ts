@@ -1,10 +1,13 @@
 import { expect, test } from "vitest";
 
 import {
+  createBallMachine,
   createGameState,
   createRallyHand,
   createTraining,
   SIMULATION_HZ,
+  stepBallMachine,
+  stepCourtFlight,
   stepTraining,
   stepTrainingHand,
   type CourtContact,
@@ -13,6 +16,7 @@ import {
   type TickInput,
   type Training,
 } from "./index";
+import { tossBall } from "./partner";
 
 function session(): {
   match: Training;
@@ -27,7 +31,7 @@ function session(): {
     throw new Error("Missing practice player");
   const hand = createRallyHand(player);
   const hits: CourtContact[] = [];
-  function step(right = 0, forward = 0, walking = 0): void {
+  const step = (right = 0, forward = 0, walking = 0): void => {
     const input: TickInput = {
       movement: { right: 0, forward: walking },
       paddle: { right, forward },
@@ -36,9 +40,38 @@ function session(): {
     const from = hand.blade;
     const to = stepTrainingHand(match, hand, player, { block: true }, input);
     hits.push(...stepTraining(match, { from, to }));
-  }
+  };
   return { match, hand, step, hits, player };
 }
+
+test("the tossed ball meets a moving rubber that produces the practice feed", () => {
+  const match = createTraining();
+  const machine = createBallMachine();
+  const start = match.ball.position.y;
+  let peak = start;
+  while (match.age < 0) {
+    stepTraining(match);
+    stepBallMachine(machine);
+    peak = Math.max(peak, match.ball.position.y);
+  }
+  expect(peak - start).toBeCloseTo(0.196, 3);
+  expect(match.ball).toEqual(machine.ball);
+
+  // Replay the instant of release as a free ball falling onto the paddle.
+  const falling = createBallMachine().ball;
+  tossBall(falling, 0);
+  const from = match.partner;
+  stepTraining(match);
+  const hit = stepCourtFlight(falling, "air", { from, to: match.partner }).at(0);
+  if (hit?.kind !== "paddle")
+    throw new Error("Opening swing missed the toss");
+  expect(hit.time).toBeCloseTo(0, 9);
+  expect(hit.offset).toBeLessThan(0.001);
+  for (const axis of ["x", "y", "z"] as const) {
+    expect(hit.outgoing.velocity[axis]).toBeCloseTo(machine.ball.velocity[axis], 5);
+    expect(hit.outgoing.angularVelocity[axis]).toBeCloseTo(machine.ball.angularVelocity[axis], 5);
+  }
+});
 
 test(
   "the same ball alternates legal bounces and physical paddle contacts over a long rally",
@@ -90,16 +123,26 @@ test.each([-1, 1])("a gentle diagonal push from a steady block keeps playing to 
   }
 });
 
-test("a cross-court brush pulls the partner wide, then the hand recovers for a block", () => {
+test.each([-1, 1])("the partner turns to counter a cross-court brush on side %i", (
+  side: number,
+) => {
   const { match, hand, step, hits } = session();
   step();
   step(0, -110);
+  let face = 0;
+  let turn = 0;
   for (let tick = 2; tick < 530; tick++) {
-    const dx = tick >= 171 && tick < 180 ? 16 : 0;
+    const dx = tick >= 171 && tick < 180 ? 16 * side : 0;
+    const yaw = match.partner.yaw;
     step(dx, tick >= 165 && tick < 189 ? 32 : 0);
+    turn = Math.max(turn, Math.abs(yaw - match.partner.yaw));
+    if (hits.length === 4 && !face)
+      face = Math.cos(match.partner.yaw);
   }
-  expect(hits[3]?.kind).toBe("paddle");
-  expect(hits[3]?.point.x).toBeGreaterThan(0.75);
+  expect(hits.at(3)?.kind).toBe("paddle");
+  expect((hits.at(3)?.point.x ?? 0) * side).toBeGreaterThan(0.75);
+  expect(face * side).toBeGreaterThan(0.8);
+  expect(turn).toBeLessThan(0.16);
   expect(match.returns).toBe(2);
   expect(hand.paddle.target.x).toBeCloseTo(0, 3);
   expect(hand.paddle.target.z).toBeCloseTo(-0.33, 3);

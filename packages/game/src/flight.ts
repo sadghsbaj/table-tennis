@@ -4,7 +4,7 @@ import type { BallState } from "./state";
 export type FlightModel = "air" | "gravity";
 
 const TICK_SECONDS = 1 / SIMULATION_HZ;
-const GRAVITY = 9.81; // m/s², towards negative Y
+export const GRAVITY = 9.81; // m/s², towards negative Y
 // Force coefficients divided by ball mass. See specs/plans/005-ball-flight.md.
 const DRAG = 3.8e-4 / BALL.mass;
 const MAGNUS = 4.86e-6 / BALL.mass;

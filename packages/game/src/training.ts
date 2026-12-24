@@ -1,7 +1,7 @@
 import { missedTable, stepCourtFlight, type CourtContact } from "./bounce";
 import { createBallMachine, stepBallMachine, type BallMachine } from "./machine";
 import { recoverPaddle, type PaddlePose } from "./paddle";
-import { partnerPose, planCounter, type Counter } from "./partner";
+import { partnerPose, planCounter, tossBall, type Counter } from "./partner";
 import { stepRallyHand, type RallyControls, type RallyHand } from "./rally";
 import { BALL, SIMULATION_HZ } from "./world";
 import type { TickInput } from "./input";
@@ -121,6 +121,7 @@ function checkMiss(state: Training): void {
 export function stepTraining(state: Training, player?: PaddleSweep): CourtContact[] {
   if (state.age < 0) {
     state.partner = partnerPose(undefined, state.age + 1);
+    tossBall(state.ball, state.age + 1);
     return stepBallMachine(state);
   }
   if (state.outcome && state.age >= state.restartAt) {
