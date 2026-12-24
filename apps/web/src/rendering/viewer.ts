@@ -25,6 +25,7 @@ import { createPracticePaddle } from "./court/paddle";
 import { createPractice, type DrawPlayer, type Practice } from "./court/practice";
 import { returnResult } from "./court/shots";
 import { createTable } from "./court/table";
+import { createHome, type HomeView } from "./partner/home";
 import { createPartner } from "./partner/partner";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
@@ -99,11 +100,13 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 }
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
-  if (mode === "machine" || mode === "rally") {
-    // At full reach the rubber extends 0.37 units down per unit of depth.
-    // Leave a little extra for the grip and a strip for the control bar.
-    // Give the partner headroom while keeping the near grip above the HUD.
-    const lift = mode === "rally" ? 20 - 0.037 * height : 20;
+  if (mode === "rally") {
+    // Keep a full pullback above the controls, including at a turned stance.
+    const available = Math.max(0.5, 1 - 124 / height);
+    return Math.max(0.542, 0.90 / camera.aspect, 0.435 / available);
+  }
+  if (mode === "machine") {
+    const lift = 20;
     const controls = 62;
     camera.setViewOffset(width, height, 0, lift, width, height);
     const available = Math.max(0.5, 1 - 2 * (controls - lift) / height);
@@ -148,13 +151,13 @@ function rallyResult(training: Training, previous: string, miss: string): string
 function setupPractice(
   scene: Scene,
   onFeed: OnFeed,
-  rally: boolean,
+  home: HomeView | undefined,
   drawPlayer: DrawPlayer,
 ): Practice {
-  const signal = rally ? undefined : createLauncher(scene);
+  const signal = home ? undefined : createLauncher(scene);
   const showBall = createCourtBall(scene);
   const showNet = createNetMotion(scene);
-  const partner = rally ? createPartner(scene) : undefined;
+  const partner = home ? createPartner(scene, home) : undefined;
   let currentFeed = 0;
   let last: PracticeHit | undefined;
   let result = "";
@@ -181,7 +184,31 @@ function setupPractice(
       onFeed(feed, last, result);
     }
   };
-  return createPractice(draw, createPracticePaddle(scene), drawPlayer, { block: true }, partner);
+  return createPractice(
+    draw,
+    createPracticePaddle(scene, home?.blade),
+    drawPlayer,
+    { block: true },
+    partner,
+  );
+}
+
+// Orbit around the ready hand when turning. Mouse movement never moves
+// the camera. The machine retains its elevated calibration view.
+function followPlayer(camera: PerspectiveCamera, onMove: DrawPlayer, home?: HomeView): DrawPlayer {
+  const radius = home ? 1.14 : 1.51;
+  const height = home ? 1.81 : 2.28;
+  const pitch = home ? -0.472 : -0.522;
+  return (x, z, manual, facing) => {
+    camera.rotation.set(pitch, facing, 0, "YXZ");
+    camera.position.set(
+      x + radius * Math.sin(facing),
+      height,
+      z - 0.33 + radius * Math.cos(facing),
+    );
+    home?.draw(x, z, camera);
+    onMove(x, z, manual, facing);
+  };
 }
 
 export function mountViewer(
@@ -202,6 +229,7 @@ export function mountViewer(
   const scene = new Scene();
   const sun = sunlight();
   const camera = new PerspectiveCamera(45, 1, 0.025, 24);
+  const home = mode === "rally" ? createHome(scene) : undefined;
   const orbit = setupCamera(camera, canvas, mode);
 
   let studio: Studio | undefined;
@@ -282,23 +310,7 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine" || mode === "rally")
-        practice = setupPractice(
-          scene,
-          onFeed,
-          mode === "rally",
-          (x, z, manual, facing) => {
-            // Orbit with the shoulders around the ready hand. Looking down
-            // separates the bounce from the rubber without chasing the mouse.
-            const radius = 1.51;
-            camera.rotation.set(-0.522, facing, 0, "YXZ");
-            camera.position.set(
-              x + radius * Math.sin(facing),
-              2.28,
-              z - 0.33 + radius * Math.cos(facing),
-            );
-            onMove(x, z, manual, facing);
-          },
-        );
+        practice = setupPractice(scene, onFeed, home, followPlayer(camera, onMove, home));
       else if (mode === "flight")
         flight = createFlightPreview(scene);
       else

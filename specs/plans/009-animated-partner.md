@@ -15,7 +15,7 @@ The ball machine and home paddle keep their existing controls.
   solve the playing arm from the simulated paddle and the original grip
   transform. No animation writes to the training state.
 - Load the model only for Rally. Keep the existing paddle playable if
-  the download fails. The local player remains a paddle in this view.
+  the download fails. Both players share the same source asset.
 
 ## Body contacts
 
@@ -29,6 +29,20 @@ A body hit after a legal landing ends the rally as a winner. A direct drive
 past the end line is long. Keep simulating rebounds until the next feed
 without changing the result or awarding a second return. Skip the body
 during the opening toss and when the model is unavailable.
+
+## 5.3.1 First-person view
+
+A camera behind the player hid part of the near rubber behind the shoulder.
+Use a steady first-person view with enough room to see the handle during a
+pullback. Follow footwork and explicit turns around the ready hand. Keep
+the higher ball-machine view as a reference.
+
+The local arm has an independent copy of the skeleton. Show only the
+playing arm and wristband. Place the hand from the interpolated paddle and
+the same shakehand grip as the partner. Extend the upper arm out of frame
+and compensate at the elbow to preserve the forearm and hand proportions.
+This is a visual effect only. It never writes to the paddle or supplies
+collision geometry. The opponent still uses the full animated body.
 
 ## Asset
 

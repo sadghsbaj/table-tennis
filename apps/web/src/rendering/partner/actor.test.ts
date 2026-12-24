@@ -10,7 +10,17 @@ import {
   type TickInput,
   type Training,
 } from "@table-tennis/game";
-import { Box3, Quaternion, Texture, Vector3, type Object3D } from "three";
+import {
+  Box3,
+  Group,
+  PerspectiveCamera,
+  Quaternion,
+  SkinnedMesh,
+  Texture,
+  Vector3,
+  type AnimationClip,
+  type Object3D,
+} from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { expect, test } from "vitest";
 
@@ -18,6 +28,7 @@ import { paddleModel, poseBlade } from "../court/paddle";
 
 import { createActor } from "./actor";
 import { createBody } from "./body";
+import { createHome } from "./home";
 import { joint } from "./limb";
 import rigUrl from "./partner.glb?url&inline";
 
@@ -26,6 +37,7 @@ import rigUrl from "./partner.glb?url&inline";
 async function player(): Promise<
   {
     scene: Object3D;
+    animations: AnimationClip[];
     draw(training: Training, previous?: PaddlePose, alpha?: number): Vector3;
     palm: Object3D;
     body: PartnerBody;
@@ -67,7 +79,7 @@ async function player(): Promise<
     expect(grip.distanceTo(blade.position)).toBeLessThan(0.0001);
     return blade.position.clone();
   };
-  return { scene, draw, palm, body: createBody(scene, animate) };
+  return { scene, animations, draw, palm, body: createBody(scene, animate) };
 }
 
 test("the palm presents the real ball and the opening swing meets it", async () => {
@@ -215,3 +227,45 @@ test("the ready pose covers the visible partner and leaves space beside the head
   expect(target(-0.055, 1.2)).toBe("torso");
   expect(target(0.24, 0.05)).toBe("foot");
 });
+
+test(
+  "the first-person grip tracks the real rubber through both faces and leaves the partner intact",
+  async () => {
+    const { scene, animations } = await player();
+    const world = new Group();
+    const home = createHome(world);
+    const camera = new PerspectiveCamera(55, 16 / 9);
+    const partnerHand = joint(scene, "hand_r");
+    const original = partnerHand.getWorldPosition(new Vector3());
+    const source = joint(scene, "Player");
+    if (!(source instanceof SkinnedMesh))
+      throw new Error("Missing practice mesh");
+    const count = source.geometry.index?.count;
+    home.attach(scene, animations);
+    const socket = joint(world, "Paddle");
+    const arm = joint(world, "Player");
+    if (!(arm instanceof SkinnedMesh))
+      throw new Error("Missing arm mesh");
+    expect(arm.geometry.index?.count).toBeLessThan(count ?? 0);
+    expect(arm.skeleton).not.toBe(source.skeleton);
+    expect(joint(world, "Hair_SimpleParted").visible).toBe(false);
+    const { blade } = home;
+    for (let i = 0; i <= 18; i++) {
+      const t = i / 18;
+      blade.position.set(-0.45 + 1.15 * t, 1.04, 1.47 - 0.3 * Math.sin(Math.PI * t));
+      blade.rotation.set(0.13, -Math.PI * t, 0.8);
+      const position = blade.position.clone();
+      const orientation = blade.quaternion.clone();
+      home.draw(0, 1.87, camera);
+      expect(blade.position).toEqual(position);
+      expect(blade.quaternion.equals(orientation)).toBe(true);
+      const centre = socket.localToWorld(new Vector3(0, 0.047, 0));
+      expect(centre.distanceTo(position)).toBeLessThan(0.0001);
+      expect(
+        socket.getWorldQuaternion(new Quaternion()).normalize().angleTo(orientation),
+      ).toBeLessThan(0.001);
+    }
+    expect(partnerHand.getWorldPosition(new Vector3())).toEqual(original);
+    expect(source.geometry.index?.count).toBe(count);
+  },
+);

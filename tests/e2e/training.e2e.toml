@@ -71,13 +71,22 @@ patch.height = 30;
 const context = patch.getContext("2d", {willReadFrequently:true});
 requestAnimationFrame(function checkPartner() {
   if (elapsed < 2228) return requestAnimationFrame(checkPartner);
-  context.drawImage(court, -725, -122, 1280, 720);
+  context.drawImage(court, -722, -115, 1280, 720);
   const pixels = context.getImageData(0,0,64,30).data;
   let navy = 0;
   for (let i=0; i<pixels.length; i+=4) {
     if (pixels[i]<80 && pixels[i+1]<100 && pixels[i+2]>pixels[i]+12) navy++;
   }
   if (navy < 850) return requestAnimationFrame(checkPartner);
+  // The home paddle has recovered to centre. Its teal cuff sits directly
+  // below the grip, in front of the near table apron.
+  context.drawImage(court, -665, -505, 1280, 720);
+  const hand = context.getImageData(0,0,64,30).data;
+  let teal = 0;
+  for (let i=0; i<hand.length; i+=4) {
+    if (hand[i]<85 && hand[i+1]>130 && hand[i+2]>125) teal++;
+  }
+  if (teal < 350) return requestAnimationFrame(checkPartner);
   window.partnerVisible = true;
 });
 true

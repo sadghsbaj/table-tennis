@@ -25,9 +25,9 @@ can block, place a shot and recover for the next ball.
 
 These are hypotheses for a playtest. Change one variable at a time.
 
-- **View.** Start just above and behind the player, centered on the table.
-  Keep the camera steady during footwork. Frame the player low enough to see
-  the near edge and the paddle. Compare with first person on identical feeds.
+- **View.** Play in first person. Keep the camera steady as the hand moves.
+  Follow footwork and deliberate turns. The near edge, bounce and paddle
+  should stay readable through both forehand and backhand reaches.
 - **Movement.** Use WASD or arrows for lateral steps and limited forward and
   backward movement. Let the player character reach for nearby balls and
   choose forehand or backhand from the contact position.

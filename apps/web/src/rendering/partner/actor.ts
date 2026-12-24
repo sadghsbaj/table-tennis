@@ -1,7 +1,7 @@
 import { MACHINE_OUTLET, TABLE, type Training } from "@table-tennis/game";
 import { Euler, MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D } from "three";
 
-import { joint, Limb, rotate } from "./limb";
+import { gripFrame, joint, Limb, rotate } from "./limb";
 import { createMotion, READY_X, READY_Z, type Motion } from "./motion";
 
 const { smoothstep } = MathUtils;
@@ -75,9 +75,7 @@ function balance(model: Object3D, hips: Object3D, preserve: Object3D[], motion: 
 }
 
 function bindGrip(arm: Limb, grip: Object3D): (blade: Object3D, motion: Motion) => void {
-  const inverse = grip.quaternion.clone().normalize().invert();
-  // The Blender paddle origin sits 47 mm below the centre of its rubber.
-  const offset = new Vector3(0, 0.047, 0).applyQuaternion(grip.quaternion).add(grip.position);
+  const { inverse, offset } = gripFrame(grip);
   return (blade, { contact, lift, stroke }) => {
     const wrist = arm.end.getWorldQuaternion(new Quaternion());
     const goal = arm.end.getWorldPosition(new Vector3());

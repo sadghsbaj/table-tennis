@@ -26,7 +26,9 @@ land on the other half. After a miss, check which way the ball passed
 the blade and by how much. The next ball comes automatically. **Best**
 lasts until you leave the view.
 
-Use the same movement and paddle controls as the ball machine below.
+Rally uses a first-person view. Your hand follows the simulated paddle.
+Move with **WASD** or the arrow keys and tap **Q** or **E** to turn.
+The ball machine keeps the higher camera for comparing shots.
 **Space** pauses for rehearsal, **R** restarts, and **Esc** releases the
 mouse and pauses the rally. Click **Resume rally** to continue.
 
