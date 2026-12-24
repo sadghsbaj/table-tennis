@@ -33,20 +33,26 @@ test("the moving rubber meets the ball at the rendered point with its local velo
   expect(speed.distanceTo(hit.surfaceVelocity)).toBeLessThan(1e-7);
 });
 
-function replay(fps: number, push: number, side: "backhand" | "forehand" = "backhand"): {
+function replay(
+  fps: number,
+  push: number,
+  stance: "backhand" | "forehand" | "wide" = "backhand",
+  lateral = 0,
+): {
   contacts: FlightPath["contacts"];
   position: Vector3;
   blade: PaddlePose | undefined;
 } {
   const input = new InputBuffer();
   const ms = 1000 / SIMULATION_HZ;
-  const forehand = side === "forehand";
-  input.push({ kind: "motion", time: ms * 1.5, dx: forehand ? 120 : -104, dy: 110 });
-  if (forehand)
+  input.push({ kind: "motion", time: ms * 1.5, dx: stance === "backhand" ? -104 : 120, dy: 110 });
+  if (stance === "forehand")
+    input.push({ kind: "motion", time: ms * 48.5, dx: -224, dy: 0 });
+  if (stance === "wide")
     input.push({ kind: "motion", time: ms * 150.5, dx: -70, dy: 0 });
-  const start = forehand ? 170 : 184;
+  const start = stance === "wide" ? 170 : 184;
   for (let tick = start; tick < start + 24; tick++)
-    input.push({ kind: "motion", time: (tick + 0.5) * ms, dx: forehand ? -10 : 0, dy: -push });
+    input.push({ kind: "motion", time: (tick + 0.5) * ms, dx: lateral, dy: -push });
   const position = new Vector3();
   let contacts: FlightPath["contacts"] = [];
   let blade: PaddlePose | undefined;
@@ -72,10 +78,10 @@ test("a mouse stroke lands across the net at the same place from 30 to 240 FPS",
   const reference = replay(120, 18);
   expect(reference.contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
   const hit = reference.contacts.at(1);
-  expect(hit?.time).toBeCloseTo(0.8444, 4);
-  expect(hit?.outgoing.velocity.z).toBeCloseTo(-5.73, 2);
-  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.48, 2);
-  expect(reference.contacts.at(2)?.point.x).toBeCloseTo(0.27, 2);
+  expect(hit?.time).toBeCloseTo(0.8445, 4);
+  expect(hit?.outgoing.velocity.z).toBeCloseTo(-5.83, 2);
+  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.53, 2);
+  expect(reference.contacts.at(2)?.point.x).toBeCloseTo(0, 2);
   for (const fps of [30, 60, 144, 240])
     expect(replay(fps, 18)).toEqual(reference);
 });
@@ -83,7 +89,7 @@ test("a mouse stroke lands across the net at the same place from 30 to 240 FPS",
 test("the same feed can fall short, catch the net, land deeper or go long", () => {
   expect(replay(120, 0).contacts.at(2)?.point.z).toBeGreaterThan(0);
   expect(replay(120, 12).contacts.at(2)?.kind).toBe("net");
-  expect(replay(120, 24).contacts.at(2)?.point.z).toBeCloseTo(-0.93, 2);
+  expect(replay(120, 24).contacts.at(2)?.point.z).toBeCloseTo(-0.98, 2);
   const long = replay(120, 32);
   expect(long.contacts.map((hit) => hit.kind)).toEqual(["table", "paddle"]);
   expect(long.position.z).toBeLessThan(-1.37);
@@ -91,9 +97,24 @@ test("the same feed can fall short, catch the net, land deeper or go long", () =
 });
 
 test("a diagonal forehand crosses the elbow and lands on the opposite side", () => {
-  const { contacts, blade } = replay(60, 18, "forehand");
+  const { contacts, blade } = replay(60, 18, "wide", -10);
   expect(blade?.yaw).toBeLessThan(-2);
   expect(contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
-  expect(contacts.at(2)?.point.x).toBeCloseTo(-0.51, 2);
+  expect(contacts.at(2)?.point.x).toBeCloseTo(-0.52, 2);
   expect(contacts.at(2)?.point.z).toBeCloseTo(-0.59, 2);
+});
+
+test("either face can place the same feed left, straight and right without a turn", () => {
+  for (const side of ["backhand", "forehand"] as const) {
+    for (const direction of [-1, 0, 1]) {
+      const { contacts, blade } = replay(120, 18, side, direction * 6);
+      expect(contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
+      if (!blade)
+        throw new Error("Missing practice paddle");
+      expect(Math.cos(blade.yaw) * (side === "backhand" ? 1 : -1)).toBeGreaterThan(0.95);
+      const landing = contacts.at(2)?.point;
+      expect(landing?.z).toBeLessThan(-0.35);
+      expect(landing?.x).toBeCloseTo(0.28 * direction, 1);
+    }
+  }
 });

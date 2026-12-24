@@ -1,4 +1,4 @@
-name = "Push the central ball back onto the far half without a timed click"
+name = "Drive down the middle and hide a long return behind the table"
 viewport = "1280x720"
 
 [[steps]]
@@ -15,7 +15,7 @@ assert = "visible"
 selector = "footer.active"
 
 # Drive the actual frame loop in bounded steps. Timestamps on pointer samples
-# match the 18-count stroke in return.test.ts regardless of Chrome's GPU speed.
+# match the strokes in return.test.ts regardless of Chrome's GPU speed.
 [[steps]]
 action = "eval"
 expr = """
@@ -32,49 +32,82 @@ function move(tick, dx, dy) {
   const event = new PointerEvent("pointermove", {
     pointerType: "mouse", movementX: dx, movementY: dy
   });
-  Object.defineProperty(event, "timeStamp", {value: base + (tick + 0.5) * 1000 / 120});
+  Object.defineProperty(event, "timeStamp", {value: base + elapsed + (tick + 0.5) * 1000 / 120});
   court.dispatchEvent(event);
 }
-requestAnimationFrame(() => {
-  window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyR"}));
-  move(1, -104, 110);
-  for (let k = 184; k < 208; k++) move(k, 0, -18);
+const tile = document.createElement('canvas');
+tile.width = tile.height = 40;
+const brush = tile.getContext("2d", {willReadFrequently: true});
+function contains(x, y, matches) {
+  brush.drawImage(court, 0, 0, court.width, court.height, 20-x, 20-y, 1280, 720);
+  const pixels = brush.getImageData(0,0,40,40).data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (matches(pixels[i],pixels[i+1],pixels[i+2])) return true;
+  }
+  return false;
+}
+window.play = (push, duration) => {
+  window.sampled = false;
   requestAnimationFrame(() => {
-    target = 2000;
-    const tile = document.createElement('canvas');
-    tile.width = tile.height = 24;
-    const brush = tile.getContext("2d", {willReadFrequently: true});
-    requestAnimationFrame(function watch() {
-      if (elapsed < target) return requestAnimationFrame(watch);
-      brush.drawImage(court, 0, 0, court.width, court.height, -706, -256, 1280, 720);
-      const pixels = brush.getImageData(0,0,24,24).data;
-      for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i] > 220 && pixels[i+1] < 175 && pixels[i+2] < 80) {
-          window.returned = true;
-          return;
+    window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyR"}));
+    move(1, -104, 110);
+    for (let k = 184; k < 208; k++) move(k, 0, -push);
+    requestAnimationFrame(() => {
+      const start = elapsed;
+      target = start + 1610;
+      requestAnimationFrame(function watch() {
+        if (elapsed < target) return requestAnimationFrame(watch);
+        if (elapsed === start + 1610) {
+          window.marker = contains(640, 432, (r,g,b) => r > 230 && g > 140 && b < 160);
+          target = start + duration;
+          return requestAnimationFrame(watch);
         }
-      }
-      requestAnimationFrame(watch);
+        window.returned = contains(640, 264, (r,g,b) => r > 220 && g < 175 && b < 80);
+        window.throughTable = contains(640, 248, (r,g,b) => r > 150 && r > b + 25);
+        window.sampled = true;
+      });
     });
   });
-});
+};
+play(18, 2000);
 true
 """
 
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "window.returned === true"
+expr = "window.sampled && window.marker && window.returned"
 
 [[steps]]
 action = "expect"
 assert = "text"
 selector = "output[aria-label='Last shot'] span:first-of-type"
-text = "5.9 m/s"
+text = "6.0 m/s"
 
 [[steps]]
 action = "screenshot"
 out = "return.png"
+
+# This faster ball has already passed the far edge and fallen below the
+# surface. The pale marker must not show through the blue playing surface.
+[[steps]]
+action = "eval"
+expr = "play(32, 2140); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.sampled && !window.throughTable"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output[aria-label='Last shot'] span:first-of-type"
+text = "9.2 m/s"
+
+[[steps]]
+action = "screenshot"
+out = "long.png"
 
 [[steps]]
 action = "viewport"

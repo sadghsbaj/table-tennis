@@ -10,9 +10,11 @@ are stationary props for scale. Rallies come later.
 Open **Ball machine** or go to `/#machine`. Watch the three lights on the
 launcher. Every 2.25 seconds it sends the same slow ball down the centre.
 
-- Click the court or **Control paddle** to capture the mouse. Sweep left
-  and right to change faces. Push forward to keep the current face while
-  steering. Pull back or pause briefly and move sideways to switch again.
+- Click the court or **Control paddle** to capture the mouse. Reach right
+  for forehand (black facing you) or left for backhand (red facing you).
+  Return to the centre to play with the same face.
+- Push straight ahead or angle your push left or right to aim with either
+  face. Pull back or pause briefly and move sideways to switch again.
 - **Space** freezes the feed so you can still move the paddle. Press again
   to resume. **R** resets the paddle and starts again from ball 01.
 - **Esc** releases the mouse. Use the sliders button to adjust sensitivity.

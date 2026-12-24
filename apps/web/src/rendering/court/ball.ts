@@ -35,9 +35,9 @@ function markedBall(): Mesh {
   return ball;
 }
 
-// In practice the paddle can hide an approaching ball. Only draw the portion
-// behind another surface. A visible ball keeps its real lighting and markings.
-function showThroughBlade(ball: Mesh): void {
+// The practice camera sees the blade in front of the home half. GreaterDepth
+// alone would also reveal a long ball through the deck or the net.
+function showThroughBlade(ball: Mesh): Mesh {
   const marker = new Mesh(
     ball.geometry,
     new MeshBasicMaterial({
@@ -50,6 +50,7 @@ function showThroughBlade(ball: Mesh): void {
   );
   marker.scale.setScalar(1.02);
   ball.add(marker);
+  return marker;
 }
 
 export function createCourtBall(parent: Object3D, revealOccluded = false): (
@@ -57,15 +58,18 @@ export function createCourtBall(parent: Object3D, revealOccluded = false): (
   time: number,
 ) => void {
   const ball = markedBall();
-  if (revealOccluded)
-    showThroughBlade(ball);
+  const marker = revealOccluded ? showThroughBlade(ball) : undefined;
   const shadow = softShadow(0.085, 0.085);
   parent.add(ball, shadow);
   return (path, time) => {
     sampleFlight(path, time, ball.position, ball.quaternion);
-    ball.visible = ball.position.y > BALL.radius;
     const { x, y, z } = ball.position;
-    shadow.visible = Math.abs(z) < TABLE.length / 2 && Math.abs(x) < TABLE.width / 2;
+    ball.visible = y > BALL.radius;
+    if (marker)
+      marker.visible = z > BALL.radius && y > TABLE.height + BALL.radius;
+    shadow.visible = y > TABLE.height &&
+      Math.abs(z) < TABLE.length / 2 &&
+      Math.abs(x) < TABLE.width / 2;
     if (!shadow.visible)
       return;
     shadow.position.set(x, TABLE.height + 0.0006, z);

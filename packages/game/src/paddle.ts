@@ -35,6 +35,9 @@ const RECOVERY_TICKS = Math.round(0.15 * SIMULATION_HZ);
 const PUSH_THRESHOLD = 0.007;
 const PULLBACK = 0.018;
 const REPOSITION = 0.02;
+// Keep either face available across the full width of a central contact.
+const FOREHAND_AT = 0.24;
+const BACKHAND_AT = -0.1;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -44,12 +47,15 @@ function pose(x: number, z: number, turn: number, lean: PaddleState["lean"]): Pa
   const forward = REST.z - z;
   const wide = Math.abs(x - REST.x);
   const height = TABLE.height + 0.29 + 0.21 * forward - 0.08 * wide * wide;
-  const angle = 0.06 + 0.56 * wide - 0.16 * forward;
+  // Both rubbers face straight ahead in the middle. Turn inwards at wide
+  // reaches and use the lateral part of a push to steer either face.
+  const inward = 0.5 * (x - clamp(x, -0.25, 0.25));
+  const steering = (0.12 + 0.26 * Math.max(0, lean.forward)) * lean.lateral;
   const blend = turn * turn * (3 - 2 * turn);
   return {
     position: { x, y: height, z },
     roll: 0.68 + 0.64 * wide + 0.9 * forward,
-    yaw: -angle - (Math.PI - 2 * angle) * blend - 0.12 * lean.lateral,
+    yaw: -Math.PI * blend + inward - steering,
     pitch: 0.19 - 0.72 * forward - 0.13 * lean.forward,
   };
 }
@@ -131,12 +137,11 @@ export function stepPaddle(state: PaddleState, input: TickInput["paddle"]): void
   lean.lateral += follow(clamp((x - from.x) * SIMULATION_HZ / 3, -1, 1) - lean.lateral, 0.24);
   lean.forward += follow(clamp((from.z - z) * SIMULATION_HZ / 3, -1, 1) - lean.forward, 0.24);
 
-  // Cross the playing elbow before changing sides. A small correction inside
-  // the overlap keeps the current face, even with noisy mouse samples.
+  // Choose a face on a clear reach. Returning to the centre keeps it.
   if (!holdFace(state, right, forward)) {
-    if (x > 0.24)
+    if (x > FOREHAND_AT)
       state.forehand = true;
-    else if (x < 0.15)
+    else if (x < BACKHAND_AT)
       state.forehand = false;
   }
   const direction = state.forehand ? 1 : -1;

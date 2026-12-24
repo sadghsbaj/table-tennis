@@ -26,8 +26,8 @@ test("the same input moves the paddle identically at different render rates", ()
     const input = new InputBuffer();
     const samples = [
       [4, 176, -111],
-      [296, -280, 46],
-      [770, 36, 12],
+      [296, -384, 46], // Move beyond the left edge of the overlap.
+      [770, 140, 12],
       [1040, 198, -162], // Cross the forehand threshold during a backhand push.
       [1352, 0, 24], // Pull back to release the face.
     ] as const;

@@ -68,9 +68,42 @@ expr = "document.pointerLockElement === court && window.foundBlade"
 action = "screenshot"
 out = "forehand.png"
 
+# Carry the black face back to the central feed. Only a clear reach across
+# the centre line should bring the red face back.
 [[steps]]
 action = "eval"
-expr = "probe(-160, -80, 548, 375, true)"
+expr = "probe(-115, 0, 640, 462, false)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "wait"
+ms = 250
+
+[[steps]]
+action = "eval"
+expr = "probe(0, 0, 640, 462, false)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "eval"
+expr = "probe(-45, 0, 532, 462, true)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "eval"
+expr = "probe(0, -80, 548, 375, true)"
 
 [[steps]]
 action = "expect"

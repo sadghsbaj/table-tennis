@@ -69,7 +69,11 @@ test("the forehand turns smoothly and small corrections retain the chosen face",
   settle(paddle, -80);
   expect(paddle.forehand).toBe(true);
   expect(Math.cos(paddle.pose.yaw)).toBeLessThan(-0.9);
-  settle(paddle, -48);
+  // Return to the centre, then clear the ball on the left.
+  settle(paddle, -152);
+  expect(paddle.pose.position.x).toBeCloseTo(0, 10);
+  expect(paddle.forehand).toBe(true);
+  settle(paddle, -88);
   expect(paddle.forehand).toBe(false);
   expect(paddle.turn).toBe(0);
   expect(paddle.pose.yaw).toBeCloseTo(createPaddle().pose.yaw, 12);
@@ -83,13 +87,18 @@ test(
       settle(paddle, sign === 1 ? 72 : 120);
       const chosen = paddle.forehand;
       expect(chosen).toBe(sign === -1);
-      for (let tick = 0; tick < 18; tick++) {
+      // Take both faces beyond the opposite switch point before pulling back.
+      const duration = sign === 1 ? 18 : 46;
+      for (let tick = 0; tick < duration; tick++) {
         stepPaddle(paddle, { right: sign * 7, forward: 10 });
         expect(paddle.forehand).toBe(chosen);
         expect(paddle.turn).toBe(Number(chosen));
       }
       expect(paddle.pose.position.z).toBeLessThan(-0.5);
-      expect(sign * (paddle.pose.position.x - 0.195)).toBeGreaterThan(0.06);
+      if (chosen)
+        expect(paddle.pose.position.x).toBeLessThan(-0.1);
+      else
+        expect(paddle.pose.position.x).toBeGreaterThan(0.24);
       // Keep steering while the hand slows down. Tiny reversals are not recovery.
       stepPaddle(paddle, { right: sign * 10, forward: -2 });
       expect(paddle.forehand).toBe(chosen);

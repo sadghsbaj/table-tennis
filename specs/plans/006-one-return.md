@@ -32,11 +32,13 @@ checks for the orange ball on the home half before pausing and resuming.
 
 Keep the home camera and feed. The [paddle](../../packages/game/src/paddle.ts)
 moves relative to a stationary right-handed player. Leave the player model
-out for this review. A pale circle keeps the ball visible behind the blade.
+out for this review. A pale circle keeps the ball visible behind the blade
+while the ball is above the home half. A ball dropping behind the far end
+must disappear behind the table.
 
 - Capture the [mouse](003-input.md) and move across the body. The paddle
-  turns to forehand 24 cm right of centre and back to backhand at 15 cm.
-  The overlap keeps small corrections from repeatedly flipping the blade.
+  turns to forehand 24 cm right of centre and back to backhand 10 cm left
+  of centre. Either face stays selected when returning to the central feed.
 - Reach forward. The blade lifts and closes slightly. Forward reach shortens
   at the sides. A reversal cancels any remaining travel from a quick flick.
   Height follows reach alone so the same motion works with a paused feed.
@@ -60,8 +62,8 @@ on the face still visible to the player. Height, tilt and reach stay live.
 - Pull back 1.8 cm to allow a switch immediately. Alternatively, ease off
   the forward motion for about 150 ms and move sideways another 2 cm.
   Both distances use virtual paddle travel after sensitivity scaling.
-- Sweep mostly sideways with a little forward drift. The original 24 cm
-  and 15 cm thresholds should still select the face. The reach limit can
+- Sweep mostly sideways with a little forward drift. The same reach
+  thresholds should still select the face. The reach limit can
   shorten depth during this sweep, so only mouse input counts as a pullback.
 
 ## 4.2.2 Moving paddle contact
@@ -107,8 +109,8 @@ following values are gameplay choices for a generic blade.
   [Contact tests](../../packages/game/src/paddle-contact.test.ts) also cover
   both faces, turning, grazes, simultaneous travel, contact order and energy
   loss in the local contact frame across 500 combinations.
-- Set resting pitch to 0.19 rad. In a sweep of 182 central strokes this
-  yielded 128 direct far-side landings, up from 63 at 0.11 rad. Start at
+- Set resting pitch to 0.19 rad. With neutral yaw, a sweep of 182 central
+  strokes yielded 134 direct far-side landings, up from 72 at 0.11 rad. Start at
   release ticks 80–104 in steps of two, pull back 0 or 110 mouse counts,
   and push 12–24 counts per tick in steps of two for 24 ticks. Use default
   sensitivity, centre the blade with −104 horizontal counts while loading
@@ -117,17 +119,30 @@ following values are gameplay choices for a generic blade.
 [Input replays](../../apps/web/src/rendering/court/return.test.ts) check the
 following examples at default sensitivity. The backhand starts its push
 94 ticks after release with 110 counts of preparation. The 18-count shot
-touches the paddle at 0.844 s and leaves at 5.9 m/s. The same samples play
+touches the paddle at 0.844 s and leaves at 6.0 m/s. The same samples play
 back identically at 30, 60, 120, 144 and 240 FPS. [Chrome](../../tests/e2e/return.e2e.toml)
-checks the visible return and the last-hit readout.
+checks the centre-line return, the last-hit readout and ball occlusion.
 
 | Forward counts per tick | First result after contact |
 | ----------------------: | -------------------------- |
 |                       0 | Home half                  |
 |                      12 | Net                        |
-|                      18 | 48 cm past the net         |
-|                      24 | 93 cm past the net         |
+|                      18 | 53 cm past the net         |
+|                      24 | 98 cm past the net         |
 |                      32 | Long                       |
+
+### Aim with either face
+
+The original resting yaw sent a straight backhand 27 cm right of centre.
+Keep both faces square within 25 cm of the player's centre. Beyond that,
+angle the wrist inwards gradually. Lateral motion steers the visible blade
+in the same direction on either face, with more rotation during a push.
+The [paddle pose](../../packages/game/src/paddle.ts) uses only player input.
+
+Try the 18-count push with −6, 0 and +6 horizontal counts per tick.
+Both faces land about 28 cm left, within 1 cm of centre and about 28 cm
+right respectively. Repeat after a full reach to check the face stays
+stable as the paddle returns to the centre.
 
 ## 4.2.3 Block · proposed
 
