@@ -20,7 +20,8 @@ at contact. Let the mouse rest after a drive to recover towards centre.
   sends the ball long.
 
 The [training partner](specs/plans/008-training-rally.md) starts close to
-centre and then mixes in wider shots. **Returns** counts your shots that
+centre and then mixes in wider shots. Watch the [partner's stance](specs/plans/009-animated-partner.md)
+as you alternate a short angle with a deep drive. **Returns** counts your shots that
 land on the other half. After a miss, check which way the ball passed
 the blade and by how much. The next ball comes automatically. **Best**
 lasts until you leave the view.

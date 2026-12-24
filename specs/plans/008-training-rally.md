@@ -38,5 +38,5 @@ and counts. Check pause, release, misses and the next feed in the browser.
 The [control review](../reviews/2026-12-24-rally-feel.md) records the inputs
 and results for recovery, moving shots and early contact near the table.
 
-This drill uses paddles and a practice feed. Match serves, scoring,
-opponent difficulty and character animation remain separate steps.
+The [animated partner](009-animated-partner.md) uses this same drill.
+Match serves, scoring and opponent difficulty remain separate steps.
