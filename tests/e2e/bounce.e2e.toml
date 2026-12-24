@@ -1,0 +1,137 @@
+name = "Inspect the first impact, follow the rebound and calibrate a drop"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/#flight"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Pause at impact']"
+
+[[steps]]
+action = "eval"
+expr = """
+window.timeline = document.querySelector('[aria-label="Flight time"]');
+window.landing = timeline.valueAsNumber;
+window.atImpact = () => document.querySelector('[aria-label="Play"]') &&
+  timeline.valueAsNumber > 0 && timeline.valueAsNumber < Number(timeline.max);
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "atImpact() && Math.abs(landing - 0.422) < 0.001 && Number(timeline.max) > 0.8"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+(() => {
+  const values = document.querySelector('.readings').textContent.match(/[0-9.]+/g).map(Number);
+  return values.length === 4 && values[0] < values[1] && values[2] > values[3];
+})()
+"""
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Topspin or backspin']"
+key = "Home"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "atImpact() && timeline.valueAsNumber > landing"
+
+[[steps]]
+action = "click"
+selector = "text=Bounce"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Math.abs(timeline.valueAsNumber - Number(timeline.max)) < 1e-9"
+
+[[steps]]
+action = "click"
+selector = "text=Bounce"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "atImpact() && timeline.valueAsNumber > landing"
+
+[[steps]]
+action = "select"
+selector = "select[aria-label='Playback speed']"
+value = "0.1"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Play']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "timeline.valueAsNumber > 0.56"
+
+[[steps]]
+action = "screenshot"
+out = "rebound.png"
+
+[[steps]]
+action = "click"
+selector = "text=Drop"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Pause at impact']"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".readings strong"
+text = "23.0 cm"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "atImpact() && Math.abs(timeline.valueAsNumber - 0.249) < 0.001"
+
+[[steps]]
+action = "viewport"
+width = 640
+height = 320
+
+[[steps]]
+action = "click"
+selector = "text=Shot"
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Topspin or backspin']"
+key = "End"
+
+[[steps]]
+action = "press"
+selector = "input[aria-label='Speed']"
+key = "Home"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+document.querySelector('[aria-label="Pause at impact"]').disabled &&
+document.querySelector('header').getBoundingClientRect().bottom <
+document.querySelector('section').getBoundingClientRect().top
+"""
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

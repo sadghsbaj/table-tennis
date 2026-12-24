@@ -9,13 +9,18 @@ are stationary props for scale. Rallies come later.
 
 Open **Ball flight** or go to `/#flight`. White dots trace your shot at equal
 time intervals. The mint path shows the same launch without spin by default.
-The rings mark where each ball would land. The preview stops at the table
-or net, holds briefly and repeats.
+The rings mark the first landing. The preview follows one bounce, holds
+briefly and repeats. A net hit ends the flight immediately.
 
 - Drag **Topspin** left of centre for backspin. Try **Sidespin** in **Top view**.
 - Select **vs Gravity** and **Clear spin** to isolate drag, or switch **Air**
   off to replay the [gravity reference](specs/plans/005-ball-flight.md).
-- Use **Drop** to compare fall times from a chosen height.
+- **Impact** pauses exactly at the table. Adjust spin while paused to keep
+  the ball at contact. **Pace** shows horizontal speed and **Spin** shows
+  total turns per second, both before and after the bounce.
+- **Drop** starts at 30 cm and shows the rebound height. With air enabled
+  the ball should reach about 23 cm.
+- Switch **Bounce** off to stop at the first contact.
 - Drag the timeline to pause, zoom in and replay at **0.1×** to see rotation.
 
 ## Inspect the player

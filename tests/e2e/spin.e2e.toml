@@ -6,6 +6,10 @@ action = "goto"
 url = "/#flight"
 
 [[steps]]
+action = "click"
+selector = "text=Bounce"
+
+[[steps]]
 action = "press"
 selector = "input[aria-label='Flight time']"
 key = "End"

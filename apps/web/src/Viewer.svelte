@@ -48,7 +48,7 @@
     hidden={!!message}
     aria-label={character ? "Player model" : "Table tennis court"}
   ></canvas>
-  <header>
+  <header class={{ flight: mode === "flight" }}>
     <h1 class="glass" aria-label={title}>
       <svg viewBox="0 0 42 38" aria-hidden="true">
         <path d="M3 32 14 21l5 5L8 37z" fill="#192e47" />
@@ -386,6 +386,22 @@
     }
     a.glass, h1.glass {
       padding: 0 0.55rem;
+    }
+  }
+
+  @media (min-width: 500px) and (max-height: 360px) {
+    header.flight {
+      inset: 0.4rem 5.2rem auto 0.6rem;
+      gap: 0.35rem;
+    }
+
+    .flight .glass {
+      height: 2.25rem;
+      padding: 0 0.7rem;
+    }
+
+    .flight h1 {
+      font-size: 1.05rem;
     }
   }
 </style>

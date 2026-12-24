@@ -20,6 +20,10 @@ expr = """window.timeline = document.querySelector('[aria-label="Flight time"]')
 
 [[steps]]
 action = "click"
+selector = "text=Bounce"
+
+[[steps]]
+action = "click"
 selector = "text=Air"
 
 [[steps]]

@@ -79,11 +79,12 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
   // FlightControls docks to the right on short landscape screens.
   if (width >= 500 && height <= 480) {
     camera.setViewOffset(width, height, 146, -26, width, height);
-    return Math.max(0.39, 0.54 * height / (width - 292));
+    return Math.max(0.39, 0.61 * height / (width - 292));
   }
-  camera.setViewOffset(width, height, 0, Math.min(60, height * 0.08), width, height);
+  const offset = width <= 544 ? 96 : 60;
+  camera.setViewOffset(width, height, 0, offset, width, height);
   const available = Math.max(0.38, 1 - 310 / height);
-  return Math.max(0.34, 0.2 / available, 0.54 * height / width);
+  return Math.max(0.34, 0.2 / available, 0.61 * height / width);
 }
 
 export function mountViewer(

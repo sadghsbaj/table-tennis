@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { BallState } from "@table-tennis/game";
+
   import { launchLimits, traceFlight, type Launch } from "./rendering/court/trajectory";
   import type { FlightPreview } from "./rendering/court/flight";
 
@@ -6,8 +8,9 @@
   let shot = $state(true);
   let angle = $state(20);
   let speed = $state(4.5);
-  let height = $state(0.6);
+  let height = $state(0.3);
   let air = $state(true);
+  let bounce = $state(true);
   let topspin = $state(30);
   let sidespin = $state(0);
   let compare = $state("flat");
@@ -19,29 +22,54 @@
       ? { kind: "shot", speed, angle, topspin: air ? topspin : 0, sidespin: air ? sidespin : 0 }
       : { kind: "drop", height },
   );
-  const path = $derived(traceFlight(launch, air ? "air" : "gravity"));
+  const path = $derived(traceFlight(launch, air ? "air" : "gravity", bounce));
+  const impact = $derived(path.impact);
   const duration = $derived(path.duration);
   const reference = $derived.by(() => {
     if (!air)
       return;
     if (launch.kind === "drop" || compare === "gravity")
-      return traceFlight(launch, "gravity");
+      return traceFlight(launch, "gravity", bounce);
     if (compare === "off")
       return;
-    return traceFlight({ ...launch, topspin: 0, sidespin: 0 }, "air");
+    return traceFlight({ ...launch, topspin: 0, sidespin: 0 }, "air", bounce);
   });
   const result = $derived.by(() => {
-    if (path.net)
+    if (!impact)
       return "Net";
     if (!reference)
       return "";
-    if (reference.net)
+    if (!reference.impact)
       return "Clears net";
     if (!shot)
-      return "+" + Math.round(1000 * (path.duration - reference.duration)) + " ms";
-    const cm = Math.round(path.end.distanceTo(reference.end) * 100);
+      return "+" + Math.round(1000 * (impact.time - reference.impact.time)) + " ms";
+    const cm = Math.round(impact.position.distanceTo(reference.impact.position) * 100);
     return cm === 0 ? "Same spot" : cm + " cm apart";
   });
+  const peak = $derived.by(() => {
+    if (!impact || shot || !bounce)
+      return;
+    let high = 0;
+    for (const sample of path.samples) {
+      if (sample.time > impact.time)
+        high = Math.max(high, sample.position.y - impact.position.y);
+    }
+    return (high * 100).toFixed(1);
+  });
+
+  function pace(ball: BallState): string {
+    return Math.hypot(ball.velocity.x, ball.velocity.z).toFixed(2);
+  }
+
+  function spin(ball: BallState): number {
+    const w = ball.angularVelocity;
+    return Math.round(Math.hypot(w.x, w.y, w.z) / (2 * Math.PI));
+  }
+
+  function seek(seconds: number): void {
+    playing = false;
+    flight.seek(seconds);
+  }
 
   $effect(() => {
     flight.launch(path, (seconds) => time = seconds);
@@ -64,7 +92,7 @@
       <button aria-pressed={shot} onclick={() => shot = true}>Shot</button>
       <button aria-pressed={!shot} onclick={() => shot = false}>Drop</button>
     </div>
-    <button class="air" aria-pressed={air} onclick={() => air = !air}><span></span> Air</button>
+    <button class="toggle" aria-pressed={air} onclick={() => air = !air}><span></span> Air</button>
     {#if air}
       {#if shot}
         <button
@@ -138,6 +166,39 @@
       </label>
     {/if}
   </div>
+  <div class="impact">
+    <button class="toggle" aria-pressed={bounce} onclick={() => bounce = !bounce}>
+      <span></span> Bounce
+    </button>
+    <div class="readings">
+      {#if !impact}
+        <span>No table contact</span>
+      {:else if !bounce}
+        <span>Stop at contact</span>
+      {:else if shot}
+        <span title="Horizontal speed before and after contact">
+          Pace <strong>{pace(impact.incoming)} → {pace(impact.outgoing)} m/s</strong>
+        </span>
+        <span title="Total spin before and after contact">
+          Spin <strong>{spin(impact.incoming)} → {spin(impact.outgoing)} rps</strong>
+        </span>
+      {:else}
+        <span>Rebound <strong>{peak} cm</strong></span>
+      {/if}
+    </div>
+    <button
+      class="jump"
+      aria-label="Pause at impact"
+      title="Pause at impact"
+      disabled={!impact}
+      onclick={() => seek(impact?.time ?? duration)}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2 5q6 0 9 13Q15 6 22 9M6 21h10" />
+      </svg>
+      <span>Impact</span>
+    </button>
+  </div>
   <div class="playback">
     <button class="play" aria-label={playing ? "Pause" : "Play"} onclick={() => playing = !playing}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -151,10 +212,7 @@
       max={duration}
       step="any"
       value={time}
-      oninput={(event) => {
-        playing = false;
-        flight.seek(event.currentTarget.valueAsNumber);
-      }}
+      oninput={(event) => seek(event.currentTarget.valueAsNumber)}
     />
     <span>{time.toFixed(3)} / {duration.toFixed(3)} s</span>
     <select aria-label="Playback speed" bind:value={rate}>
@@ -184,13 +242,13 @@
     backdrop-filter: blur(18px);
   }
 
-  .options, .settings, .playback, .switch, button, .compare {
+  .options, .settings, .impact, .readings, .playback, .switch, button, .compare {
     display: flex;
     gap: 1rem;
     align-items: center;
   }
 
-  .options, .compare, .air {
+  .options, .compare, .toggle, .jump {
     gap: 0.6rem;
   }
 
@@ -198,22 +256,22 @@
     margin-bottom: 0.9rem;
   }
 
-  .air, .clear {
+  .toggle, .clear, .jump {
     background: #ffffff13;
   }
 
-  .air span {
+  .toggle span {
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 50%;
     background: #8793a1;
   }
 
-  .air[aria-pressed=true] span {
+  .toggle[aria-pressed=true] span {
     background: #079b87;
   }
 
-  .clear:disabled {
+  button:disabled {
     opacity: 0.55;
     cursor: default;
   }
@@ -319,6 +377,24 @@
     white-space: nowrap;
   }
 
+  .impact {
+    justify-content: space-between;
+    margin-top: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .readings {
+    color: #cad9e8;
+  }
+
+  .jump svg {
+    fill: none;
+    stroke: #ff9555;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
   .play {
     flex-shrink: 0;
     width: 2.25rem;
@@ -347,7 +423,7 @@
       font-size: 0.73rem;
     }
 
-    .settings, .playback {
+    .settings, .playback, .impact, .readings {
       gap: 0.55rem;
     }
 
@@ -360,7 +436,7 @@
       padding-top: 0.55rem;
     }
 
-    .switch button, .clear, .air {
+    .switch button, .clear, .toggle, .jump {
       padding: 0 0.5rem;
     }
   }
@@ -378,6 +454,22 @@
       flex-grow: 1;
       justify-content: flex-end;
     }
+
+    .impact {
+      gap: 0.3rem;
+      margin-top: 0.45rem;
+    }
+
+    .readings {
+      flex-direction: column;
+      gap: 0;
+      align-items: flex-start;
+      font-size: 0.68rem;
+    }
+
+    .jump span {
+      display: none;
+    }
   }
 
   @media (min-width: 500px) and (max-height: 480px) {
@@ -392,6 +484,10 @@
       gap: 0.35rem;
     }
 
+    .impact .toggle {
+      gap: 0.35rem;
+    }
+
     .options {
       margin-bottom: 0.35rem;
     }
@@ -399,6 +495,12 @@
     .playback {
       margin-top: 0.35rem;
       padding-top: 0.35rem;
+    }
+  }
+
+  @media (min-width: 500px) and (max-height: 340px) {
+    button, select {
+      height: 1.75rem;
     }
   }
 

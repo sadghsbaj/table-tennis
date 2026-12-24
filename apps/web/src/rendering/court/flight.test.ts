@@ -107,3 +107,68 @@ test("scrubbing mixed spin keeps the true direction beyond half a turn per tick"
     expect(rotation.angleTo(expected)).toBeLessThan(0.001);
   }
 });
+
+test("the first landing stays fixed while the preview follows the next arc", () => {
+  const shot = { ...flat, topspin: 30 };
+  const path = traceFlight(shot, "air", true);
+  const first = traceFlight(shot, "air");
+  const hit = path.impact;
+  if (!hit)
+    throw new Error("Missing table contact");
+  expect(hit.position).toEqual(first.end);
+  expect(hit.time).toBe(first.duration);
+  const centre = new Vector3();
+  for (const time of [hit.time + 0.0001, hit.time - 0.0001, path.duration / 2]) {
+    sampleFlight(path, time, centre);
+    expect(centre.y).toBeGreaterThan(TABLE.height + BALL.radius);
+  }
+  sampleFlight(path, hit.time, centre);
+  expect(centre.distanceTo(hit.position)).toBeLessThan(1e-12);
+  sampleFlight(path, path.duration + 1, centre);
+  expect(centre.distanceTo(path.end)).toBeLessThan(1e-12);
+  expect(path.duration).toBeGreaterThan(hit.time + 0.4);
+  expect(path.end.z).toBeLessThan(-TABLE.length / 2);
+});
+
+test("rotation stays continuous at impact and turns about the outgoing world axis", () => {
+  const shot = { ...flat, topspin: -40, sidespin: 45 };
+  const path = traceFlight(shot, "air", true);
+  const hit = path.impact;
+  if (!hit)
+    throw new Error("Missing table contact");
+  const centre = new Vector3();
+  const rotation = new Quaternion();
+  const initial = new Quaternion().setFromAxisAngle(
+    path.axis,
+    2 * Math.PI * Math.hypot(40, 45) * (1 - Math.exp(-0.08 * hit.time)) / 0.08,
+  );
+  const spin = new Vector3().copy(hit.outgoing.angularVelocity);
+  const after = spin.clone().normalize();
+  expect(after.angleTo(path.axis)).toBeGreaterThan(0.1);
+  for (const elapsed of [0.1, 0, 0.0001, 0.05, 0]) {
+    const angle = spin.length() * (1 - Math.exp(-0.08 * elapsed)) / 0.08;
+    const expected = new Quaternion().setFromAxisAngle(after, angle).multiply(initial);
+    sampleFlight(path, hit.time + elapsed, centre, rotation);
+    expect(rotation.angleTo(expected)).toBeLessThan(0.001);
+  }
+});
+
+test(
+  "all drop settings finish the rebound at table height without crossing the surface",
+  () => {
+    for (const height of values(launchLimits.height)) {
+      const path = traceFlight({ kind: "drop", height }, "air", true);
+      expect(path.end.y).toBeCloseTo(TABLE.height + BALL.radius, 12);
+      expect(path.samples.every((s) => s.position.y >= TABLE.height + BALL.radius)).toBe(true);
+      expect(path.duration).toBeGreaterThan(2 * Math.sqrt(2 * height / 9.81));
+    }
+  },
+);
+
+test("a net hit ends the preview even when bounce is active", () => {
+  const shot = { ...flat, angle: 15, speed: 4, sidespin: 50 };
+  const path = traceFlight(shot, "air", true);
+  expect(path.net).toBe(true);
+  expect(path.impact).toBeUndefined();
+  expect(path.end).toEqual(traceFlight(shot, "air").end);
+});

@@ -8,6 +8,7 @@ import {
   PlaneGeometry,
   RingGeometry,
   SphereGeometry,
+  Vector3,
   type Object3D,
 } from "three";
 
@@ -71,22 +72,32 @@ function createGuide(parent: Object3D, reference: boolean): (path?: FlightPath) 
   const ring = new Mesh(new RingGeometry(0.044, 0.055, 48), guide);
   ring.rotation.x = -Math.PI / 2;
   const matrix = new Matrix4();
+  const point = new Vector3();
   parent.add(dots, ring);
 
   return (path) => {
     dots.visible = !!path;
-    ring.visible = !!path && !path.net;
+    ring.visible = !!path?.impact;
     if (!path)
       return;
     dots.count = 0;
-    for (const [tick, sample] of path.samples.entries()) {
-      if (tick % 2 === 0 && tick < path.samples.length - 1)
-        dots.setMatrixAt(dots.count++, matrix.setPosition(sample.position));
+    for (let tick = 0; tick / SIMULATION_HZ < path.duration; tick += 2) {
+      sampleFlight(path, tick / SIMULATION_HZ, point);
+      dots.setMatrixAt(dots.count++, matrix.setPosition(point));
     }
     dots.instanceMatrix.needsUpdate = true;
     dots.computeBoundingSphere();
-    ring.position.set(path.end.x, TABLE.height + (reference ? 0.0006 : 0.0008), path.end.z);
+    if (path.impact) {
+      const { x, z } = path.impact.position;
+      ring.position.set(x, TABLE.height + (reference ? 0.0006 : 0.0008), z);
+    }
   };
+}
+
+function pausedTime(path: FlightPath, next: FlightPath, elapsed: number): number {
+  if (path.impact && Math.abs(elapsed - path.impact.time) < 1e-9)
+    return next.impact?.time ?? next.duration;
+  return elapsed >= path.duration - 1e-9 ? next.duration : Math.min(next.duration, elapsed);
 }
 
 export function createFlightPreview(parent: Object3D): FlightPreview {
@@ -105,6 +116,7 @@ export function createFlightPreview(parent: Object3D): FlightPreview {
     elapsed = time;
     sampleFlight(path, time, ball.position, ball.quaternion);
     const { x, y, z } = ball.position;
+    shadow.visible = Math.abs(z) < TABLE.length / 2 && Math.abs(x) < TABLE.width / 2;
     shadow.position.set(x, TABLE.height + 0.0006, z);
     shadow.scale.setScalar(1 + (y - TABLE.height - BALL.radius) * 2);
     shadow.material.opacity = 0.76 / shadow.scale.x;
@@ -115,10 +127,7 @@ export function createFlightPreview(parent: Object3D): FlightPreview {
     playing: true,
     rate: 0.25,
     launch(next, onTime) {
-      // When paused, compare the same instant, or keep inspecting the endpoint.
-      const time = path && !this.playing
-        ? elapsed >= path.duration - 1e-9 ? next.duration : Math.min(next.duration, elapsed)
-        : 0;
+      const time = path && !this.playing ? pausedTime(path, next, elapsed) : 0;
       path = next;
       report = onTime;
       guide(next);

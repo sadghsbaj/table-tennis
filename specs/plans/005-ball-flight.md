@@ -34,6 +34,28 @@ The state alone is enough to resume a flight.
 The lift limit and spin loss are tunable estimates informed by older balls.
 We have yet to calibrate them against a specific modern ball.
 
+## 3.3 Table bounce
+
+[stepTableFlight](../../packages/game/src/bounce.ts) advances one 120 Hz tick.
+When the centre crosses 0.78 m on the way down, bisect the tick using the
+same flight model. Test the table bounds at that instant. Save both contact
+states, apply the impulse and simulate the remaining time. A hop that fits
+entirely in the remainder settles vertically to avoid repeated tiny impacts.
+
+- Reverse vertical velocity and scale it by 0.909. With our drag model this
+  gives about 23 cm of rebound from a 30 cm drop, measured below the ball,
+  following [ITTF §2.1.3](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=39).
+- Approximate the ball as a thin shell with inertia `2mr²/3`. The bottom
+  point slips across the table at `(vx + rωz, vz − rωx)`. Oppose this slip
+  with one friction impulse, capped at 0.25 times the normal impulse or the
+  amount needed to stop sliding, whichever is smaller. The latter changes
+  horizontal velocity by 40% of slip in the opposite direction. Apply the
+  corresponding torque impulse to spin. Rotation about Y stays unchanged.
+- The [sliding and rolling model](https://arxiv.org/html/2605.01234v2#A4.SS2)
+  allows fast topspin to add pace at the expense of rotation. Our constant
+  friction coefficient approximates [plastic ball measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC5304273/).
+  Both coefficients are estimates for this practice table.
+
 ## Review in the hall
 
 Open `/#flight`. The [preview](../../apps/web/src/rendering/court/trajectory.ts)
@@ -46,20 +68,30 @@ tick without reversing on replay.
   Positive topspin bends the path down. Positive sidespin bends it right.
   Compare the white path with the mint reference at the same speed and angle.
   The default 30 rps topspin lands about 11 cm short of the spin-free shot.
-- **Drop** measures the initial gap between the ball and the table. From
-  one metre, the fall takes about 0.462 s in air and 0.452 s under gravity alone.
+- **Drop** measures the initial gap between the ball and the table. It starts
+  at 30 cm for the bounce check. The comparison reports the difference in
+  time to first contact. The peak comes from the highest replay sample after it.
+- **Impact** pauses on the exact landing sample. The rings and distance
+  comparison stay at the first landing. Changing the controls while paused
+  there follows that contact. The outgoing spin acts about its new world
+  axis from the orientation at impact.
 
-The preview ends when the centre reaches 0.78 m or the sphere touches the
-[net](../../packages/game/src/net.ts). Check the segment between ticks so
-grazing the cord counts. These checks assume shots stay between the sidelines.
-Bounce, net response, posts and out-of-bounds shots are separate steps.
+With **Bounce** enabled the replay ends at the next descent to table height
+or 40 cm past the far end, whichever comes first. Turning it off restores
+the first-contact cutoff. A [net hit](../../packages/game/src/net.ts) still
+ends playback, including a graze between samples. These launches stay
+between the sidelines. Net response, posts, edge deflections and point
+decisions remain separate steps.
 
 ## Verification
 
 The [simulation tests](../../packages/game/src/flight.test.ts) compare drops
 with analytical solutions and a mixed-spin shot with a 120 kHz midpoint
-reference. [Clock tests](../../apps/web/src/fixed-step.test.ts) replay the
+reference. [Bounce tests](../../packages/game/src/bounce.test.ts) check the
+drop height, remaining tick time, friction, energy and table bounds.
+[Clock tests](../../apps/web/src/fixed-step.test.ts) replay the
 same flight at 30–240 FPS. [Preview tests](../../apps/web/src/rendering/court/flight.test.ts)
 check launch direction, contact and rotation. Chrome covers
-[playback](../../tests/e2e/flight.e2e.toml) and
-[spin comparisons](../../tests/e2e/spin.e2e.toml).
+[playback](../../tests/e2e/flight.e2e.toml),
+[spin comparisons](../../tests/e2e/spin.e2e.toml) and
+[impact inspection](../../tests/e2e/bounce.e2e.toml).
