@@ -64,13 +64,68 @@ and grip. The weight transfer and compact finish follow the
 The 40 mm ball is an animated guide for this review. Gameplay will determine
 the actual ball path and contact time.
 
+## Full points at the table
+
+Watch [both points in the hall](http://localhost:5173/review/exports/014-Match-Play.webm)
+at normal speed. Open the models below to rotate the view or scrub a shot.
+
+- [012-Point.glb](http://localhost:5173/review/#012-Point.glb) shows a
+  seven-shot singles rally. Watch the backhand block at **4.08 s**, the
+  two steps around the ball and the winning forehand at **5.21 s**.
+- [013-Doubles.glb](http://localhost:5173/review/#013-Doubles.glb) follows
+  four players through two turns each. Use **Reset** to see how each partner
+  clears the lane. The lob at **5.13 s** sets up the smash at **6.17 s**.
+
+Each 9.4-second loop uses one choreographed ball and the game table.
+The flight and timing are fixed for review. Match physics will supply them
+when the strokes enter gameplay.
+
+## Individual animations
+
+Watch [011-Hall-Reel.webm](http://localhost:5173/review/exports/011-Hall-Reel.webm)
+or the [MP4 version](http://localhost:5173/review/exports/011-Hall-Reel.mp4)
+for a 23-second look at both players at the table. The final smash plays at
+half speed. The other movements run at normal speed.
+
+Open [009-Male-Rally.glb](http://localhost:5173/review/#009-Male-Rally.glb)
+and [010-Female-Rally.glb](http://localhost:5173/review/#010-Female-Rally.glb)
+in separate tabs. Start with **01 Rally** at full speed. Both files have
+the same 30 clips. Use the playback menu to compare them side by side.
+
+| Clips | What to watch                                                                     |
+| ----- | --------------------------------------------------------------------------------- |
+| 01–02 | Six feeds with footwork, then a forehand–backhand change in place                 |
+| 03–10 | Drives, blocks, pushes and topspins on both sides                                 |
+| 11–14 | Smash, defensive lob and two wide returns                                         |
+| 15–16 | Forehand and backhand serves from an open palm                                    |
+| 17–19 | Ready stance, lateral shuffle and steps toward and away from the table            |
+| 20–23 | Short attacking flicks and defensive chops on both sides                          |
+| 24    | Hit, move diagonally out of a doubles partner's lane and return for the next ball |
+| 25–27 | Two late reaches where the ball keeps going, then a reset between points          |
+| 28    | Step in, take the pace off a short serve and recover                              |
+| 29    | Block on the backhand and step around to attack the next feed with a forehand     |
+| 30    | Serve, recover and drive the third ball                                           |
+
+Pause single returns at **0.70 s** to inspect contact. For serves, check
+the release at **1.10 s** and contact at **1.65 s**. In clips 29 and 30 the
+second contacts are at **2.00 s** and **3.05 s** respectively. Switch
+between **Front** and **Side** at quarter speed to check the gaze, free
+hand and racket angle. All clips start and end in the same ready pose.
+The players share timing and have individually fitted grips, foot pivots
+and toss heights.
+
+The local Blender sources and motion checks live in `art/work/rally/`.
+The 120 Hz clips include an orange practice ball that fades between feeds.
+The footwork draws on [Table Tennis England's drills](https://newsarchive.tabletennisengland.co.uk/news/archived/footworkdrills-regular-and-irregular/).
+The toss follows [ITTF service guidance, section 2.6](https://documents.ittf.sport/sites/default/files/public/2023-06/2023_ITTF_Statutes_clean_version.pdf#page=40).
+
 ## Next small tests
 
-1. Once the drive feels right, adapt it to the second rig before testing the
-   backhand. Keep the gameplay contact point and reach independent of appearance.
+1. Try a simulated feed on each side. Let the simulation determine reach,
+   ball position and contact time. Check that the animation fits both bodies.
 2. Try two hairstyles on one head. Fit hair to each head shape, then change
    hair and jersey colors on individual players. Mask the iris before tinting
    it so the whites and highlights stay intact.
-3. Preview four players together at court distance. Prioritize readable team
-   colors and silhouettes. Store body, hair and palette choices as IDs so
-   multiplayer clients can reconstruct an outfit from the same local assets.
+3. Try distinct team colors in the doubles study. Check that all four
+   silhouettes stay readable at court distance. Store body, hair and palette
+   choices as IDs so multiplayer clients can reconstruct each outfit.
