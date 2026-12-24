@@ -74,3 +74,82 @@ test("the forehand turns smoothly and small corrections retain the chosen face",
   expect(paddle.turn).toBe(0);
   expect(paddle.pose.yaw).toBeCloseTo(createPaddle().pose.yaw, 12);
 });
+
+test(
+  "a diagonal push keeps either face through steering, then releases on a pullback",
+  () => {
+    for (const sign of [1, -1]) {
+      const paddle = createPaddle();
+      settle(paddle, sign === 1 ? 72 : 120);
+      const chosen = paddle.forehand;
+      expect(chosen).toBe(sign === -1);
+      for (let tick = 0; tick < 18; tick++) {
+        stepPaddle(paddle, { right: sign * 7, forward: 10 });
+        expect(paddle.forehand).toBe(chosen);
+        expect(paddle.turn).toBe(Number(chosen));
+      }
+      expect(paddle.pose.position.z).toBeLessThan(-0.5);
+      expect(sign * (paddle.pose.position.x - 0.195)).toBeGreaterThan(0.06);
+      // Keep steering while the hand slows down. Tiny reversals are not recovery.
+      stepPaddle(paddle, { right: sign * 10, forward: -2 });
+      expect(paddle.forehand).toBe(chosen);
+      settle(paddle, 0, -20);
+      expect(paddle.turn).toBe(Number(!chosen));
+    }
+  },
+);
+
+test(
+  "an extended blade waits for fresh sideways motion instead of flipping on a timer",
+  () => {
+    const paddle = createPaddle();
+    settle(paddle, 144, 200);
+    expect(paddle.pose.position.x).toBeGreaterThan(0.3);
+    expect(paddle.turn).toBe(0);
+    settle(paddle, 2);
+    expect(paddle.turn).toBe(0);
+    settle(paddle, 24);
+    expect(paddle.turn).toBe(1);
+  },
+);
+
+test("a push catches an incipient turn without freezing the blade edge-on", () => {
+  const paddle = createPaddle();
+  settle(paddle, 84);
+  stepPaddle(paddle, { right: 12, forward: 0 });
+  expect(paddle.turn).toBeGreaterThan(0);
+  settle(paddle, 30, 95);
+  expect(paddle.turn).toBe(0);
+  expect(Math.cos(paddle.pose.yaw)).toBeGreaterThan(0.9);
+});
+
+test("a lateral reach with forward drift still selects the other face", () => {
+  const paddle = createPaddle();
+  for (let tick = 0; tick < 12; tick++)
+    stepPaddle(paddle, { right: 14, forward: 4 });
+  expect(paddle.forehand).toBe(true);
+  settle(paddle);
+  expect(paddle.turn).toBe(1);
+});
+
+test("small samples of a slower diagonal push add up before the face can turn", () => {
+  const paddle = createPaddle();
+  settle(paddle, 72);
+  for (let tick = 0; tick < 36; tick++) {
+    stepPaddle(paddle, { right: 3, forward: 3 });
+    expect(paddle.turn).toBe(0);
+  }
+  expect(paddle.pose.position.x).toBeGreaterThan(0.34);
+});
+
+test("the reach limit cannot release a push when a sideways sweep shortens depth", () => {
+  const paddle = createPaddle();
+  stepPaddle(paddle, { right: 0, forward: 300 });
+  for (let tick = 0; tick < 7; tick++)
+    stepPaddle(paddle, { right: 0, forward: 0 });
+  const depth = paddle.pose.position.z;
+  for (let tick = 0; tick < 9; tick++)
+    stepPaddle(paddle, { right: 28, forward: 0 });
+  expect(paddle.pose.position.z - depth).toBeGreaterThan(0.03);
+  expect(paddle.turn).toBe(0);
+});

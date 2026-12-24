@@ -122,6 +122,34 @@ action = "expect"
 assert = "eval"
 expr = "window.foundBlade"
 
+# Cross the elbow on a diagonal and check the face after a full turn could
+# have completed. Only the pullback should expose the black rubber.
+[[steps]]
+action = "eval"
+expr = "probe(40, -60, 800, 394, true)"
+
+[[steps]]
+action = "wait"
+ms = 350
+
+[[steps]]
+action = "eval"
+expr = "probe(0, 0, 800, 394, true)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
+[[steps]]
+action = "eval"
+expr = "probe(0, 10, 800, 405, false)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.foundBlade"
+
 [[steps]]
 action = "eval"
 expr = "document.exitPointerLock(); true"

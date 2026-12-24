@@ -48,6 +48,22 @@ turns. [Playback tests](../../apps/web/src/rendering/court/practice.test.ts)
 replay mouse samples across render rates. [Chrome](../../tests/e2e/reach.e2e.toml)
 checks both rubber faces, mouse release, recapture and reset.
 
+## 4.2.1b Keep the face through a push
+
+Use the recent forward and lateral mouse travel to distinguish a push from
+a sideways reach. The [paddle](../../packages/game/src/paddle.ts) checks
+this before choosing a face. If a turn has barely started, the blade settles
+on the face still visible to the player. Height, tilt and reach stay live.
+
+- Push diagonally across the elbow from either side. The same rubber should
+  remain visible while steering and while resting at the end of the push.
+- Pull back 1.8 cm to allow a switch immediately. Alternatively, ease off
+  the forward motion for about 150 ms and move sideways another 2 cm.
+  Both distances use virtual paddle travel after sensitivity scaling.
+- Sweep mostly sideways with a little forward drift. The original 24 cm
+  and 15 cm thresholds should still select the face. The reach limit can
+  shorten depth during this sweep, so only mouse input counts as a pullback.
+
 ## 4.2.2 Contact and 4.2.3 block · proposed
 
 1. **Contact.** Test the moving paddle face against the ball between ticks.

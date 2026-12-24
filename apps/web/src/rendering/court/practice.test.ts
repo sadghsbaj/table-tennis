@@ -24,7 +24,14 @@ test("the same input moves the paddle identically at different render rates", ()
   function replay(fps: number): PaddlePose[] {
     const poses: PaddlePose[] = [];
     const input = new InputBuffer();
-    for (const [time, dx, dy] of [[4, 176, -111], [296, -280, 46], [770, 36, 12]] as const)
+    const samples = [
+      [4, 176, -111],
+      [296, -280, 46],
+      [770, 36, 12],
+      [1040, 198, -162], // Cross the forehand threshold during a backhand push.
+      [1352, 0, 24], // Pull back to release the face.
+    ] as const;
+    for (const [time, dx, dy] of samples)
       input.push({ kind: "motion", time, dx, dy });
     let latest = createPaddle().pose;
     const practice = createPractice(() => {}, (_, pose) => latest = pose);
@@ -33,7 +40,7 @@ test("the same input moves the paddle identically at different render rates", ()
       skipTo: (time) => input.skipTo(time),
       reset: () => input.clear(),
     });
-    for (let frame = 0; frame <= fps; frame++) {
+    for (let frame = 0; frame <= 2 * fps; frame++) {
       practice.advance(1000 * frame / fps);
       if (frame % (fps / 6) === 0)
         poses.push(latest);
@@ -42,7 +49,10 @@ test("the same input moves the paddle identically at different render rates", ()
   }
   const reference = replay(120);
   expect(reference.at(1)?.yaw).toBeLessThan(-2);
-  expect(reference.at(-1)?.yaw).toBeGreaterThan(-0.3);
+  expect(reference.at(6)?.yaw).toBeGreaterThan(-0.3);
+  expect(reference.at(8)?.position.x).toBeGreaterThan(0.24);
+  expect(reference.at(8)?.yaw).toBeGreaterThan(-0.3);
+  expect(reference.at(-1)?.yaw).toBeLessThan(-2);
   for (const fps of [30, 60, 144, 240])
     expect(replay(fps)).toEqual(reference);
 });

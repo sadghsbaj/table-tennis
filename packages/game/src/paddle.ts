@@ -19,11 +19,17 @@ export interface PaddleState {
   turn: number;
   turnSpeed: number;
   lean: { lateral: number; forward: number };
+  intent: { lateral: number; forward: number };
+  stroke: { remaining: number; pullback: number; restX: number } | null;
 }
 
 const REST = { x: 0.13, z: -0.33 };
 const MAX_STEP = 8 / SIMULATION_HZ;
 const TURN_STEP = 1 / (0.15 * SIMULATION_HZ);
+const RECOVERY_TICKS = Math.round(0.15 * SIMULATION_HZ);
+const PUSH_THRESHOLD = 0.007;
+const PULLBACK = 0.018;
+const REPOSITION = 0.02;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -52,6 +58,8 @@ export function createPaddle(): PaddleState {
     turn: 0,
     turnSpeed: 0,
     lean,
+    intent: { lateral: 0, forward: 0 },
+    stroke: null,
   };
 }
 
@@ -65,17 +73,51 @@ function aim(from: number, target: number, motion: number): number {
   return ((target - from) * motion < 0 ? from : target) + motion;
 }
 
+// Measure mouse travel in metres before the reach limit can turn sideways
+// motion into a false pullback. Judge direction and speed independently.
+function isPush(intent: PaddleState["intent"], right: number, forward: number): boolean {
+  intent.forward = Math.max(0, 0.75 * intent.forward + forward);
+  intent.lateral = 0.75 * intent.lateral + Math.abs(right);
+  return forward > 0 && intent.forward >= PUSH_THRESHOLD && intent.forward >= 0.65 * intent.lateral;
+}
+
+function holdFace(state: PaddleState, right: number, forward: number): boolean {
+  const pushing = isPush(state.intent, right, forward);
+  if (!state.stroke) {
+    if (!pushing)
+      return false;
+    // If the elbow threshold was crossed a moment ago, finish towards the
+    // face still visible to the player. Never hold the blade halfway through.
+    state.forehand = state.turn >= 0.5;
+    if (state.forehand ? state.turnSpeed < 0 : state.turnSpeed > 0)
+      state.turnSpeed = 0;
+    state.stroke = { remaining: RECOVERY_TICKS, pullback: 0, restX: state.target.x };
+  }
+  const stroke = state.stroke;
+  const continuing = stroke.remaining > 0 && forward > 0.0015;
+  if (pushing || continuing)
+    stroke.remaining = RECOVERY_TICKS;
+  stroke.pullback = Math.max(0, stroke.pullback - forward);
+  if (stroke.remaining > 0) {
+    stroke.remaining--;
+    stroke.restX = state.target.x;
+  }
+  // Time alone must never flip a stationary paddle.
+  if (stroke.pullback < PULLBACK && Math.abs(state.target.x - stroke.restX) < REPOSITION)
+    return true;
+  state.stroke = null;
+  return false;
+}
+
 export function stepPaddle(state: PaddleState, input: TickInput["paddle"]): void {
   const { target, lean } = state;
   const from = state.pose.position;
+  const right = 0.00125 * input.right;
+  const forward = 0.0011 * input.forward;
   // Clamp the target itself so reversing at a limit never pays back lost motion.
-  target.x = clamp(aim(from.x, target.x, 0.00125 * input.right), -0.5, 0.72);
+  target.x = clamp(aim(from.x, target.x, right), -0.5, 0.72);
   const reach = target.x - REST.x;
-  target.z = clamp(
-    aim(from.z, target.z, -0.0011 * input.forward),
-    -0.64 + 0.44 * reach * reach,
-    -0.18,
-  );
+  target.z = clamp(aim(from.z, target.z, -forward), -0.64 + 0.44 * reach * reach, -0.18);
   const dx = target.x - from.x;
   const dz = target.z - from.z;
   const speed = Math.min(0.65, MAX_STEP / Math.max(MAX_STEP, Math.hypot(dx, dz)));
@@ -86,10 +128,12 @@ export function stepPaddle(state: PaddleState, input: TickInput["paddle"]): void
 
   // Cross the playing elbow before changing sides. A small correction inside
   // the overlap keeps the current face, even with noisy mouse samples.
-  if (x > 0.24)
-    state.forehand = true;
-  else if (x < 0.15)
-    state.forehand = false;
+  if (!holdFace(state, right, forward)) {
+    if (x > 0.24)
+      state.forehand = true;
+    else if (x < 0.15)
+      state.forehand = false;
+  }
   const direction = state.forehand ? 1 : -1;
   state.turnSpeed += (direction - state.turnSpeed) * 0.4;
   state.turn = clamp(state.turn + TURN_STEP * state.turnSpeed, 0, 1);
