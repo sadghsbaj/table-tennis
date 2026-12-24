@@ -22,6 +22,8 @@
   let playerX = $state(0);
   let playerZ = $state(0);
   let manual = $state(false);
+  let facing = $state(0);
+  let armed = $state(false);
   let shot = $state.raw<PracticeHit>();
   let result = $state("");
   let skeleton = $state(false);
@@ -58,10 +60,12 @@
           shot = hit;
           result = outcome;
         },
-        (x, z, locked) => {
+        (x, z, locked, _, angle, spin) => {
           playerX = x;
           playerZ = z;
           manual = locked;
+          facing = angle;
+          armed = spin;
         },
       );
       if (!viewer)
@@ -174,7 +178,16 @@
     <p role="status">{message}</p>
   {:else if machine}
     {#if viewer?.practice && canvas}
-      <PracticeControls {canvas} practice={viewer.practice} {feed} {playerX} {playerZ} {manual} />
+      <PracticeControls
+        {canvas}
+        practice={viewer.practice}
+        {feed}
+        {playerX}
+        {playerZ}
+        {manual}
+        {facing}
+        {armed}
+      />
       {#if shot}
         <output class="glass" aria-label="Last shot">
           <strong>Last hit</strong>
@@ -185,6 +198,8 @@
             <strong class="result">{result}</strong>
           {/if}
         </output>
+      {:else if result}
+        <output class="glass" aria-label="Last shot"><strong>Miss</strong>{result}</output>
       {/if}
     {/if}
   {:else if mode === "flight"}
@@ -306,6 +321,12 @@
 
   @media (max-width: 28rem) {
     .court:not(.machine) .title, .practice span {
+      display: none;
+    }
+  }
+
+  @media (max-width: 42rem) and (max-height: 32rem) {
+    .machine .title, .machine a span {
       display: none;
     }
   }

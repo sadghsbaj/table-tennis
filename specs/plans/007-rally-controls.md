@@ -1,6 +1,6 @@
 # 4.4 Rally controls
 
-**Proposed playtest.** Keep free movement, body turns, both rubbers and real
+**Ready for playtesting.** Keep free movement, body turns, both rubbers and real
 contact. Make a steady return easy enough that the next decision is where to
 send the ball. A difficult shot should still be worth trying.
 
@@ -50,8 +50,11 @@ blade travels further. Let the player reverse immediately. Avoid a cooldown.
 
 ## Increments to play together
 
-Use a practice-only A/B switch between feeds. Keep the current version as a
-reference. For each comparison, keep the better variant and change one thing.
+In [Ball machine](../../README.md#try-the-ball-machine), press **1** for
+Classic or **2** for Rally. Steps 4.4.1–4.4.4 can be toggled separately
+in the practice settings. For each comparison, keep the better variant and
+change one thing. Step 4.4.5 starts with a repeatable centre, left, centre,
+right sequence. Variable depth and a cooperative opponent are still ahead.
 
 | Step  | Compare                                                         | What to watch                                                                                                                    |
 | ----- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |

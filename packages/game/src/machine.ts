@@ -33,7 +33,11 @@ export function createBallMachine(): BallMachine {
   };
 }
 
-export function stepBallMachine(machine: BallMachine, paddle?: PaddleSweep): CourtContact[] {
+export function stepBallMachine(
+  machine: BallMachine,
+  paddle?: PaddleSweep,
+  alternate = false,
+): CourtContact[] {
   machine.age++;
   if (machine.age === INTERVAL_TICKS - READY_TICKS) {
     const next = createBallMachine();
@@ -44,7 +48,11 @@ export function stepBallMachine(machine: BallMachine, paddle?: PaddleSweep): Cou
   }
   if (machine.age === 0) {
     // Forward roll carries the bounce through the full practice depth.
-    machine.ball.velocity = { x: 0, y: 2.22, z: 4.7 };
+    // Same sequence for both profiles. Give a central recovery ball
+    // between the left and right feeds.
+    const wide = alternate && machine.feed % 2 === 0;
+    const x = wide ? machine.feed % 4 === 2 ? -0.75 : 0.75 : 0;
+    machine.ball.velocity = { x, y: 2.22, z: 4.7 };
     machine.ball.angularVelocity.x = 160;
   }
   if (machine.age <= 0 || machine.ball.position.y <= BALL.radius)

@@ -7,37 +7,31 @@ are stationary props for scale. Rallies come later.
 
 ## Try the ball machine
 
-Open **Ball machine** or go to `/#machine`. Watch the three lights on the
-launcher. Every 2.5 seconds it sends the same topspin ball down the centre.
+Open **Ball machine** or go to `/#machine`. Click **Control paddle** and
+press **2** for a fresh [Rally drill](specs/plans/007-rally-controls.md).
+Hold still for the first ball. The centred blade makes a short forward
+block. Then pull back a little and push as the ball reaches the end line.
+The three lights count down to each feed, 2.5 seconds apart.
 
-- Click the court or **Control paddle** to capture the mouse. Reach right
-  for forehand (black facing you) or left for backhand (red facing you).
-  Return to the centre to play with the same face.
-- Use **WASD** or the **arrow keys** to move your player. The small dot shows
-  your position. Step wide and the player turns towards the table. The camera
-  follows gently. Tap left to line up the resting blade with the central feed.
-- Push straight ahead or angle your push left or right to aim with either
-  face. Pull back or pause briefly and move sideways to switch again.
-- For **sidespin**, start straight and sweep sideways just before contact.
-  A sweep to the right sends the ball right and bends it back to the left.
-  Compare that with a steady diagonal push.
-- **Right-click** to flip the paddle and take manual control. Each further
-  right-click switches sides. The **Manual** badge stays on across feeds.
-- **Space** freezes the feed while you practise steps and strokes. Press again
-  to resume. **R** starts from ball 01 with the initial stance and automatic
-  switching.
-- **Esc** releases the mouse. Use the sliders button to adjust sensitivity.
+- **WASD** or **arrows** move your feet. Tap **Q** or **E** to open your
+  stance left or right. Tap the opposite key to square up. The dot shows
+  your position and facing. The camera follows without turning.
+- **Mouse** moves the blade. Push diagonally to aim, faster for depth.
+  Hold **left mouse** and sweep sideways through a push or settled block
+  for sidespin. A rightward sweep sends the ball right and bends it back
+  left. Watch **Last hit** for the landing distance and curve.
+- Reach right for forehand or left for backhand. **Right-click** flips the
+  paddle and takes over switching until the drill restarts.
+- **Space** pauses the feed for rehearsal. **R** restarts from ball 01.
+- **1** selects Classic with the original camera, automatic turns, offset
+  start, passive block and unmodified swipe. **2** returns to Rally, the
+  default. Switching starts a fresh drill and preserves pause and sensitivity.
 
-For a [first return](specs/plans/006-one-return.md#422-moving-paddle-contact),
-bring the blade slightly left onto the centre line and pull back a little.
-Push smoothly as the ball reaches the end line. From the back of the area,
-let it travel a little further before pushing. Contact happens automatically
-where the ball touches the blade. The hand can reach up to 3 cm sideways
-or vertically to help with a close call. Keep the same preparation and vary your
-mouse speed through contact. Try landing 20–30 cm past the net, then 80 cm.
-**Last hit** shows contact zone, outgoing speed and spin. After the bounce
-it adds the distance past the net and any noticeable curve from the initial
-heading. A passive block can fall short and a hard push can go long.
+Press **Esc** to release the mouse. Open the sliders to tune sensitivity,
+compare individual Rally settings or change **Feed** to **Alternate** for
+centre, left, centre, right. The last ten attempts stay in memory while the
+drill is open. **Save last 10 attempts** downloads their settings, starting
+states, up to six seconds of inputs per attempt and results as local JSON.
 
 ## Inspect ball flight
 

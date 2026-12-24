@@ -21,12 +21,12 @@ const TURN = 1 - Math.exp(-DT / 0.105);
 
 // Keep small adjustments square. Further out, open towards the opposite
 // half and let the shoulders follow a wide reach by a few degrees.
-function faceCourt(player: PlayerState, side: number, reach: number): void {
+function faceCourt(player: PlayerState, side: number, reach: number, stance?: number): void {
   const { x, z } = player.position;
   const lateral = side * Math.sign(x) * Math.max(0, Math.abs(x) - 0.10);
   const inward = Math.atan2(lateral, Math.abs(z) + TABLE.length / 2);
   const shoulders = 0.16 * Math.sign(reach) * Math.max(0, Math.abs(reach) - 0.25);
-  const facing = (side === 1 ? 0 : Math.PI) + inward - shoulders;
+  const facing = (side === 1 ? 0 : Math.PI) + (stance ?? inward - shoulders);
   const delta = facing - player.yaw;
   player.yaw += Math.abs(delta) < 0.00001 ? delta : TURN * delta;
 }
@@ -61,6 +61,7 @@ export function stepFootwork(
   player: PlayerState,
   input: TickInput["movement"] | undefined,
   reach = 0,
+  stance?: number,
 ): void {
   if (!input) {
     player.velocity.x = 0;
@@ -78,5 +79,5 @@ export function stepFootwork(
     side > 0 ? near : -far,
     side > 0 ? far : -near,
   );
-  faceCourt(player, side, reach);
+  faceCourt(player, side, reach, stance);
 }

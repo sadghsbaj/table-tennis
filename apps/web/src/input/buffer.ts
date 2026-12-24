@@ -12,7 +12,7 @@ const directions = {
   back: ["KeyS", "ArrowDown"],
 };
 
-export const movementKeys = new Set(Object.values(directions).flat());
+export const movementKeys = new Set([...Object.values(directions).flat(), "KeyQ", "KeyE"]);
 
 function movement(keys: Set<string>): TickInput["movement"] {
   const active = (codes: string[]) => Number(codes.some((code) => keys.has(code)));
@@ -49,16 +49,19 @@ export class InputBuffer {
     this.consume(time);
   }
 
-  private setKey(code: string, down: boolean): void {
+  private setKey(code: string, down: boolean): number {
+    const pressed = down && !this.keys.has(code);
     if (down)
       this.keys.add(code);
     else
       this.keys.delete(code);
+    return pressed ? Number(code === "KeyE") - Number(code === "KeyQ") : 0;
   }
 
   consume(endMs: number): TickInput {
     const paddle: TickInput["paddle"] = { right: 0, forward: 0 };
     const primary = { held: this.held, pressed: false, released: false };
+    let turn = 0;
     let count = 0;
     for (const sample of this.queue) {
       if (sample.time > endMs)
@@ -70,7 +73,7 @@ export class InputBuffer {
       } else if (sample.kind === "flip") {
         paddle.flip = !paddle.flip;
       } else if (sample.kind === "key") {
-        this.setKey(sample.code, sample.down);
+        turn += this.setKey(sample.code, sample.down);
       } else if (sample.down !== this.held) {
         this.held = sample.down;
         primary.held = this.held;
@@ -80,6 +83,9 @@ export class InputBuffer {
     }
     if (count)
       this.queue.splice(0, count);
-    return { movement: movement(this.keys), paddle, primary };
+    const result: TickInput = { movement: movement(this.keys), paddle, primary };
+    if (turn)
+      result.turn = turn;
+    return result;
   }
 }

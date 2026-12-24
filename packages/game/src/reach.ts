@@ -7,7 +7,7 @@ type Offset = { x: number; y: number };
 
 const MAX_REACH = 0.03;
 const MAX_STEP = 0.46 / SIMULATION_HZ;
-const CONTACT_DEPTH = BALL.radius + BLADE.thickness / 2 + BLADE.rubberThickness;
+export const CONTACT_DEPTH = BALL.radius + BLADE.thickness / 2 + BLADE.rubberThickness;
 
 // Estimate the crossing of the current blade depth. Ignore anything outside
 // the last part of the approach. Hold the offset through contact so the

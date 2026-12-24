@@ -1,0 +1,100 @@
+name = "Compare Rally and Classic, turn during rehearsal and read a wide miss"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/#machine"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "button[aria-keyshortcuts='2'][aria-pressed='true']"
+
+[[steps]]
+action = "click"
+selector = "button.play"
+
+[[steps]]
+action = "click"
+selector = "button.tune"
+
+[[steps]]
+action = "click"
+selector = "button.feed"
+
+[[steps]]
+action = "click"
+selector = "section label.line:nth-of-type(2) input"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('input[type=checkbox]').checked && document.querySelector('.feed').textContent.includes('Alternate')"
+
+[[steps]]
+action = "click"
+selector = "button.reset"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "[...document.querySelectorAll('input[type=checkbox]')].every(box => box.checked)"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer.active .turn"
+
+[[steps]]
+action = "press"
+key = "e"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.turn').textContent.includes('Right')"
+
+[[steps]]
+action = "press"
+key = "1"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('.turn') && document.querySelector('footer.active').textContent.includes('Resume')"
+
+[[steps]]
+action = "press"
+key = "2"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.turn').textContent.includes('Turn')"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output .result"
+text = "33 cm past net"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('output').textContent.includes('left of blade centre')"
+
+[[steps]]
+action = "screenshot"
+out = "wide-miss.png"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

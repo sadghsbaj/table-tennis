@@ -1,3 +1,4 @@
+import { RALLY, type CourtContact } from "@table-tennis/game";
 import {
   Color,
   DirectionalLight,
@@ -9,7 +10,6 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { CourtContact } from "@table-tennis/game";
 
 import type { FrameMeter } from "../frame-rate";
 
@@ -115,6 +115,22 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
 export type PracticeHit = Extract<CourtContact, { kind: "paddle" }>;
 type OnFeed = (feed: number, last: PracticeHit | undefined, result: string) => void;
 
+function practiceHit(
+  contacts: readonly CourtContact[],
+  time: number,
+  tracking: boolean,
+): PracticeHit | undefined {
+  if (!tracking)
+    return;
+  return contacts.find(
+    (event): event is PracticeHit => event.kind === "paddle" && event.time <= time,
+  );
+}
+
+function practiceResult(feed: number, previous: string, miss: string): string {
+  return miss || (feed === 1 ? "" : previous);
+}
+
 function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Practice {
   const signal = createLauncher(scene);
   const showBall = createCourtBall(scene, true);
@@ -123,13 +139,16 @@ function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Pr
   let last: PracticeHit | undefined;
   let result = "";
   return createPractice(
-    (path, time, ready, feed) => {
+    (path, time, ready, feed, log) => {
       signal(ready);
       const position = showBall(path, time);
       showNet(path, time);
-      const hit = path.contacts.find((event) => event.kind === "paddle" && event.time <= time);
-      const next = hit?.kind === "paddle" ? hit : feed === 1 ? undefined : last;
-      const label = hit ? returnResult(path.contacts, hit, time, position) : next ? result : "";
+      const hit = practiceHit(path.contacts, time, log.tracking);
+      const next = hit ?? (feed === 1 || log.miss ? undefined : last);
+      const label = hit
+        ? returnResult(path.contacts, hit, time, position)
+        : practiceResult(feed, result, log.miss);
+      log.result(hit ? label : log.miss);
       if (currentFeed !== feed || next !== last || result !== label) {
         currentFeed = feed;
         last = next;
@@ -139,6 +158,7 @@ function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Pr
     },
     createPracticePaddle(scene),
     drawPlayer,
+    RALLY,
   );
 }
 
@@ -239,11 +259,11 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine")
-        practice = setupPractice(scene, onFeed, (x, z, manual, yaw) => {
+        practice = setupPractice(scene, onFeed, (x, z, manual, yaw, facing, armed) => {
           // Orbit behind the feet with a level horizon through the turn.
           camera.rotation.set(-0.365, yaw, 0, "YXZ");
           camera.position.set(x + 1.23 * Math.sin(yaw), 1.82, z + 1.23 * Math.cos(yaw));
-          onMove(x, z, manual, yaw);
+          onMove(x, z, manual, yaw, facing, armed);
         });
       else if (mode === "flight")
         flight = createFlightPreview(scene);

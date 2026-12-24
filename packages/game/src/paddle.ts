@@ -93,12 +93,13 @@ function pose(
   };
 }
 
-export function createPaddle(): PaddleState {
+export function createPaddle(centred = false): PaddleState {
   const lean = { lateral: 0, forward: 0 };
+  const x = centred ? 0 : REST.x;
   return {
-    pose: pose(REST.x, REST.z, 0, lean, 0),
+    pose: pose(x, REST.z, 0, lean, 0),
     assist: { x: 0, y: 0 },
-    target: { ...REST },
+    target: { x, z: REST.z },
     forehand: false,
     manual: false,
     turn: 0,
@@ -225,6 +226,8 @@ export function stepPaddle(
   state: PaddleState,
   input: TickInput["paddle"] | undefined,
   player?: PlayerState,
+  shoulder = 0,
+  automaticBrush = true,
 ): void {
   const { target, lean } = state;
   const from = state.pose.position;
@@ -240,8 +243,10 @@ export function stepPaddle(
   const travel = pushTravel(state.recentPush, forward);
   const sweep = sweepTravel(state, right, travel);
   // Clamp the target itself so reversing at a limit never pays back lost motion.
-  target.x = clamp(aim(from.x, target.x, sweep), -0.5, 0.72);
-  const reach = target.x - REST.x;
+  // With manual turns the hand stays in table axes. Only its available
+  // reach moves with the shoulders, so turning alone cannot steer a drive.
+  target.x = clamp(aim(from.x, target.x, sweep), shoulder - 0.5, shoulder + 0.72);
+  const reach = target.x - REST.x - shoulder;
   target.z = clamp(aim(from.z, target.z, -travel), -0.64 + 0.44 * reach * reach, -0.18);
   const dx = target.x - from.x;
   const dz = target.z - from.z;
@@ -265,6 +270,7 @@ export function stepPaddle(
   state.turn = clamp(state.turn + TURN_STEP * state.turnSpeed, 0, 1);
   if (state.turn === 0 || state.turn === 1)
     state.turnSpeed = 0;
-  stepBrush(state, input, x - from.x, from.z - z);
+  if (automaticBrush)
+    stepBrush(state, input, x - from.x, from.z - z);
   state.pose = pose(x, z, state.turn, lean, state.brush.amount, player);
 }

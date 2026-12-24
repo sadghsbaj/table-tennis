@@ -1,9 +1,10 @@
 # Why the practice shots are hard to repeat
 
 Review of [c840a5f](https://github.com/sadghsbaj/table-tennis/tree/c840a5f).
-The [next playtest](../plans/007-rally-controls.md) is a proposal. All
-measurements below use the existing 120 Hz simulation. The alternative brush
-was a temporary calculation outside the game. No live mouse traces were available.
+The [playtest](../plans/007-rally-controls.md) compares two control profiles.
+The original review used the 120 Hz simulation and a temporary brush
+calculation. The follow-up below uses the in-game controls. Both use
+scripted inputs.
 
 ## What goes wrong
 
@@ -95,6 +96,23 @@ all 88 additional attempts at the starting stance with push 32 and swipe
 starts 0–10 ticks into the push. A broad reach must remain possible before
 committing. The two-tick motion may feel abrupt. Test visible preparation,
 follow-through, cancellation and repeated strokes with real players.
+
+## Follow-up with the playable controls
+
+Repeat the 900 attempts per profile through `stepRallyHand` and
+`stepBallMachine`. In Rally the hand starts centred, so skip the −104
+correction. Hold left mouse from tick 130. Use the same offsets, swipes,
+faces, depths, push timing and scoring as above.
+
+| Profile | Contact | Direct far landing | Far landing with requested bend ≥4 cm |
+| ------- | ------: | -----------------: | ------------------------------------: |
+| Classic |     708 |                624 |                                   106 |
+| Rally   |     898 |                814 |                                   486 |
+
+Rally landed 296 of 300 attempts from the front, 294 from the middle and
+224 from the back. Try the rear position separately with a real mouse.
+This drill starts close to the right line and tests a deliberate swipe.
+It cannot tell us how often players reach that line or sustain a rally.
 
 ## Design references
 

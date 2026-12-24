@@ -7,6 +7,10 @@ url = "/#machine"
 
 [[steps]]
 action = "click"
+selector = "button[aria-keyshortcuts='1']"
+
+[[steps]]
+action = "click"
 selector = "button.play"
 
 [[steps]]

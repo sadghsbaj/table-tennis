@@ -1,19 +1,20 @@
 import {
+  cancelStroke,
+  CLASSIC,
   createBallMachine,
   createGameState,
-  createPaddle,
-  placePaddle,
+  createRallyHand,
   SIMULATION_HZ,
   stepBallMachine,
-  stepFootwork,
-  stepPaddle,
-  stepReach,
+  stepRallyHand,
   type PlayerState,
+  type RallyControls,
 } from "@table-tennis/game";
 
 import { createFixedStepClock } from "../../fixed-step";
 import type { Controls } from "../../input/controls";
 
+import { PracticeLog } from "./practice-log";
 import { recordFlight, type FlightPath } from "./trajectory";
 import type { DrawPaddle } from "./paddle";
 
@@ -24,7 +25,8 @@ export interface Practice {
   advance(timestamp: number): void;
   suspend(): void;
   setPaused(paused: boolean): void;
-  restart(): void;
+  restart(controls?: RallyControls, alternate?: boolean): void;
+  log: PracticeLog;
 }
 
 type Draw = (
@@ -32,9 +34,17 @@ type Draw = (
   time: number,
   ready: number,
   feed: number,
+  log: PracticeLog,
 ) => void;
 
-export type DrawPlayer = (x: number, z: number, manual: boolean, viewYaw: number) => void;
+export type DrawPlayer = (
+  x: number,
+  z: number,
+  manual: boolean,
+  viewYaw: number,
+  facing: number,
+  armed: boolean,
+) => void;
 
 const FOLLOW = 1 - Math.exp(-1 / (0.14 * SIMULATION_HZ));
 
@@ -50,14 +60,17 @@ export function createPractice(
   draw: Draw,
   drawPaddle?: DrawPaddle,
   drawPlayer?: DrawPlayer,
+  profile: RallyControls = CLASSIC,
 ): Practice {
+  const log = new PracticeLog();
+  let alternate = false;
   let player = practicePlayer();
   const previousFeet = { ...player.position };
   let viewYaw = 0;
   let previousYaw = 0;
   let input: PracticeInput | undefined;
-  let paddle = createPaddle();
-  let current = placePaddle(paddle.pose, player.position, player.yaw);
+  let hand = createRallyHand(player, profile);
+  let current = hand.blade;
   let previous = current;
   let machine = createBallMachine();
   const loadTicks = -machine.age;
@@ -66,6 +79,7 @@ export function createPractice(
   let rehearsal: ReturnType<typeof createFixedStepClock> | undefined;
 
   function skip(time: number): void {
+    cancelStroke(hand);
     input?.skipTo(time);
   }
 
@@ -78,18 +92,20 @@ export function createPractice(
   function move(endMs: number): void {
     rememberPose();
     const sample = input?.step(endMs);
-    stepFootwork(player, sample?.movement, paddle.pose.position.x);
-    viewYaw += (0.8 * player.yaw - viewYaw) * FOLLOW;
-    stepPaddle(paddle, sample?.paddle, player);
-    current = placePaddle(paddle.pose, player.position, player.yaw);
+    log.sample(machine, player, hand, profile, alternate, !!rehearsal, sample);
     const live = sample && !rehearsal && machine.age >= 0 && !machine.struck;
-    stepReach(paddle.assist, { from: previous, to: current }, live ? machine.ball : undefined);
+    current = stepRallyHand(hand, player, profile, sample, live ? machine.ball : undefined);
+    if (!profile.steadyCamera)
+      viewYaw += (0.8 * player.yaw - viewYaw) * FOLLOW;
   }
 
   function step(endMs: number): void {
     move(endMs);
     const feed = machine.feed;
-    const hits = stepBallMachine(machine, { from: previous, to: current });
+    const hits = stepBallMachine(machine, { from: previous, to: current }, alternate);
+    if (feed !== machine.feed)
+      log.next();
+    log.observe(machine, hand, player);
     if (feed !== machine.feed || machine.age === 0)
       track = recordFlight(machine.ball);
     if (machine.age <= 0)
@@ -105,8 +121,10 @@ export function createPractice(
     drawPlayer?.(
       previousFeet.x + (player.position.x - previousFeet.x) * alpha,
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
-      paddle.manual,
+      hand.paddle.manual,
       previousYaw + (viewYaw - previousYaw) * alpha,
+      player.yaw,
+      hand.aiming !== null,
     );
   }
 
@@ -114,11 +132,12 @@ export function createPractice(
     displayPlayer(alpha);
     const age = machine.age - 1 + alpha;
     const ready = age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
-    draw(track, Math.max(0, age / SIMULATION_HZ), ready, machine.feed);
+    draw(track, Math.max(0, age / SIMULATION_HZ), ready, machine.feed, log);
   }
 
   display(0);
   return {
+    log,
     setInput(controls) {
       input = controls;
     },
@@ -132,22 +151,27 @@ export function createPractice(
       }
     },
     suspend() {
+      cancelStroke(hand);
       clock.pause();
       rehearsal?.pause();
       input?.reset();
     },
     setPaused(value) {
+      cancelStroke(hand);
       clock.pause();
       // Rehearse without consuming the fractional tick of the paused feed.
       rehearsal = value ? createFixedStepClock(move, skip) : undefined;
       rememberPose();
     },
-    restart() {
+    restart(controls = profile, vary = alternate) {
       input?.skipTo(performance.now());
+      profile = controls;
+      alternate = vary;
+      log.next();
       player = practicePlayer();
-      paddle = createPaddle();
+      hand = createRallyHand(player, profile);
       viewYaw = 0;
-      current = placePaddle(paddle.pose, player.position, player.yaw);
+      current = hand.blade;
       rememberPose();
       machine = createBallMachine();
       track = recordFlight(machine.ball);

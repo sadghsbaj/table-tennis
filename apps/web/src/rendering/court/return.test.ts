@@ -1,4 +1,13 @@
-import { BALL, BLADE, SIMULATION_HZ, stepCourtFlight, type PaddlePose } from "@table-tennis/game";
+import {
+  BALL,
+  BLADE,
+  CLASSIC,
+  RALLY,
+  SIMULATION_HZ,
+  stepCourtFlight,
+  type PaddlePose,
+  type RallyControls,
+} from "@table-tennis/game";
 import { Object3D, Vector3 } from "three";
 import { expect, test } from "vitest";
 
@@ -65,7 +74,7 @@ function replay(
   return playFeed(input, fps);
 }
 
-function playFeed(input: InputBuffer, fps: number): Replay {
+function playFeed(input: InputBuffer, fps: number, profile: RallyControls = CLASSIC): Replay {
   const position = new Vector3();
   let contacts: FlightPath["contacts"] = [];
   let blade: PaddlePose | undefined;
@@ -75,6 +84,8 @@ function playFeed(input: InputBuffer, fps: number): Replay {
       sampleFlight(path, time, position);
     },
     (_, pose) => blade = pose,
+    undefined,
+    profile,
   );
   practice.setInput({
     step: (time) => input.consume(time),
@@ -86,6 +97,26 @@ function playFeed(input: InputBuffer, fps: number): Replay {
   practice.advance(2450);
   return { contacts, position, blade };
 }
+
+test("the Rally brush keeps the same impact at 30 to 240 FPS", () => {
+  function drive(fps: number): Replay {
+    const input = new InputBuffer();
+    input.push({ kind: "motion", time: 10, dx: 0, dy: 110 });
+    input.push({ kind: "primary", time: 1100, down: true });
+    for (let tick = 165; tick < 189; tick++)
+      input.push({
+        kind: "motion",
+        time: (tick + 0.5) * 1000 / SIMULATION_HZ,
+        dx: tick >= 168 && tick < 172 ? 16 : 0,
+        dy: -32,
+      });
+    return playFeed(input, fps, RALLY);
+  }
+  const reference = drive(120);
+  expect(reference.contacts.at(2)?.point.z).toBeCloseTo(-0.56, 2);
+  for (const fps of [30, 60, 144, 240])
+    expect(drive(fps)).toEqual(reference);
+});
 
 test("both faces return from either end of the footwork area before reload", () => {
   const ms = 1000 / SIMULATION_HZ;

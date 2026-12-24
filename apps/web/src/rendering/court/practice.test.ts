@@ -1,4 +1,13 @@
-import { createPaddle, FOOTWORK, MACHINE_OUTLET, type PaddlePose } from "@table-tennis/game";
+import {
+  CLASSIC,
+  createPaddle,
+  FOOTWORK,
+  MACHINE_OUTLET,
+  RALLY,
+  SIMULATION_HZ,
+  type CourtContact,
+  type PaddlePose,
+} from "@table-tennis/game";
 import { Quaternion, Vector3 } from "three";
 import { expect, test } from "vitest";
 
@@ -6,6 +15,63 @@ import { InputBuffer } from "../../input/buffer";
 
 import { createPractice, type Practice } from "./practice";
 import { sampleFlight } from "./trajectory";
+
+test("steady camera removes visual rotation without affecting contact or hand motion", () => {
+  function drive(steadyCamera: boolean): { yaw: number; blade: PaddlePose; hits: CourtContact[] } {
+    const input = new InputBuffer();
+    input.push({ kind: "key", time: 5, code: "KeyA", down: true });
+    input.push({ kind: "key", time: 205, code: "KeyA", down: false });
+    input.push({ kind: "motion", time: 430, dx: 145, dy: 110 });
+    for (let tick = 165; tick < 189; tick++)
+      input.push({ kind: "motion", time: (tick + 0.5) * 1000 / SIMULATION_HZ, dx: 0, dy: -32 });
+    let yaw = 0;
+    let blade = createPaddle().pose;
+    let hits: CourtContact[] = [];
+    const session = createPractice(
+      (path) => hits = path.contacts,
+      (_, pose) => blade = pose,
+      (_x, _z, _manual, angle) => yaw = angle,
+      { ...CLASSIC, steadyCamera },
+    );
+    session.setInput({
+      step: (t) => input.consume(t),
+      skipTo: (t) => input.skipTo(t),
+      reset: () => input.clear(),
+    });
+    for (let ms = 0; ms < 2400; ms += 25)
+      session.advance(ms);
+    return { yaw, blade, hits };
+  }
+  const original = drive(false);
+  expect(original.yaw).toBeLessThan(-0.04);
+  expect(original.hits.at(1)?.kind).toBe("paddle");
+  expect(drive(true)).toEqual({ ...original, yaw: 0 });
+});
+
+test(
+  "the practice log keeps ten local attempts including both sides of the alternating feed",
+  () => {
+    const input = new InputBuffer();
+    const practice = createPractice(
+      (_path, _time, _ready, _feed, review) => review.result(review.miss),
+    );
+    practice.restart(RALLY, true);
+    practice.setInput({
+      step: (t) => input.consume(t),
+      skipTo: (t) => input.skipTo(t),
+      reset: () => input.clear(),
+    });
+    for (let ms = 0; ms < 30000; ms += 50)
+      practice.advance(ms);
+    const data = JSON.parse(practice.log.export());
+    expect(data.attempts).toHaveLength(10);
+    expect(data.attempts[0].start.machine.feed).toBe(3);
+    expect(data.attempts[1].result).toContain("right of blade centre");
+    expect(data.attempts[3].result).toContain("left of blade centre");
+    expect(data.attempts[0].inputs).toHaveLength(300);
+    expect(data.attempts[0].controls).toEqual(RALLY);
+  },
+);
 
 function session(): {
   practice: Practice;

@@ -7,6 +7,10 @@ url = "/#machine"
 
 [[steps]]
 action = "click"
+selector = "button[aria-keyshortcuts='1']"
+
+[[steps]]
+action = "click"
 selector = "button.control"
 
 [[steps]]
@@ -46,7 +50,7 @@ function contains(x, y, matches) {
   }
   return false;
 }
-window.play = (push, duration, deep=false, brush=0) => {
+window.play = (push, duration, deep=false, brush=0, rally=false) => {
   window.sampled = false;
   requestAnimationFrame(() => {
     window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyR"}));
@@ -57,9 +61,17 @@ window.play = (push, duration, deep=false, brush=0) => {
         window.dispatchEvent(key);
       }
     }
-    move(1, -104, 110);
+    move(1, rally ? 0 : -104, 110);
+    if (rally) {
+      for (const [type, ms] of [["mousedown", 1100], ["mouseup", 1700]]) {
+        const event = new MouseEvent(type, {button:0});
+        Object.defineProperty(event, "timeStamp", {value: base + elapsed + ms});
+        court.dispatchEvent(event);
+      }
+    }
     const stroke = deep ? 185 : brush ? 165 : 171;
-    for (let k = stroke; k < stroke + 24; k++) move(k, k >= stroke + 6 ? brush : 0, -push);
+    const sweep = stroke + (rally ? 3 : 6);
+    for (let k = stroke; k < stroke + 24; k++) move(k, k >= sweep ? brush : 0, -push);
     requestAnimationFrame(() => {
       const start = elapsed;
       target = start + 1490;
@@ -171,6 +183,30 @@ text = "54 cm past net · Curved 7 cm left"
 [[steps]]
 action = "screenshot"
 out = "curve.png"
+
+# Switch under pointer lock and start the same sweep 25 ms earlier.
+[[steps]]
+action = "press"
+key = "2"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer .spin"
+
+[[steps]]
+action = "eval"
+expr = "play(32, 2170, false, 16, true); true"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output .result"
+text = "56 cm past net · Curved 7 cm left"
+
+[[steps]]
+action = "screenshot"
+out = "brush.png"
 
 [[steps]]
 action = "viewport"
