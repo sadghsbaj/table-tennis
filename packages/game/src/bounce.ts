@@ -26,23 +26,53 @@ export type CourtContact = Hit
   outgoing: BallState;
 };
 
-// Tunable effective response of the blade and rubber. See 006-one-return.
-function bladeMaterial(hit: PaddleCollision, speed: number): typeof materials.table {
-  if (hit.rim)
-    return { restitution: 0.5, friction: 0.3 };
-  return {
-    restitution: 0.86 - 0.012 * Math.min(speed, 15) - 0.17 * hit.offset ** 2,
-    friction: 0.8,
-  };
+function smooth(value: number): number {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+}
+
+// Keep the true time, point and normal. Only soften the impulse for a ball
+// still substantially over the rubber and moving into that face.
+function rubberLip(hit: PaddleCollision, axis: Vector3): { normal: Vector3; grip: number } {
+  const n = hit.normal;
+  const cosine = dot(n, axis);
+  const sign = Math.sign(cosine);
+  const overhang = Math.sqrt(Math.max(0, 1 - cosine * cosine));
+  const relative = subtract(hit.incoming.velocity, hit.surfaceVelocity);
+  const closing = -sign * dot(relative, axis) / Math.hypot(relative.x, relative.y, relative.z);
+  // Fade from rubber to a true glancing blow over 9–19 mm of a 20 mm radius.
+  const grip = smooth((0.95 - overhang) / 0.5) * smooth((closing - 0.25) / 0.5);
+  const x = n.x + grip * (sign * axis.x - n.x);
+  const y = n.y + grip * (sign * axis.y - n.y);
+  const z = n.z + grip * (sign * axis.z - n.z);
+  const length = Math.hypot(x, y, z);
+  return { normal: { x: x / length, y: y / length, z: z / length }, grip };
+}
+
+function bladeMaterial(hit: PaddleCollision, speed: number, grip: number): typeof materials.table {
+  const face = 0.86 - 0.012 * Math.min(speed, 15) - 0.17 * hit.offset ** 2;
+  return { restitution: 0.5 + grip * (face - 0.5), friction: 0.3 + grip * 0.5 };
 }
 
 function rebound(ball: BallState, hit: Hit): void {
+  if (hit.kind === "paddle" && hit.rubberAxis) {
+    const { normal, grip } = rubberLip(hit, hit.rubberAxis);
+    applyImpulse(ball, hit, normal, grip);
+    // At very oblique incidence or high spin, insist on separation from the
+    // physical edge. Recompute the impulse on the true normal if necessary.
+    if (dot(subtract(ball.velocity, hit.surfaceVelocity), hit.normal) >= 0)
+      return;
+    copyInto(ball, hit.incoming);
+  }
+  applyImpulse(ball, hit, hit.normal, hit.kind === "paddle" && !hit.rim ? 1 : 0);
+}
+
+function applyImpulse(ball: BallState, hit: Hit, n: Vector3, grip: number): void {
   const { velocity: v, angularVelocity: spin } = ball;
-  const n = hit.normal;
   const relative = hit.kind === "paddle" ? subtract(v, hit.surfaceVelocity) : v;
   const vn = dot(relative, n);
   const { restitution, friction } = hit.kind === "paddle"
-    ? bladeMaterial(hit, -vn)
+    ? bladeMaterial(hit, -vn, grip)
     : materials[hit.kind];
   const normalChange = -(1 + restitution) * vn;
   // Tangential speed of the contact point, including rotation about the centre.
@@ -55,7 +85,7 @@ function rebound(ball: BallState, hit: Hit): void {
   const speed = Math.hypot(slip.x, slip.y, slip.z);
   const sticking = INERTIA_RATIO / (1 + INERTIA_RATIO);
   // Grippy rubber can reverse some slip. Sliding still limits the impulse.
-  const elastic = hit.kind === "paddle" && !hit.rim ? 1.22 : 1;
+  const elastic = 1 + 0.22 * grip;
   const fraction = speed === 0 ? 0 : Math.min(friction * normalChange / speed, sticking * elastic);
   v.x += normalChange * n.x - fraction * slip.x;
   v.y += normalChange * n.y - fraction * slip.y;

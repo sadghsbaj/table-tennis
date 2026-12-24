@@ -131,6 +131,31 @@ test("a turning blade can hit with its outer half while its centre is still", ()
   expect(hit.outgoing.velocity.z).toBeLessThan(-2);
 });
 
+test("a few millimetres past the rubber keep the shot straight on either face", () => {
+  for (const sign of [-1, 1]) {
+    const sweep = blade(2);
+    sweep.from.yaw = sweep.to.yaw = sign === 1 ? 0 : -Math.PI;
+    const x = sign * (BLADE.rubberRadius + 0.008);
+    const hit = strike(feed(4, 0, x), sweep);
+    expect(hit.rim).toBe(true);
+    expect(hit.normal.x).toBeCloseTo(sign * 0.4, 6);
+    expect(hit.point.x).toBeCloseTo(sign * BLADE.rubberRadius, 6);
+    expect(hit.outgoing.velocity.x).toBeCloseTo(0, 7);
+    expect(hit.outgoing.velocity.z).toBeCloseTo(-5.708, 3);
+  }
+});
+
+test("the side kick builds progressively towards the outer rim", () => {
+  function kick(mm: number): number {
+    return strike(feed(4, 0, BLADE.rubberRadius + mm / 1000), blade(2)).outgoing.velocity.x;
+  }
+  expect(kick(9)).toBeCloseTo(0, 5);
+  expect(kick(11)).toBeGreaterThan(0);
+  expect(kick(11)).toBeLessThan(kick(13));
+  expect(kick(13)).toBeLessThan(kick(15));
+  expect(kick(15)).toBeGreaterThan(2);
+});
+
 test("the finite wooden rim can graze, just miss or rotate into the path", () => {
   const limit = BLADE.radius + BALL.radius;
   const graze = strike(feed(20, 0.05, limit - 0.00001));
@@ -205,6 +230,18 @@ test("no energy is created in the moving contact frame across speed, spin and of
     const speed = Math.hypot(v.x - surface.x, v.y - surface.y, v.z - surface.z);
     const turn = BALL.radius * Math.hypot(w.x, w.y, w.z);
     return 0.5 * BALL.mass * (speed ** 2 + 2 / 3 * turn ** 2);
+  }
+
+  for (const mm of [4, 9, 12, 14, 17, 19]) {
+    for (const spin of [-500, 0, 500]) {
+      const ball = feed(4, 0, BLADE.rubberRadius + mm / 1000);
+      ball.angularVelocity.y = spin;
+      const hit = strike(ball, blade(2));
+      const { outgoing, incoming, normal, surfaceVelocity } = hit;
+      expect(energy(outgoing, surfaceVelocity)).toBeLessThan(energy(incoming, surfaceVelocity));
+      const v = outgoing.velocity;
+      expect(v.x * normal.x + v.y * normal.y + (v.z + 2) * normal.z).toBeGreaterThan(0);
+    }
   }
 
   function checkSpeeds(forward: number, speed: number): void {

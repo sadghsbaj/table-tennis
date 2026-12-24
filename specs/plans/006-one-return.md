@@ -102,7 +102,7 @@ following values are gameplay choices for a generic blade.
 
 - Use a symmetric sweet spot with normalized elliptical offset `d` from 0
   at the centre to 1 at the perimeter. The face uses friction 0.8 and
-  `e = 0.86 − 0.012 min(s, 15) − 0.17 d²` with `s` in m/s. Rim impacts use
+  `e = 0.86 − 0.012 min(s, 15) − 0.17 d²` with `s` in m/s. Wood impacts use
   friction 0.3, restitution 0.5 and no tangential spring.
 - A centred, spinless ball at 2 m/s rebounds at 1.672 m/s from a still,
   square face. A 2 m/s forward push gives 5.248 m/s in the opposite direction.
@@ -166,6 +166,21 @@ The controller has no information about the incoming ball or landing point.
   from 15–28 to 10–44 whole counts per tick. The range depends on timing,
   sensitivity and contact position. Compare depth on both faces, then
   repeat with the same travel grouped into larger packets.
+
+### Glancing contact on the rubber
+
+Keep the real first contact and its rim label. For a frontal shot with the
+ball centre up to 9 mm beyond the rubber, use the outer face response.
+Blend the impulse direction, restitution, friction and grip towards the true
+edge over the next 10 mm. Fade the assistance out as the approach becomes
+tangential. Wood keeps its own response. Require separation along the real
+contact normal, including on high-spin shots.
+
+Check the central feed with a 110-count pullback, lateral offsets from −100
+to 100 mm in 2 mm steps, stroke starts at ticks 170–194 in steps of two from
+reset, and straight pushes of 12, 16, 20 and 24 counts for 24 ticks. Of 5,158
+contacts, 205 left the blade with more than 2 m/s of lateral speed, down from
+460. The same 1,120 shots touched the rim in both runs.
 
 ## 4.2.3 Block · proposed
 

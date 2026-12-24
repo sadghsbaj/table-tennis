@@ -17,6 +17,8 @@ export interface PaddleCollision extends Omit<Collision, "kind"> {
   /** Elliptical distance from the centre, 0 to 1. */
   offset: number;
   rim: boolean;
+  /** Blade axis at a contact on the outer lip of the rubber. */
+  rubberAxis?: Vector3;
 }
 
 const HALF_CORE = BLADE.thickness / 2;
@@ -42,6 +44,7 @@ interface Sample extends Proximity {
   gap: Vector3;
   velocity: Vector3;
   approach: number;
+  rubberAxis?: Vector3;
 }
 
 // The columns of Rx(pitch) Ry(yaw) Rz(roll), matching the visible blade.
@@ -121,6 +124,7 @@ function sample(sweep: PaddleSweep, linear: Vector3, time: number, ball: BallSta
     distance: hit.distance,
     offset: hit.offset,
     rim: hit.rim || hit === core,
+    rubberAxis: hit === rubber && hit.rim ? z : undefined,
   };
 }
 
@@ -138,6 +142,7 @@ function impact(time: number, contact: Sample): PaddleCollision | undefined {
     surfaceVelocity: velocity,
     offset,
     rim,
+    rubberAxis: contact.rubberAxis,
   };
 }
 
