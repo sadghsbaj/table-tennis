@@ -5,6 +5,7 @@ import {
   createGameState,
   createRallyHand,
   createTraining,
+  FOOTWORK,
   SIMULATION_HZ,
   stepBallMachine,
   stepCourtFlight,
@@ -280,6 +281,28 @@ test("the player can settle a block near the table or while moving back", () => 
     expect(match.returns).toBeGreaterThanOrEqual(3);
   }
 });
+
+test.each([140, 142, 144])(
+  "an early push from tick %i catches the rising ball on the rubber near the table",
+  (start: number) => {
+    let depth = 0;
+    for (const pace of [12, 22, 32]) {
+      const { player, step, hits, match } = session();
+      player.position.z = FOOTWORK.near;
+      for (let tick = 0; tick < 320 && !match.returns && !match.outcome; tick++)
+        step(0, tick >= start && tick < start + 17 ? pace : 0);
+      const contact = hits.at(1);
+      if (contact?.kind !== "paddle")
+        throw new Error("Missing early return");
+      expect(contact.rim).toBe(false);
+      expect(match.returns).toBe(1);
+      expect(hits.at(2)?.kind).toBe("table");
+      const landing = -(hits.at(2)?.point.z ?? 0);
+      expect(landing).toBeGreaterThan(depth);
+      depth = landing;
+    }
+  },
+);
 
 test.each([0, 90, 120])("a retreating push from %i counts back keeps a playable range", (
   pull: number,

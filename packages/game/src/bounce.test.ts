@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { receiveAt } from "./bounce";
 import {
   BALL,
   SIMULATION_HZ,
@@ -34,6 +35,21 @@ test("a 30 cm drop in air rebounds to about 23 cm", () => {
   expect(bounces).toBe(1);
   expect(peak).toBeCloseTo(0.23, 3);
   expect(ball.angularVelocity).toEqual({ x: 0, y: 0, z: 0 });
+});
+
+test("the predicted receive follows the first bounce without advancing the live ball", () => {
+  const ball = shot(0.7, -2.4, -3.2);
+  ball.position.y += 0.18;
+  ball.angularVelocity.x = -150;
+  const expected = receiveAt(ball, 15 / SIMULATION_HZ);
+  expect(ball.position).toEqual({ x: 0, y: height + 0.18, z: -0.5 });
+  expect(ball.velocity).toEqual({ x: 0.7, y: -2.4, z: -3.2 });
+  expect(ball.angularVelocity.x).toBe(-150);
+  for (let tick = 0; tick < 15; tick++)
+    stepCourtFlight(ball);
+  expect(expected.y).toBeGreaterThan(height + 0.1);
+  for (const axis of ["x", "y", "z"] as const)
+    expect(expected[axis]).toBeCloseTo(ball.position[axis], 4);
 });
 
 test("a fast impact splits the tick and advances the rest at the new velocity", () => {

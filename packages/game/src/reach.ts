@@ -1,4 +1,4 @@
-import { flightAt } from "./collision";
+import { receiveAt } from "./bounce";
 import { lateralReach } from "./paddle";
 import { BALL, BLADE, SIMULATION_HZ, TABLE } from "./world";
 import type { PaddleSweep } from "./paddle-contact";
@@ -44,13 +44,16 @@ function correction(
       return offset;
     return throughContact(offset, lateral);
   }
-  const crossing = flightAt(ball, "air", time).position;
+  const crossing = receiveAt(ball, time);
   // The new blade already contains this tick's step. Lead the remaining
   // foot travel so the arm can reach back if the player runs past the ball.
   const x = crossing.x - blade.position.x - lateral * (time - 1 / SIMULATION_HZ);
-  // A free-flight estimate below the deck is missing a bounce. Wait
-  // for the actual rebound before correcting height in that case.
-  const y = crossing.y < TABLE.height && velocity.y < 0 ? 0 : crossing.y - blade.position.y;
+  // Leave room for the grip when reaching towards the bounce. Let the
+  // wrist drop again past the end line to receive a falling ball.
+  const beyond = Math.max(0, Math.abs(blade.position.z) - TABLE.length / 2);
+  const height = Math.max(TABLE.height + 0.16 - beyond, crossing.y);
+  // Ignore a projection that missed the deck.
+  const y = crossing.y < TABLE.height && velocity.y < 0 ? 0 : height - blade.position.y;
   const distance = Math.hypot(x, y);
   if (distance >= REACH_LIMIT)
     return { x: 0, y: 0 };

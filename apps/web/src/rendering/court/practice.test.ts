@@ -267,6 +267,34 @@ test(
   },
 );
 
+test("a full reach towards the bounce keeps the player's grip above the table", () => {
+  const input = new InputBuffer();
+  input.push({ kind: "key", time: 1, code: "KeyW", down: true });
+  input.push({ kind: "flip", time: 30 });
+  for (let tick = 100; tick < 117; tick++)
+    input.push({ kind: "motion", time: (tick + 0.5) * 1000 / SIMULATION_HZ, dx: 0, dy: -65 });
+  const paddle = paddleModel(false);
+  const bounds = new Box3();
+  let low = Infinity;
+  const practice = createPractice(
+    () => {},
+    (from, to, alpha) => {
+      poseBlade(paddle, from, to, alpha);
+      low = Math.min(low, bounds.setFromObject(paddle, true).min.y);
+    },
+  );
+  practice.setInput({
+    step: (time) => input.consume(time),
+    skipTo: (time) => input.skipTo(time),
+    reset: () => input.clear(),
+  });
+  for (let frame = 0; frame < 360; frame++)
+    practice.advance(frame * 1000 / 240);
+  expect(paddle.position.z).toBeLessThan(0.9);
+  expect(low).toBeGreaterThan(TABLE.height + 0.01);
+  disposeModel(paddle);
+});
+
 test(
   "the toss interpolates through release and the partner clears the deck on low blocks",
   () => {

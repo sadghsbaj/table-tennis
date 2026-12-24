@@ -140,6 +140,20 @@ function applyImpulse(ball: BallState, hit: Hit, n: Vector3, grip: number): void
   spin.z += torque.z * scale;
 }
 
+// A close receive can be less than 50 ms after the bounce. Forecast the
+// first rebound on a copy so the arm can settle before the live contact.
+export function receiveAt(ball: BallState, seconds: number): Vector3 {
+  const end = flightAt(ball, "air", seconds);
+  if (ball.velocity.y >= 0 || end.position.y >= TABLE.height + BALL.radius)
+    return end.position;
+  const hit = firstCollision(ball, end, seconds, "air");
+  if (hit?.kind !== "table")
+    return end.position;
+  const outgoing = flightAt(hit.incoming, "air", 0);
+  rebound(outgoing, hit);
+  return flightAt(outgoing, "air", seconds - hit.time).position;
+}
+
 function copyInto(ball: BallState, state: BallState): void {
   Object.assign(ball.position, state.position);
   Object.assign(ball.velocity, state.velocity);
