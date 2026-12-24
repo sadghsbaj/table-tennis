@@ -19,6 +19,7 @@
   let error = $state("");
   let clips = $state<{ name: string; duration: number }[]>([]);
   let clip = $state(0);
+  const currentClip = $derived(clips.at(clip));
   let playing = $state(true);
   let time = $state(0);
   let speed = $state(1);
@@ -116,7 +117,7 @@
   </section>
   {#if viewer}
     <footer>
-      {#if clips.length}
+      {#if currentClip}
         <div class="glass playback">
           <select
             aria-label="Animation"
@@ -151,7 +152,7 @@
               type="range"
               aria-label="Animation time"
               min="0"
-              max={clips[clip].duration}
+              max={currentClip.duration}
               step="0.001"
               value={time}
               oninput={(event) => {
@@ -159,7 +160,7 @@
                 viewer?.playback.seek(event.currentTarget.valueAsNumber);
               }}
             />
-            <span>{time.toFixed(2)} / {clips[clip].duration.toFixed(2)} s</span>
+            <span>{time.toFixed(2)} / {currentClip.duration.toFixed(2)} s</span>
           </div>
         </div>
       {/if}
