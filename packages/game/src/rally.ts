@@ -18,10 +18,10 @@ export interface RallyHand {
   settled: number;
   blockSpeed: number;
   extension: number;
-  swipe: number;
+  swipe: number | null;
   brushSpeed: number;
   offset: number;
-  aiming: number | null;
+  incoming: boolean;
 }
 
 export function createRallyHand(player: PlayerState): RallyHand {
@@ -32,19 +32,19 @@ export function createRallyHand(player: PlayerState): RallyHand {
     settled: 0,
     blockSpeed: 0,
     extension: 0,
-    swipe: 0,
+    swipe: null,
     brushSpeed: 0,
     offset: 0,
-    aiming: null,
+    incoming: false,
   };
 }
 
 export function cancelStroke(hand: RallyHand): void {
   hand.settled = 0;
   hand.blockSpeed = 0;
-  hand.swipe = 0;
+  hand.swipe = null;
   hand.brushSpeed = 0;
-  hand.aiming = null;
+  hand.incoming = false;
 }
 
 function approach(blade: PaddlePose, ball: BallState | undefined): number {
@@ -60,31 +60,19 @@ function inLane(blade: PaddlePose, ball: BallState, seconds: number): boolean {
   return Math.abs(crossing - blade.position.x) <= 0.115;
 }
 
-// LMB reserves the sideways gesture once the incoming ball is within
-// lateral reach. Keep the requested brush until contact or cancellation.
-// Away from the ball the player can still reach freely with LMB held.
-function brushInput(hand: RallyHand, input: TickInput, ball: BallState): TickInput["paddle"] {
-  const motion = input.paddle;
-  const time = approach(hand.blade, ball);
-  // A small vertical wobble during or just after a swipe is common.
-  const sideways = Math.abs(motion.forward) <= Math.min(5, Math.abs(motion.right) / 4) ||
-    hand.swipe !== 0 && Math.abs(motion.forward) <= 1;
-  if (
-    !input.primary.held ||
-    motion.flip ||
-    hand.paddle.turnSpeed !== 0 ||
-    motion.forward < 0 && !sideways ||
-    !inLane(hand.blade, ball, time)
-  ) {
-    hand.swipe = 0;
-    hand.brushSpeed = 0;
-    hand.aiming = null;
+// Holding LMB reserves the lateral axis from the first movement, including
+// during the countdown. A small vertical wobble must not spoil a soft block.
+function brushInput(hand: RallyHand, input?: TickInput): TickInput["paddle"] | undefined {
+  const motion = input?.paddle;
+  if (!input?.primary.held || !motion || motion.flip) {
+    hand.swipe = null;
     return motion;
   }
-  if (hand.aiming === null)
-    hand.aiming = hand.paddle.pose.yaw;
-  hand.swipe = Math.max(-1, Math.min(1, hand.swipe + motion.right / FULL_SWIPE));
-  return { ...motion, forward: sideways ? 0 : motion.forward, right: 0 };
+  const swipe = input.primary.pressed ? 0 : hand.swipe ?? 0;
+  hand.swipe = Math.max(-1, Math.min(1, swipe + motion.right / FULL_SWIPE));
+  const sideways = Math.abs(motion.forward) <= Math.min(6, Math.abs(motion.right) / 3) ||
+    hand.swipe !== 0 && Math.abs(motion.forward) <= 1;
+  return { right: 0, forward: sideways ? 0 : motion.forward };
 }
 
 // Accelerate the visible rubber through a short arc at the current depth.
@@ -94,7 +82,7 @@ function brush(hand: RallyHand, blade: PaddlePose, ball: BallState): void {
   const gap = hand.blade.position.z - ball.position.z - CONTACT_DEPTH;
   if (travel <= 0 || gap > 2 * travel)
     return;
-  const target = 2.4 * hand.swipe;
+  const target = 2.4 * (hand.swipe ?? 0);
   hand.brushSpeed += Math.max(-1.2, Math.min(1.2, target - hand.brushSpeed));
   hand.offset = Math.max(-0.06, Math.min(0.06, hand.offset + hand.brushSpeed / SIMULATION_HZ));
 }
@@ -135,7 +123,9 @@ function followThrough(hand: RallyHand, input?: TickInput): void {
   const speed = input && !input.paddle.flip && hand.brushSpeed * input.paddle.right >= 0
     ? hand.brushSpeed * 0.62
     : 0;
-  cancelStroke(hand);
+  hand.settled = 0;
+  hand.blockSpeed = 0;
+  hand.brushSpeed = 0;
   hand.extension = recover(hand.extension);
   if (Math.abs(speed) > 0.25) {
     hand.brushSpeed = speed;
@@ -155,19 +145,22 @@ export function stepRallyHand(
   const paddle = hand.paddle;
   stepFootwork(player, input?.movement, input?.turn);
   const time = approach(hand.blade, ball);
-  let motion = input?.paddle;
-  if (input && ball && Number.isFinite(time))
-    motion = brushInput(hand, input, ball);
-  else
+  const incoming = Number.isFinite(time);
+  // Consume one gesture on a hit or miss, even when LMB stays down.
+  if (hand.incoming && !incoming)
+    hand.swipe = null;
+  hand.incoming = incoming;
+  const motion = brushInput(hand, input);
+  if (!incoming)
     followThrough(hand, input);
+  else if (hand.swipe === null)
+    hand.brushSpeed = 0;
   const previousDepth = paddle.pose.position.z;
   // Turning opens the reach on one side. The wrist keeps its table-relative aim.
   const shoulder = -0.4 * Math.sin(player.yaw);
   stepPaddle(paddle, motion, player, shoulder);
   if (controls.block && motion && ball && time <= 0.20)
     block(hand, player, ball, motion, (previousDepth - paddle.pose.position.z) * SIMULATION_HZ);
-  if (hand.aiming !== null)
-    paddle.pose.yaw = hand.aiming;
   const blade = placePaddle(paddle.pose, player.position);
   blade.position.z -= hand.extension;
   stepReach(
@@ -177,7 +170,7 @@ export function stepRallyHand(
     player.velocity,
     player.position.x + shoulder,
   );
-  if (ball && hand.aiming !== null)
+  if (ball && incoming && hand.swipe && inLane(blade, ball, time))
     brush(hand, blade, ball);
   blade.position.x += hand.offset;
   hand.blade = blade;

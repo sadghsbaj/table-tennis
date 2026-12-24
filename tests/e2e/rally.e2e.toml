@@ -49,6 +49,35 @@ action = "expect"
 assert = "visible"
 selector = "footer.active .turn"
 
+# Check the actual court. Its end line must turn in perspective while
+# the centre of the red rubber stays put, even with the feed paused.
+[[steps]]
+action = "eval"
+expr = """
+const court = document.querySelector("canvas");
+const tile = document.createElement("canvas");
+tile.width = tile.height = 9;
+const context = tile.getContext("2d", {willReadFrequently:true});
+function contains(x, y, match) {
+  context.drawImage(court, 0, 0, court.width, court.height, 4-x, 4-y, 1280, 720);
+  const pixels = context.getImageData(0,0,9,9).data;
+  for (let i=0; i<pixels.length; i+=4) {
+    if (match(pixels[i],pixels[i+1],pixels[i+2])) return true;
+  }
+  return false;
+}
+window.watchTurn = (x, y) => {
+  window.turned = false;
+  requestAnimationFrame(function frame() {
+    window.turned = contains(x, y, (r,g,b) => r > 238 && g > 238 && b > 238)
+      && contains(640, 487, (r,g,b) => r > 165 && g < 95 && b < 100);
+    if (!window.turned) requestAnimationFrame(frame);
+  });
+  return true;
+};
+watchTurn(408, 575)
+"""
+
 [[steps]]
 action = "press"
 key = "e"
@@ -56,7 +85,7 @@ key = "e"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "document.querySelector('.turn').textContent.includes('Right') && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle > 11"
+expr = "window.turned && document.querySelector('.turn').textContent.includes('Right') && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle > 11"
 
 [[steps]]
 action = "press"
@@ -68,13 +97,21 @@ assert = "eval"
 expr = "document.querySelector('.turn').textContent.includes('Stance') && document.querySelector('footer.active').textContent.includes('Resume')"
 
 [[steps]]
+action = "eval"
+expr = "watchTurn(456, 515)"
+
+[[steps]]
 action = "press"
 key = "q"
 
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "document.querySelector('.turn').textContent.includes('Left') && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle < -11"
+expr = "window.turned && document.querySelector('.turn').textContent.includes('Left') && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle < -11"
+
+[[steps]]
+action = "eval"
+expr = "watchTurn(429, 542)"
 
 [[steps]]
 action = "press"
@@ -83,7 +120,7 @@ key = "e"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "document.querySelector('.stance .body').transform.baseVal.getItem(0).angle === 0"
+expr = "window.turned && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle === 0"
 
 [[steps]]
 action = "press"

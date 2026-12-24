@@ -62,7 +62,7 @@ function motion(
   const sample = input(
     tick >= swipe && tick < swipe + 4 ? dx : 0,
     tick >= start && tick < start + 24 ? power : 0,
-    held,
+    held && tick >= 10,
   );
   if (tick >= walk)
     sample.movement.right = side;
@@ -159,7 +159,7 @@ test("the block adds no extra pace to a prepared push", () => {
 
 test.each([false, true])("an early or late brush still curves with flip=%s", (flip: boolean) => {
   for (const dir of [-1, 1]) {
-    for (const swipe of [105, 130, 168, 171, 174]) {
+    for (const swipe of [35, 105, 130, 168, 171, 174]) {
       const hits = play({ flip, dx: 16 * dir, swipe, held: true, power: 32 });
       const strike = hits.at(1);
       const landing = hits.at(2);
@@ -175,7 +175,7 @@ test.each([false, true])("an early or late brush still curves with flip=%s", (fl
 });
 
 test("the modifier works with a block and leaves an ordinary diagonal available", () => {
-  const early = play({ dx: 16, held: true, swipe: 105 });
+  const early = play({ dx: 16, held: true, swipe: 35 });
   expect(early).toEqual(play({ dx: 16, held: true, swipe: 165 }));
   const brushed = early.at(1);
   const driven = play({ dx: 16, power: 32 }).at(1);
@@ -186,13 +186,58 @@ test("the modifier works with a block and leaves an ordinary diagonal available"
   );
 });
 
-test("a pullback, release, flip or lost capture clears a prepared brush", () => {
+test(
+  "spin can be prepared before a feed and adjusted without moving the hand sideways",
+  () => {
+    const player = home();
+    const hand = createRallyHand(player);
+    const controls = { block: true };
+    const rest = hand.blade;
+    stepRallyHand(hand, player, controls, input(70, -5, true));
+    expect(hand.swipe).toBe(1);
+    expect(hand.blade).toEqual(rest);
+    stepRallyHand(hand, player, controls, input(-72, 0, true));
+    expect(hand.swipe).toBeCloseTo(-0.5);
+    stepRallyHand(hand, player, controls, input(0, -20, true));
+    expect(hand.swipe).toBeCloseTo(-0.5);
+    expect(hand.blade.position.z).toBeGreaterThan(rest.position.z);
+    expect(hand.blade.position.x).toBe(rest.position.x);
+    stepRallyHand(hand, player, controls, input(30));
+    expect(hand.swipe).toBeNull();
+    expect(hand.blade.position.x).toBeGreaterThan(rest.position.x);
+  },
+);
+
+test("a hit or miss consumes the swipe even if the player keeps holding", () => {
+  const player = home();
+  const hand = createRallyHand(player);
+  const ball = createBallMachine().ball;
+  ball.velocity.z = 3;
+  for (const next of [undefined, { ...ball, position: { x: 0.6, y: 1, z: 2 } }]) {
+    stepRallyHand(hand, player, { block: true }, input(48, 0, true), ball);
+    expect(hand.swipe).toBe(1);
+    stepRallyHand(hand, player, { block: true }, input(0, 0, true), next);
+    expect(hand.swipe).toBe(0);
+  }
+});
+
+test("a swipe prepared before stepping into a wide feed survives the approach", () => {
+  for (const side of [-1, 1]) {
+    const shot = { side, walk: 146, held: true, dx: 16 * side };
+    const early = play({ ...shot, swipe: 35 });
+    expect(early.at(1)?.kind).toBe("paddle");
+    expect(early).toEqual(play({ ...shot, swipe: 165 }));
+    expect(early).not.toEqual(play({ ...shot, dx: 0 }));
+  }
+});
+
+test("release, flip or lost capture clears a prepared brush", () => {
   const ball = createBallMachine().ball;
   ball.position.z = 1.24;
   ball.velocity.z = 3;
   const flip = input(0, 0, true);
   flip.paddle.flip = true;
-  for (const stop of [input(0, -10, true), input(), flip, undefined]) {
+  for (const stop of [input(), flip, undefined]) {
     const player = home();
     const hand = createRallyHand(player);
     stepRallyHand(hand, player, { block: true }, input(14, 15, true), ball);
@@ -200,8 +245,7 @@ test("a pullback, release, flip or lost capture clears a prepared brush", () => 
     stepRallyHand(hand, player, { block: true }, input(0, -1, true), ball);
     expect(hand.swipe).toBeCloseTo(30 / 48);
     stepRallyHand(hand, player, { block: true }, stop, ball);
-    expect(hand.swipe).toBe(0);
-    expect(hand.aiming).toBeNull();
+    expect(hand.swipe).toBeNull();
   }
 });
 

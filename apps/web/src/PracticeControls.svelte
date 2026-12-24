@@ -3,11 +3,11 @@
   import { onMount } from "svelte";
 
   import { bindControls, type Capture, type Controls } from "./input/controls";
-  import type { PracticeView } from "./rendering/viewer";
+  import type { Practice } from "./rendering/court/practice";
 
   let { canvas, practice, feed, playerX, playerZ, manual, facing, swipe }: {
     canvas: HTMLCanvasElement;
-    practice: PracticeView;
+    practice: Practice;
     feed: number;
     playerX: number;
     playerZ: number;
@@ -20,9 +20,8 @@
   let sensitivity = $state(1);
   let settings = $state(false);
   let block = $state(true);
-  let depth = $state(true);
   let alternate = $state(false);
-  let holding = $state(false);
+  const holding = $derived(swipe !== null);
   const cx = $derived(37 + 30 * playerX / FOOTWORK.halfWidth);
   const cy = $derived(6 + 18 * (playerZ - FOOTWORK.near) / (FOOTWORK.far - FOOTWORK.near));
   const left = $derived(facing > 0.02);
@@ -76,7 +75,6 @@
       canvas,
       {
         sensitivity: () => sensitivity,
-        tick: (sample) => holding = sample.primary.held,
         status: (state) => capture = state,
       },
     );
@@ -92,12 +90,12 @@
 
 <svelte:window onkeydown={shortcut} />
 
-{#if capture === "active" && holding && !paused && swipe !== null}
+{#if capture === "active" && swipe !== null}
   <div class="brush">
     <strong
       >{Math.abs(swipe) < 0.05
-        ? "Swipe left or right"
-        : swipe > 0 ? "Swipe → · curves left" : "Swipe ← · curves right"}</strong
+        ? "Drag left or right"
+        : swipe > 0 ? "Starts right · bends left" : "Starts left · bends right"}</strong
     >
     <div class="meter">
       <i
@@ -105,7 +103,7 @@
         style:width={50 * Math.abs(swipe) + "%"}
       ></i>
     </div>
-    Hold through contact
+    {paused ? "Resume with Space" : "Hold until you hit the ball"}
   </div>
 {/if}
 
@@ -138,9 +136,7 @@
       <span>{left ? "↖ Left" : right ? "Right ↗" : "Stance"}</span>
       <kbd class={{ chosen: right }}>E</kbd>
     </span>
-    <span class={{ spin: true, holding }}>
-      <kbd>LMB</kbd> {holding ? swipe === null ? "Line up" : "Swipe ↔" : "Hold · Spin ↔"}
-    </span>
+    <span class={{ spin: true, holding }}><kbd>LMB</kbd> Spin · Drag ↔</span>
     <span>
       <kbd>RMB</kbd>Flip <span class={{ mode: true, manual }}>{manual ? "Manual" : "Auto"}</span>
     </span>
@@ -237,23 +233,11 @@
             }}
           />
         </label>
-        <label class="line">
-          Depth guide
-          <input
-            aria-label="Depth guide"
-            type="checkbox"
-            checked={depth}
-            onchange={() => {
-              depth = !depth;
-              practice.setDepthGuide(depth);
-            }}
-          />
-        </label>
         <div class="tips">
-          <b>Depth</b> The ring tracks the ball. The mint brackets mark your paddle. <b>Stance</b>
-          Tap Q or E to turn your shoulders and reach further on that side. Tap the opposite key to
-          square up. Aim with the mouse. <b>Sidespin</b> Hold left mouse as the ball approaches.
-          Swipe sideways once and hold through contact.
+          <b>Stance</b> Tap Q or E to turn your shoulders and view. Tap the opposite key to square
+          up. Aim with the mouse. <b>Sidespin</b> Line up the paddle first. Hold the left mouse
+          button and drag sideways. Keep holding until the hit. Drag right to start right and bend
+          left.
         </div>
         <button class="trace" onclick={saveTrace}>Save last 10 attempts · JSON</button>
       </section>
@@ -468,15 +452,15 @@
     background: #7ef1d8;
   }
 
-  @media (max-width: 51rem) {
+  @media (max-width: 42rem) and (max-aspect-ratio: 1) {
     .brush {
       top: auto;
-      bottom: calc(var(--edge) + 3.3rem);
+      bottom: calc(var(--edge) + 4.2rem);
       padding: 0.4rem 0.85rem;
     }
   }
 
-  @media (max-height: 32rem) {
+  @media (max-height: 35rem) and (min-aspect-ratio: 1) {
     .brush {
       top: 0.25rem;
       bottom: auto;

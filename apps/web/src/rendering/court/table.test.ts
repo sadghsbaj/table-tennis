@@ -1,7 +1,8 @@
-import { TABLE } from "@table-tennis/game";
-import { Box3, CanvasTexture, Mesh, Vector3, type Group } from "three";
+import { BALL, TABLE } from "@table-tennis/game";
+import { Box3, CanvasTexture, Group, Mesh, Vector3 } from "three";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { contactShadow } from "./contact-shadow";
 import { disposeModel } from "./model";
 import { createNetMotion } from "./net-motion";
 import { createTable } from "./table";
@@ -23,6 +24,38 @@ function model(): Group {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+test("the moving shadow tightens at the bounce and clips to the corner", () => {
+  const brush = {
+    createRadialGradient: () => ({ addColorStop: vi.fn() }),
+    fillRect: vi.fn(),
+  };
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => brush }) });
+  const group = new Group();
+  const update = contactShadow(group, 0.08, 0.08, BALL.radius);
+  const [deck, floor] = group.children;
+  if (!deck || !floor)
+    throw new Error("Missing shadow surfaces");
+  const position = new Vector3(0, TABLE.height + BALL.radius + 0.3, 0);
+  update(position);
+  expect(deck.scale.x).toBeGreaterThan(0.08);
+  expect(floor.visible).toBe(false);
+  position.y = TABLE.height + BALL.radius;
+  update(position);
+  expect(deck.scale.x).toBeCloseTo(0.08);
+  position.set(TABLE.width / 2, position.y, TABLE.length / 2);
+  update(position);
+  const bounds = new Box3().setFromObject(deck);
+  expect(bounds.max.x).toBeCloseTo(position.x);
+  expect(bounds.max.z).toBeCloseTo(position.z);
+  expect(deck.scale.x).toBeCloseTo(0.04);
+  position.z += 0.1;
+  update(position);
+  expect(deck.visible).toBe(false);
+  expect(floor.visible).toBe(true);
+  expect(floor.position.y).toBeCloseTo(0);
+  disposeModel(group);
 });
 
 test("deck, feet and net match the game coordinate system in metres", () => {

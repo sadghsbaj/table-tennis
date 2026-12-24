@@ -1,4 +1,4 @@
-import { BLADE, TABLE, type PaddlePose } from "@table-tennis/game";
+import { BLADE, type PaddlePose } from "@table-tennis/game";
 import {
   CylinderGeometry,
   ExtrudeGeometry,
@@ -7,10 +7,10 @@ import {
   Mesh,
   Shape,
   type Object3D,
-  type Vector3,
 } from "three";
 
-import { box, finish, softShadow } from "./model";
+import { contactShadow } from "./contact-shadow";
+import { box, finish } from "./model";
 
 function blade(parent: Group): void {
   const { radius, thickness, stretch, rubberRadius, rubberThickness } = BLADE;
@@ -84,24 +84,16 @@ export function poseBlade(
   );
 }
 
-export function createPracticePaddle(
-  parent: Object3D,
-  showDepth: (position: Vector3) => void,
-): DrawPaddle {
+export function createPracticePaddle(parent: Object3D): DrawPaddle {
   const paddle = new Group();
   blade(paddle);
   handle(paddle);
   // The hall bakes its shadow map once. Keep the moving blade out of it.
   paddle.traverse((part) => part.castShadow = false);
-  const shadow = softShadow(0.28, 0.17);
-  parent.add(paddle, shadow);
+  const shadow = contactShadow(parent, 0.22, 0.1, BLADE.radius);
+  parent.add(paddle);
   return (previous, current, alpha) => {
     poseBlade(paddle, previous, current, alpha);
-    showDepth(paddle.position);
-    const { x, z } = paddle.position;
-    shadow.position.set(x, TABLE.height + 0.0005, z - 0.06);
-    const margin = Math.min(TABLE.width / 2 - Math.abs(x), TABLE.length / 2 - z);
-    shadow.material.opacity = 0.5 * MathUtils.smoothstep(margin, 0.015, 0.14);
-    shadow.visible = shadow.material.opacity > 0;
+    shadow(paddle.position);
   };
 }

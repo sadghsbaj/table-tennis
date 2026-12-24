@@ -1,7 +1,6 @@
-import { BALL, TABLE } from "@table-tennis/game";
+import { BALL } from "@table-tennis/game";
 import {
   BackSide,
-  GreaterDepth,
   Mesh,
   MeshBasicMaterial,
   SphereGeometry,
@@ -9,7 +8,8 @@ import {
   type Vector3,
 } from "three";
 
-import { finish, paint, softShadow } from "./model";
+import { contactShadow } from "./contact-shadow";
+import { finish, paint } from "./model";
 import { sampleFlight, type FlightPath } from "./trajectory";
 
 function markedBall(): Mesh {
@@ -27,55 +27,26 @@ function markedBall(): Mesh {
       ctx.fillRect(x - 10, 52, 20, 42);
     }
   });
-  surface.emissive.setHex(0xc0a590);
+  surface.emissive.setHex(0x9b7756);
   surface.emissiveMap = surface.map;
   const ball = new Mesh(new SphereGeometry(BALL.radius, 36, 24), surface);
   const rim = new Mesh(ball.geometry, new MeshBasicMaterial({ color: 0xfff9df, side: BackSide }));
-  rim.scale.setScalar(1.18);
+  rim.scale.setScalar(1.12);
   ball.add(rim);
   return ball;
 }
 
-// The practice camera sees the blade in front of the home half. GreaterDepth
-// alone would also reveal a long ball through the deck or the net.
-function showThroughBlade(ball: Mesh): Mesh {
-  const marker = new Mesh(
-    ball.geometry,
-    new MeshBasicMaterial({
-      color: 0xffdf96,
-      transparent: true,
-      opacity: 0.74,
-      depthWrite: false,
-      depthFunc: GreaterDepth,
-    }),
-  );
-  marker.scale.setScalar(1.02);
-  ball.add(marker);
-  return marker;
-}
-
-export function createCourtBall(parent: Object3D, revealOccluded = false): (
+export function createCourtBall(parent: Object3D): (
   path: Pick<FlightPath, "samples">,
   time: number,
 ) => Vector3 {
   const ball = markedBall();
-  const marker = revealOccluded ? showThroughBlade(ball) : undefined;
-  const shadow = softShadow(0.085, 0.085);
-  parent.add(ball, shadow);
+  const shadow = contactShadow(parent, 0.086, 0.086, BALL.radius);
+  parent.add(ball);
   return (path, time) => {
     sampleFlight(path, time, ball.position, ball.quaternion);
-    const { x, y, z } = ball.position;
-    ball.visible = y > BALL.radius;
-    if (marker)
-      marker.visible = z > BALL.radius && y > TABLE.height + BALL.radius;
-    shadow.visible = y > TABLE.height &&
-      Math.abs(z) < TABLE.length / 2 &&
-      Math.abs(x) < TABLE.width / 2;
-    if (shadow.visible) {
-      shadow.position.set(x, TABLE.height + 0.0006, z);
-      shadow.scale.setScalar(1 + (y - TABLE.height - BALL.radius) * 2);
-      shadow.material.opacity = 0.76 / shadow.scale.x;
-    }
+    ball.visible = ball.position.y > BALL.radius;
+    shadow(ball.position);
     return ball.position;
   };
 }

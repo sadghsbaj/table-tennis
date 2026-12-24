@@ -26,7 +26,7 @@ const brush = strip.getContext("2d", { willReadFrequently: true });
 let attempts = 0;
 requestAnimationFrame(function watch() {
   brush.drawImage(court, 0, 0, court.width, court.height, -632, -335, 1280, 720);
-  // Stay above the centred red rubber and count enough pixels to skip a guide dot.
+  // Detect the orange ball between the net and the ready hand.
   const pixels = brush.getImageData(0, 0, 16, 48).data;
   let orange = 0;
   for (let i = 0; i < pixels.length; i += 4) {
@@ -50,55 +50,19 @@ text = "Resume"
 action = "screenshot"
 out = "incoming.png"
 
-# The camera and feed stay frozen while toggling the blade-depth brackets.
-[[steps]]
-action = "eval"
-expr = """
-const view = document.querySelector("canvas");
-const sample = document.createElement("canvas");
-sample.width = 16;
-sample.height = 50;
-const context = sample.getContext("2d",{willReadFrequently:true});
-window.sampleGuide = () => {
-  window.mint = null;
-  requestAnimationFrame(() => {
-    context.drawImage(view, 0, 0, view.width, view.height, -598, -530, 1280, 720);
-    const pixels = context.getImageData(0,0,16,50).data;
-    window.mint = false;
-    for(let i=0;i<pixels.length;i+=4) {
-      if(pixels[i]<165 && pixels[i+1]>208 && pixels[i+2]>180) window.mint=true;
-    }
-  });
-  return true;
-};
-sampleGuide()
-"""
-
-[[steps]]
-action = "expect"
-assert = "eval"
-expr = "window.mint === true"
-
+# Practice uses the shadows in the scene, without projected targets.
 [[steps]]
 action = "click"
 selector = "button.tune"
 
 [[steps]]
-action = "click"
-selector = "input[aria-label='Depth guide']"
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('input[aria-label=\"Depth guide\"]') && document.querySelector('button.play').textContent.includes('Resume')"
 
 [[steps]]
 action = "click"
 selector = "button.close"
-
-[[steps]]
-action = "eval"
-expr = "sampleGuide()"
-
-[[steps]]
-action = "expect"
-assert = "eval"
-expr = "window.mint === false && document.querySelector('button.play').textContent.includes('Resume')"
 
 [[steps]]
 action = "press"

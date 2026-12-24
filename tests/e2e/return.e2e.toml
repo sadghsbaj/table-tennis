@@ -24,8 +24,11 @@ const base = Math.ceil(performance.now()) + 1000;
 let elapsed = 0;
 let target = 0;
 const raf = requestAnimationFrame.bind(window);
-window.requestAnimationFrame = fn => raf(() => {
-  elapsed = Math.min(elapsed + 50, target);
+let frame;
+window.requestAnimationFrame = fn => raf(now => {
+  // The viewer and the probe must see the same timestamp within a frame.
+  if (frame !== now) elapsed = Math.min(elapsed + 50, target);
+  frame = now;
   fn(base + elapsed);
 });
 function move(tick, dx, dy) {
@@ -70,16 +73,24 @@ window.play = (push, duration, deep=false, brush=0, early=false) => {
     for (let k = stroke; k < stroke + 24; k++) move(k, !early && k >= stroke + 6 ? brush : 0, -push);
     requestAnimationFrame(() => {
       const start = elapsed;
-      target = start + 1490;
+      // After the bounce, the ball and its contact shadow should be distinct.
+      target = start + 1320;
       requestAnimationFrame(function watch() {
         if (elapsed < target) return requestAnimationFrame(watch);
+        if (elapsed === start + 1320) {
+          window.rising = contains(640, 418, (r,g,b) => r > 220 && g < 175 && b < 80);
+          window.shadow = contains(646, 465, (r,g,b) => r < 30 && g < 60 && b < 105);
+          target = start + 1490;
+          return requestAnimationFrame(watch);
+        }
         if (elapsed === start + 1490) {
-          window.marker = contains(640, 425, (r,g,b) => r > 230 && g > 140 && b < 160);
+          // The opaque rubber briefly obscures the ball at impact.
+          window.occluded = !contains(640, 510, (r,g,b) => r > 230 && g > 100 && b < 160);
           target = start + duration;
           return requestAnimationFrame(watch);
         }
-        window.returned = contains(640, 261, (r,g,b) => r > 220 && g < 175 && b < 80);
-        window.throughTable = contains(640, 272, (r,g,b) => r > 150 && r > b + 25);
+        window.returned = contains(640, 245, (r,g,b) => r > 220 && g < 175 && b < 80);
+        window.throughTable = contains(640, 235, (r,g,b) => r > 150 && r > b + 25);
         window.sampled = true;
       });
     });
@@ -92,7 +103,7 @@ true
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "window.sampled && window.marker && window.returned"
+expr = "window.sampled && window.rising && window.shadow && window.occluded && window.returned"
 
 [[steps]]
 action = "expect"
@@ -139,7 +150,7 @@ action = "screenshot"
 out = "deep-stance.png"
 
 # This faster ball has already passed the far edge and fallen below the
-# surface. The pale marker must not show through the blue playing surface.
+# surface. The ball must stay hidden behind the playing surface.
 [[steps]]
 action = "eval"
 expr = "play(140, 2010); true"

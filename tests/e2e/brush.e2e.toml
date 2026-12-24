@@ -1,0 +1,82 @@
+name = "Rehearse sidespin before launch and brush a soft block without a forward push"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/#machine"
+
+[[steps]]
+action = "click"
+selector = "button.play"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer.active"
+
+[[steps]]
+action = "eval"
+expr = """
+const court = document.querySelector("canvas");
+window.hold = on => court.dispatchEvent(new MouseEvent(on ? "mousedown" : "mouseup", {button:0}));
+window.drag = dx => court.dispatchEvent(new PointerEvent("pointermove", {
+  pointerType:"mouse", movementX:dx, movementY:0
+}));
+hold(true)
+"""
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".brush strong"
+text = "Drag left or right"
+
+[[steps]]
+action = "eval"
+expr = "drag(64)"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".brush strong"
+text = "Starts right · bends left"
+
+[[steps]]
+action = "eval"
+expr = "hold(false)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('.brush')"
+
+[[steps]]
+action = "eval"
+expr = "hold(true); drag(-64)"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".brush strong"
+text = "Starts left · bends right"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('output .result')?.textContent.includes('Curved 7 cm right') === true"
+
+[[steps]]
+action = "eval"
+expr = "hold(false)"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

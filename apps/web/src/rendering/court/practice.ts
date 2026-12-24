@@ -116,7 +116,7 @@ export function createPractice(
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
       hand.paddle.manual,
       previousYaw + (player.yaw - previousYaw) * alpha,
-      hand.aiming === null ? null : hand.swipe,
+      hand.swipe,
     );
   }
 
@@ -149,7 +149,8 @@ export function createPractice(
       input?.reset();
     },
     setPaused(value) {
-      cancelStroke(hand);
+      if (value)
+        cancelStroke(hand);
       clock.pause();
       // Rehearse without consuming the fractional tick of the paused feed.
       rehearsal = value ? createFixedStepClock(move, skip) : undefined;

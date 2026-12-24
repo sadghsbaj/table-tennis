@@ -49,7 +49,7 @@ window.check = (cx, cy, x, y, bladeY) => {
   return true;
 };
 key("KeyW"); key("KeyD");
-check(67, 6, 125, 628, 460)
+check(67, 6, 208, 667, 515)
 """
 
 [[steps]]
@@ -66,7 +66,7 @@ action = "eval"
 expr = """
 key("KeyW", false); key("KeyD", false);
 key("ArrowDown"); key("ArrowLeft");
-check(7, 24, 1040, 433, 470)
+check(7, 24, 950, 442, 522)
 """
 
 [[steps]]
@@ -83,7 +83,7 @@ action = "eval"
 expr = """
 key("ArrowDown", false); key("ArrowLeft", false);
 key("KeyR"); key("KeyR", false);
-check(37, 14.47, 450, 517, 424)
+check(37, 14.47, 450, 542, 487)
 """
 
 [[steps]]

@@ -15,7 +15,6 @@ import type { FrameMeter } from "../frame-rate";
 
 import { createStudio, type Studio } from "./character/studio";
 import { createCourtBall } from "./court/ball";
-import { createDepthGuide } from "./court/depth-guide";
 import { createEquipment } from "./court/equipment";
 import { createFlightPreview, type FlightPreview } from "./court/flight";
 import { createHall } from "./court/hall";
@@ -31,13 +30,9 @@ import type { Stance } from "./character/rig";
 
 export type ViewMode = "court" | "character" | "flight" | "machine";
 
-export interface PracticeView extends Practice {
-  setDepthGuide(value: boolean): void;
-}
-
 export interface SceneViewer {
   flight?: FlightPreview;
-  practice?: PracticeView;
+  practice?: Practice;
   pose(stance: Stance): void;
   skeleton(visible: boolean): void;
   focus(): void;
@@ -104,8 +99,9 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
   if (mode === "machine") {
-    // Keep the far court and incoming ball in view from either sideline.
-    return Math.max(0.331, 0.75 / camera.aspect, 0.215 / Math.max(0.4, 1 - 144 / height));
+    // Keep the far launch clear of the spin hint even at the back line
+    // on wide displays. Leave room below the hand for the controls.
+    return Math.max(0.41, 0.75 / camera.aspect, 0.28 / Math.max(0.4, 1 - 174 / height));
   }
   if (mode === "flight")
     return frameFlight(camera, width, height);
@@ -130,21 +126,19 @@ function practiceResult(feed: number, previous: string, miss: string): string {
   return miss || (feed === 1 ? "" : previous);
 }
 
-function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): PracticeView {
-  const guide = createDepthGuide(scene);
+function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Practice {
   const signal = createLauncher(scene);
-  const showBall = createCourtBall(scene, true);
+  const showBall = createCourtBall(scene);
   const showNet = createNetMotion(scene);
   let currentFeed = 0;
   let last: PracticeHit | undefined;
   let result = "";
-  const drill = createPractice(
+  return createPractice(
     (path, time, ready, feed, log) => {
       signal(ready);
       const position = showBall(path, time);
       showNet(path, time);
       const contact = practiceHit(path.contacts, time);
-      guide.ball(position, Boolean(contact));
       const hit = log.tracking ? contact : undefined;
       const next = hit ?? (feed === 1 || log.miss ? undefined : last);
       const label = hit
@@ -158,10 +152,9 @@ function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Pr
         onFeed(feed, last, result);
       }
     },
-    createPracticePaddle(scene, guide.paddle),
+    createPracticePaddle(scene),
     drawPlayer,
   );
-  return { ...drill, setDepthGuide: guide.setVisible };
 }
 
 export function mountViewer(
@@ -186,7 +179,7 @@ export function mountViewer(
 
   let studio: Studio | undefined;
   let flight: FlightPreview | undefined;
-  let practice: PracticeView | undefined;
+  let practice: Practice | undefined;
   let previous: number | undefined;
   let focused = false;
   let frame: number | undefined;
@@ -262,8 +255,15 @@ export function mountViewer(
       scene.add(createTable());
       if (mode === "machine")
         practice = setupPractice(scene, onFeed, (x, z, manual, facing, swipe) => {
-          camera.rotation.set(-0.365, 0, 0);
-          camera.position.set(x, 1.82, z + 1.23);
+          // Orbit with the shoulders around the ready hand. Looking down
+          // separates the bounce from the rubber without chasing the mouse.
+          const radius = 1.51;
+          camera.rotation.set(-0.522, facing, 0, "YXZ");
+          camera.position.set(
+            x + radius * Math.sin(facing),
+            2.28,
+            z - 0.33 + radius * Math.cos(facing),
+          );
           onMove(x, z, manual, facing, swipe);
         });
       else if (mode === "flight")

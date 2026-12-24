@@ -15,23 +15,24 @@ The three lights count down to each feed, 2.5 seconds apart.
 
 - **WASD** or **arrows** move your feet. Tap **Q** or **E** to turn your
   shoulders left or right and reach about 8 cm farther on that side. Tap
-  the opposite key to square up. The camera and blade keep their aim.
+  the opposite key to square up. The view turns with your shoulders.
+  The blade keeps its aim relative to the table.
 - **Mouse** moves the blade. Push diagonally to aim, faster for depth.
-  For **sidespin**, line up a central block. Hold the left mouse button
-  as the ball approaches. When the meter appears, swipe sideways once
-  and keep holding through contact. Try a rightward swipe first. The ball
-  starts right and bends left. Add a forward push for a deeper return.
+- **Sidespin** works on a soft block. Stay in the middle and hold the left
+  mouse button. Drag right once, stop moving and keep holding until you
+  hit the ball. It starts right and bends left. Release to move the blade
+  sideways again. Try the opposite drag on the next ball.
 - Reach right for forehand or left for backhand. **Right-click** flips the
   paddle and takes over switching until the drill restarts.
 - **Space** pauses the feed for rehearsal. **R** restarts from ball 01.
 
-The **Depth guide** projects the ball (gold ring) and blade (mint brackets)
-onto table height. The dots show how high the ball is. Watch the gap between
-the ring and the brackets as the ball approaches. The arm compensates for
-part of a running step and can reach a little to meet a close ball.
+Watch the ball's shadow meet the ball at the bounce and separate as it
+rises. The higher view keeps the bounce clear of the ready hand. The arm
+compensates for part of a running step and can reach a little to meet a
+close ball.
 
 Press **Esc** to release the mouse. Open the sliders to tune sensitivity,
-toggle the guide or soft block, or set **Feed** to **Alternate** for centre,
+toggle soft block, or set **Feed** to **Alternate** for centre,
 left, centre, right. The last ten attempts stay in memory while the
 drill is open. **Save last 10 attempts** downloads their settings, starting
 states, up to six seconds of inputs per attempt and results as local JSON.
