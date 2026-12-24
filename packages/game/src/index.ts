@@ -1,3 +1,4 @@
+export { stepTableFlight, type TableBounce } from "./bounce";
 export { stepFreeFlight, type FlightModel } from "./flight";
 export type { TickInput } from "./input";
 export { localLineup, type MatchFormat } from "./lineup";

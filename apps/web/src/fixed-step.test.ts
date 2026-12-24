@@ -1,4 +1,10 @@
-import { createBallPreview, stepFreeFlight, type BallState } from "@table-tennis/game";
+import {
+  createBallPreview,
+  SIMULATION_HZ,
+  stepFreeFlight,
+  stepTableFlight,
+  type BallState,
+} from "@table-tennis/game";
 import { expect, test, vi } from "vitest";
 
 import { createFixedStepClock } from "./fixed-step";
@@ -17,6 +23,29 @@ test("the same half-second flight is identical at different render rates", () =>
   }
   const reference = replay(120);
   expect(reference.angularVelocity.x).toBeCloseTo(-120 * Math.exp(-0.04), 10);
+  for (const fps of [30, 60, 144, 240])
+    expect(replay(fps)).toEqual(reference);
+});
+
+test("the bounce and the outgoing shot are identical at different render rates", () => {
+  function replay(fps: number): { contacts: number[]; ball: BallState } {
+    const ball = {
+      position: { x: 0.3, y: 1.1, z: 1.15 },
+      velocity: { x: -0.5, y: 1.5, z: -4 },
+      angularVelocity: { x: -250, y: 75, z: 15 },
+    };
+    const contacts: number[] = [];
+    const clock = createFixedStepClock((end) => {
+      const bounce = stepTableFlight(ball);
+      if (bounce)
+        contacts.push(end - 1000 / SIMULATION_HZ + bounce.time * 1000);
+    });
+    for (let frame = 0; frame <= fps * 2 / 3; frame++)
+      clock.advance(1000 * frame / fps);
+    return { contacts, ball };
+  }
+  const reference = replay(120);
+  expect(reference.contacts).toHaveLength(1);
   for (const fps of [30, 60, 144, 240])
     expect(replay(fps)).toEqual(reference);
 });

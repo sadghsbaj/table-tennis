@@ -10,15 +10,14 @@ const DRAG = 3.8e-4 / BALL.mass;
 const MAGNUS = 4.86e-6 / BALL.mass;
 const AIR_DENSITY = 1.2; // kg/m³
 const MAX_LIFT = 0.43 * AIR_DENSITY * Math.PI * BALL.radius ** 2 / (2 * BALL.mass);
-const HALF_SPIN_RETENTION = Math.exp(-0.08 * TICK_SECONDS / 2);
-const SPIN_RETENTION = HALF_SPIN_RETENTION ** 2;
+const SPIN_LOSS = 0.08; // per second
 
-function gravityStep({ position, velocity }: BallState): void {
-  const nextVelocityY = velocity.y - GRAVITY * TICK_SECONDS;
-  position.x += velocity.x * TICK_SECONDS;
+function gravityStep({ position, velocity }: BallState, seconds: number): void {
+  const nextVelocityY = velocity.y - GRAVITY * seconds;
+  position.x += velocity.x * seconds;
   // Under constant acceleration the mean of both velocities gives exact displacement.
-  position.y += (velocity.y + nextVelocityY) * 0.5 * TICK_SECONDS;
-  position.z += velocity.z * TICK_SECONDS;
+  position.y += (velocity.y + nextVelocityY) * 0.5 * seconds;
+  position.z += velocity.z * seconds;
   velocity.y = nextVelocityY;
 }
 
@@ -47,8 +46,15 @@ function predict(v: Vector3, a: Vector3, seconds: number): Vector3 {
   return { x: v.x + a.x * seconds, y: v.y + a.y * seconds, z: v.z + a.z * seconds };
 }
 
-function integrate(out: Vector3, a: Vector3, b: Vector3, c: Vector3, d: Vector3): void {
-  const weight = TICK_SECONDS / 6;
+function integrate(
+  out: Vector3,
+  a: Vector3,
+  b: Vector3,
+  c: Vector3,
+  d: Vector3,
+  seconds: number,
+): void {
+  const weight = seconds / 6;
   out.x += weight * (a.x + 2 * b.x + 2 * c.x + d.x);
   out.y += weight * (a.y + 2 * b.y + 2 * c.y + d.y);
   out.z += weight * (a.z + 2 * b.z + 2 * c.z + d.z);
@@ -56,21 +62,28 @@ function integrate(out: Vector3, a: Vector3, b: Vector3, c: Vector3, d: Vector3)
 
 // Advance one uninterrupted tick. Contacts and the game clock belong to the caller.
 export function stepFreeFlight(ball: BallState, model: FlightModel = "air"): void {
+  advanceFlight(ball, model, TICK_SECONDS);
+}
+
+// Internal substep for the two parts of a tick split by a contact.
+export function advanceFlight(ball: BallState, model: FlightModel, seconds: number): void {
   if (model === "gravity")
-    return gravityStep(ball);
+    return gravityStep(ball, seconds);
 
   // RK4 for position and velocity. Evaluate exponential spin decay at each stage.
   const { position, velocity, angularVelocity: spin } = ball;
+  const half = Math.exp(-SPIN_LOSS * seconds / 2);
+  const retention = half * half;
   const a1 = acceleration(velocity, spin, 1);
-  const v2 = predict(velocity, a1, TICK_SECONDS / 2);
-  const a2 = acceleration(v2, spin, HALF_SPIN_RETENTION);
-  const v3 = predict(velocity, a2, TICK_SECONDS / 2);
-  const a3 = acceleration(v3, spin, HALF_SPIN_RETENTION);
-  const v4 = predict(velocity, a3, TICK_SECONDS);
-  const a4 = acceleration(v4, spin, SPIN_RETENTION);
-  integrate(position, velocity, v2, v3, v4);
-  integrate(velocity, a1, a2, a3, a4);
-  spin.x *= SPIN_RETENTION;
-  spin.y *= SPIN_RETENTION;
-  spin.z *= SPIN_RETENTION;
+  const v2 = predict(velocity, a1, seconds / 2);
+  const a2 = acceleration(v2, spin, half);
+  const v3 = predict(velocity, a2, seconds / 2);
+  const a3 = acceleration(v3, spin, half);
+  const v4 = predict(velocity, a3, seconds);
+  const a4 = acceleration(v4, spin, retention);
+  integrate(position, velocity, v2, v3, v4, seconds);
+  integrate(velocity, a1, a2, a3, a4, seconds);
+  spin.x *= retention;
+  spin.y *= retention;
+  spin.z *= retention;
 }
