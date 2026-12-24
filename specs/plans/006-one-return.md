@@ -64,15 +64,77 @@ on the face still visible to the player. Height, tilt and reach stay live.
   and 15 cm thresholds should still select the face. The reach limit can
   shorten depth during this sweep, so only mouse input counts as a pullback.
 
-## 4.2.2 Contact and 4.2.3 block · proposed
+## 4.2.2 Moving paddle contact
 
-1. **Contact.** Test the moving paddle face against the ball between ticks.
-   Resolve one contact, then simulate the remaining time. Check centre hits,
-   near misses and fast strokes at different render rates.
-2. **Block.** At 0.85 s the current feed travels at about 2.06 m/s, 14 cm
-   beyond the home edge. Try a short forward stroke for a steady mouse.
-   Require actual overlap. Keep the stroke visible and let the physics
-   determine the landing. Test several easy blocks without a timed click.
+The [sweep](../../packages/game/src/paddle-contact.ts) uses the same world
+poses, XYZ Euler interpolation and [dimensions](../../packages/game/src/world.ts)
+as the rendered paddle. Both sheets and the wooden rim count. The handle
+is outside the drill. The machine accepts one strike per feed, including a
+passive block. There is no click, target correction or minimum shot speed.
+
+1. Split the search into intervals with at most half a ball radius of relative
+   travel. Find the nearest point on the moving elliptical cylinders and
+   check for a minimum between clear endpoints. Bisect the first entry.
+   Ignore separating contacts and existing penetrations after rehearsal.
+2. At the point of contact the surface velocity is `u = v_blade + ω_blade × r`,
+   where `r` runs from the blade centre to the contact. Apply the
+   [rebound](../../packages/game/src/bounce.ts) to the velocity relative to
+   that point. With outward normal `n`, closing speed `s = −(v − u) · n`
+   and restitution `e`, the ball gains `(1 + e) s n` in normal velocity.
+3. Use tangential slip including ball rotation. For the thin shell the
+   sticking impulse per unit mass cancels 40% of slip in translation and
+   the rest through rotation. Rubber adds 22% tangential restitution, so
+   the translation changes by up to 48.8% of slip. Limit the impulse by
+   friction and update spin with the same impulse.
+4. Finish the tick in chronological order with the existing flight, table
+   and net models. Record both states at contact so the ball changes course
+   and spin at the exact same instant in the preview.
+
+### Tuning and checks
+
+[Normal impact experiments](https://doi.org/10.1016/j.proeng.2016.06.307)
+show decreasing restitution with speed. [Kawazoe and Suzuki](https://doi.org/10.11345/japannctam.52.0.201.0)
+model location dependence for a 38 mm ball. [Tiefenbacher et al.](https://sasportssience.blob.core.windows.net/ijtts/IJTTS_2_pdf%20files/IJTTS_2_1_14_Tiefenbacher_The%20Impact.pdf#page=3)
+describe tangential elasticity of rubber. These motivate the model. The
+following values are gameplay choices for a generic blade.
+
+- Use a symmetric sweet spot with normalized elliptical offset `d` from 0
+  at the centre to 1 at the perimeter. The face uses friction 0.8 and
+  `e = 0.86 − 0.012 min(s, 15) − 0.17 d²` with `s` in m/s. Rim impacts use
+  friction 0.3, restitution 0.5 and no tangential spring.
+- A centred, spinless ball at 2 m/s rebounds at 1.672 m/s from a still,
+  square face. A 2 m/s forward push gives 5.248 m/s in the opposite direction.
+  [Contact tests](../../packages/game/src/paddle-contact.test.ts) also cover
+  both faces, turning, grazes, simultaneous travel, contact order and energy
+  loss in the local contact frame across 500 combinations.
+- Set resting pitch to 0.19 rad. In a sweep of 182 central strokes this
+  yielded 128 direct far-side landings, up from 63 at 0.11 rad. Start at
+  release ticks 80–104 in steps of two, pull back 0 or 110 mouse counts,
+  and push 12–24 counts per tick in steps of two for 24 ticks. Use default
+  sensitivity, centre the blade with −104 horizontal counts while loading
+  and count only returns that land directly without touching the net.
+
+[Input replays](../../apps/web/src/rendering/court/return.test.ts) check the
+following examples at default sensitivity. The backhand starts its push
+94 ticks after release with 110 counts of preparation. The 18-count shot
+touches the paddle at 0.844 s and leaves at 5.9 m/s. The same samples play
+back identically at 30, 60, 120, 144 and 240 FPS. [Chrome](../../tests/e2e/return.e2e.toml)
+checks the visible return and the last-hit readout.
+
+| Forward counts per tick | First result after contact |
+| ----------------------: | -------------------------- |
+|                       0 | Home half                  |
+|                      12 | Net                        |
+|                      18 | 48 cm past the net         |
+|                      24 | 93 cm past the net         |
+|                      32 | Long                       |
+
+## 4.2.3 Block · proposed
+
+At 0.85 s the current feed travels at about 2.06 m/s, 14 cm beyond the
+home edge. Try a short forward stroke for a steady mouse. Require actual
+overlap. Keep the stroke visible and let the physics determine the landing.
+Test several easy blocks without a timed click.
 
 For comparison, start a spinless ball at that contact position with velocity
 `(0, 1.7, −4.6)` m/s. It lands about 34 cm past the net. Reducing the upward

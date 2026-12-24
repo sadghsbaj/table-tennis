@@ -1,4 +1,4 @@
-import { createGameState, TABLE, type PaddlePose } from "@table-tennis/game";
+import { BLADE, TABLE, type PaddlePose } from "@table-tennis/game";
 import {
   CylinderGeometry,
   ExtrudeGeometry,
@@ -12,18 +12,19 @@ import {
 import { box, finish, softShadow } from "./model";
 
 function blade(parent: Group): void {
-  const ply = new CylinderGeometry(0.078, 0.078, 0.0065, 64);
+  const { radius, thickness, stretch, rubberRadius, rubberThickness } = BLADE;
+  const ply = new CylinderGeometry(radius, radius, thickness, 64);
   const core = new Mesh(ply, finish(0xffcd85));
   core.rotation.x = Math.PI / 2;
-  core.scale.z = 1.07;
+  core.scale.z = stretch;
   parent.add(core);
-  const sheet = new CylinderGeometry(0.077, 0.077, 0.004, 64);
+  const sheet = new CylinderGeometry(rubberRadius, rubberRadius, rubberThickness, 64);
   for (const side of [-1, 1]) {
     const rubber = finish(side > 0 ? 0xf22939 : 0x15233c, 0.83);
     const face = new Mesh(sheet, rubber);
     face.rotation.x = Math.PI / 2;
-    face.position.z = side * 0.00525;
-    face.scale.z = 1.07;
+    face.position.z = side * (thickness + rubberThickness) / 2;
+    face.scale.z = stretch;
     parent.add(face);
     const ink = finish(side > 0 ? 0xb41a2e : 0x344862);
     for (const i of [-1, 0, 1])
@@ -31,7 +32,7 @@ function blade(parent: Group): void {
         parent,
         ink,
         [0.0035, 0.009, 0.0004],
-        [0.0054 * i, 0.05, side * 0.0073],
+        [0.0054 * i, 0.05, side * (thickness / 2 + rubberThickness + 0.00005)],
       ).rotation.z = -0.32;
   }
 }
@@ -68,10 +69,21 @@ function handle(parent: Group): void {
 
 export type DrawPaddle = (previous: PaddlePose, current: PaddlePose, alpha: number) => void;
 
+export function poseBlade(
+  paddle: Object3D,
+  previous: PaddlePose,
+  current: PaddlePose,
+  alpha: number,
+): void {
+  paddle.position.lerpVectors(previous.position, current.position, alpha);
+  paddle.rotation.set(
+    MathUtils.lerp(previous.pitch, current.pitch, alpha),
+    MathUtils.lerp(previous.yaw, current.yaw, alpha),
+    MathUtils.lerp(previous.roll, current.roll, alpha),
+  );
+}
+
 export function createPracticePaddle(parent: Object3D): DrawPaddle {
-  const seat = createGameState("singles").home[0];
-  if (!seat)
-    throw new Error("Missing practice player");
   const paddle = new Group();
   blade(paddle);
   handle(paddle);
@@ -80,18 +92,7 @@ export function createPracticePaddle(parent: Object3D): DrawPaddle {
   const shadow = softShadow(0.28, 0.17);
   parent.add(paddle, shadow);
   return (previous, current, alpha) => {
-    const a = previous.position;
-    const b = current.position;
-    paddle.position.set(
-      seat.position.x + MathUtils.lerp(a.x, b.x, alpha),
-      seat.position.y + MathUtils.lerp(a.y, b.y, alpha),
-      seat.position.z + MathUtils.lerp(a.z, b.z, alpha),
-    );
-    paddle.rotation.set(
-      MathUtils.lerp(previous.pitch, current.pitch, alpha),
-      MathUtils.lerp(previous.yaw, current.yaw, alpha),
-      MathUtils.lerp(previous.roll, current.roll, alpha),
-    );
+    poseBlade(paddle, previous, current, alpha);
     const { x, z } = paddle.position;
     shadow.position.set(x, TABLE.height + 0.0005, z - 0.06);
     const margin = Math.min(TABLE.width / 2 - Math.abs(x), TABLE.length / 2 - z);

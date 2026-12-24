@@ -72,19 +72,20 @@ test("the paddle can rehearse over a frozen feed and resets independently of cap
   const frozen = ballTime;
   expect(frozen).toBeGreaterThan(0);
   practice.setPaused(true);
+  const rest = latest;
   input.push({ kind: "motion", dx: -160, dy: -75, time: 1020 });
   for (let frame = 20; frame <= 30; frame++)
     practice.advance(50 * frame);
   expect(ballTime).toBe(frozen);
   expect(latest.position.x).toBeLessThan(0);
-  expect(latest.position.z).toBeLessThan(-0.33);
+  expect(latest.position.z).toBeLessThan(rest.position.z);
   practice.setPaused(false);
   practice.advance(1500);
   expect(ballTime).toBe(frozen);
   practice.advance(1550);
   expect(ballTime).toBeCloseTo(frozen + 0.05, 10);
   practice.restart();
-  expect(latest).toEqual(createPaddle().pose);
+  expect(latest).toEqual(rest);
   expect(ballTime).toBe(0);
 });
 

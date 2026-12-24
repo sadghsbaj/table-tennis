@@ -4,7 +4,12 @@
   import FlightControls from "./FlightControls.svelte";
   import FpsOverlay from "./FpsOverlay.svelte";
   import PracticeControls from "./PracticeControls.svelte";
-  import { mountViewer, type SceneViewer, type ViewMode } from "./rendering/viewer";
+  import {
+    mountViewer,
+    type PracticeHit,
+    type SceneViewer,
+    type ViewMode,
+  } from "./rendering/viewer";
   import type { FrameMeter } from "./frame-rate";
 
   let { mode }: { mode: ViewMode } = $props();
@@ -14,6 +19,7 @@
     machine ? "Ball machine" : mode === "flight" ? "Ball flight" : "Table Tennis",
   );
   let feed = $state(1);
+  let shot = $state.raw<PracticeHit>();
   let skeleton = $state(false);
   let ready = $state(true);
   let canvas = $state<HTMLCanvasElement>();
@@ -21,6 +27,10 @@
   let viewer = $state.raw<SceneViewer | null>(null);
   let message = $state("");
   let fullscreen = $state(!!document.fullscreenElement);
+
+  function magnitude({ x, y, z }: PracticeHit["outgoing"]["velocity"]): number {
+    return Math.hypot(x, y, z);
+  }
 
   function toggleFullscreen(): void {
     const change = document.fullscreenElement
@@ -35,7 +45,10 @@
     if (!canvas)
       return;
     try {
-      viewer = mountViewer(canvas, meter, mode, (next) => feed = next);
+      viewer = mountViewer(canvas, meter, mode, (next, hit) => {
+        feed = next;
+        shot = hit;
+      });
       if (!viewer)
         message = "Preview unavailable. This browser needs WebGL 2.";
     } catch (error) {
@@ -147,6 +160,14 @@
   {:else if machine}
     {#if viewer?.practice && canvas}
       <PracticeControls {canvas} practice={viewer.practice} {feed} />
+      {#if shot}
+        <output class="glass" aria-label="Last shot">
+          <strong>Last hit</strong>
+          {shot.rim ? "Rim" : shot.offset < 0.45 ? "Centre" : "Off-centre"}
+          <span>{magnitude(shot.outgoing.velocity).toFixed(1)} m/s</span>
+          <span>{(magnitude(shot.outgoing.angularVelocity) / (2 * Math.PI)).toFixed(1)} rev/s</span>
+        </output>
+      {/if}
     {/if}
   {:else if mode === "flight"}
     {#if viewer?.flight}
@@ -285,6 +306,33 @@
 
   .machine canvas {
     cursor: pointer;
+  }
+
+  output.glass {
+    position: absolute;
+    top: 5.55rem;
+    left: var(--edge);
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    height: 2rem;
+    padding: 0 0.85rem;
+    border-color: #ffffff35;
+    color: white;
+    background: #12263de8;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+
+  output strong {
+    color: #7ef1d8;
+  }
+
+  output span {
+    margin: 0;
+    color: #ffcd91;
   }
 
   header, h1, a, button, footer, footer > span {

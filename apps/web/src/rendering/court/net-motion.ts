@@ -29,7 +29,9 @@ function part(parent: Object3D, name: string): (x: number, bend: number) => void
   };
 }
 
-function lastImpulse(path: FlightPath, time: number): FlightPath["impact"] {
+type NetPath = Pick<FlightPath, "contacts">;
+
+function lastImpulse(path: NetPath, time: number): FlightPath["impact"] {
   for (let i = path.contacts.length - 1; i >= 0; i--) {
     const hit = path.contacts.at(i);
     if (!hit || hit.time > time)
@@ -43,7 +45,7 @@ function lastImpulse(path: FlightPath, time: number): FlightPath["impact"] {
 
 // A visual response driven by the most recent impulse. Rewinding the timeline
 // must give the same pose without integrating a second simulation.
-export function createNetMotion(parent: Object3D): (path: FlightPath, time: number) => void {
+export function createNetMotion(parent: Object3D): (path: NetPath, time: number) => void {
   const fabric = part(parent, "Net");
   const tape = part(parent, "Net tape");
   let moving = false;

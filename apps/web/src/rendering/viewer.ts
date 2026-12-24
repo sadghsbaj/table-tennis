@@ -9,6 +9,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { CourtContact } from "@table-tennis/game";
 
 import type { FrameMeter } from "../frame-rate";
 
@@ -19,6 +20,7 @@ import { createFlightPreview, type FlightPreview } from "./court/flight";
 import { createHall } from "./court/hall";
 import { createLauncher } from "./court/launcher";
 import { disposeModel } from "./court/model";
+import { createNetMotion } from "./court/net-motion";
 import { createPracticePaddle } from "./court/paddle";
 import { createPractice, type Practice } from "./court/practice";
 import { createTable } from "./court/table";
@@ -112,17 +114,26 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
   return Math.max(0.39, 0.54 / camera.aspect);
 }
 
-function setupPractice(scene: Scene, onFeed: (feed: number) => void): Practice {
+export type PracticeHit = Extract<CourtContact, { kind: "paddle" }>;
+type OnFeed = (feed: number, last: PracticeHit | undefined) => void;
+
+function setupPractice(scene: Scene, onFeed: OnFeed): Practice {
   const signal = createLauncher(scene);
   const showBall = createCourtBall(scene, true);
+  const showNet = createNetMotion(scene);
   let currentFeed = 0;
+  let last: PracticeHit | undefined;
   return createPractice(
     (path, time, ready, feed) => {
       signal(ready);
       showBall(path, time);
-      if (currentFeed !== feed) {
+      showNet(path, time);
+      const hit = path.contacts.find((event) => event.kind === "paddle" && event.time <= time);
+      const next = hit?.kind === "paddle" ? hit : feed === 1 ? undefined : last;
+      if (currentFeed !== feed || next !== last) {
         currentFeed = feed;
-        onFeed(feed);
+        last = next;
+        onFeed(feed, last);
       }
     },
     createPracticePaddle(scene),
@@ -133,7 +144,7 @@ export function mountViewer(
   canvas: HTMLCanvasElement,
   meter: FrameMeter,
   mode: ViewMode,
-  onFeed: (feed: number) => void,
+  onFeed: OnFeed,
 ): SceneViewer | null {
   const character = mode === "character";
   const context = canvas.getContext("webgl2", { antialias: true, alpha: character });

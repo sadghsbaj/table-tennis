@@ -17,8 +17,12 @@ launcher. Every 2.25 seconds it sends the same slow ball down the centre.
   to resume. **R** resets the paddle and starts again from ball 01.
 - **Esc** releases the mouse. Use the sliders button to adjust sensitivity.
 
-The [first drill](specs/plans/006-one-return.md) tests movement and visibility.
-The ball passes through the paddle until the contact step is implemented.
+For a [first return](specs/plans/006-one-return.md#422-moving-paddle-contact),
+bring the blade slightly left onto the centre line and pull back a little.
+After the bounce, push smoothly towards the net as the ball approaches the
+end line. Contact happens automatically where the ball touches the blade.
+**Last hit** shows the contact zone, outgoing speed and spin in turns per
+second. A passive block can fall short and a hard push can go long.
 
 ## Inspect ball flight
 
