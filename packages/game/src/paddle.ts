@@ -13,21 +13,31 @@ export interface PaddlePose {
 }
 
 /** Place a reach pose in court coordinates for both physics and rendering. */
-export function placePaddle(pose: PaddlePose, feet: Vector3): PaddlePose {
+export function placePaddle(pose: PaddlePose, feet: Vector3, yaw = 0): PaddlePose {
   const { x, y, z } = pose.position;
-  return { ...pose, position: { x: x + feet.x, y: y + feet.y, z: z + feet.z } };
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  return {
+    ...pose,
+    position: { x: feet.x + c * x + s * z, y: feet.y + y, z: feet.z + c * z - s * x },
+    yaw: pose.yaw + yaw,
+    pitch: c < 0 ? -pose.pitch : pose.pitch,
+  };
 }
 
 export interface PaddleState {
   pose: PaddlePose;
+  assist: { x: number; y: number };
   target: { x: number; z: number };
   forehand: boolean;
   manual: boolean;
   turn: number;
   turnSpeed: number;
   lean: { lateral: number; forward: number };
+  brush: { preparation: number; amount: number };
   intent: { lateral: number; forward: number };
   recentPush: [number, number, number];
+  recentSweep: [number, number, number];
   stroke: { remaining: number; pullback: number; restX: number } | null;
 }
 
@@ -61,6 +71,7 @@ function pose(
   z: number,
   turn: number,
   lean: PaddleState["lean"],
+  brush: number,
   player?: PlayerState,
 ): PaddlePose {
   const forward = REST.z - z;
@@ -72,7 +83,7 @@ function pose(
   // Both rubbers face straight ahead in the middle. Turn inwards at wide
   // reaches and use the lateral part of a push to steer either face.
   const inward = 0.5 * (x - clamp(x, -0.25, 0.25));
-  const steering = (0.12 + 0.26 * Math.max(0, lean.forward)) * lean.lateral;
+  const steering = (0.12 + 0.26 * Math.max(0, lean.forward) - 0.43 * brush) * lean.lateral;
   const blend = turn * turn * (3 - 2 * turn);
   return {
     position: { x, y: height, z },
@@ -85,15 +96,18 @@ function pose(
 export function createPaddle(): PaddleState {
   const lean = { lateral: 0, forward: 0 };
   return {
-    pose: pose(REST.x, REST.z, 0, lean),
+    pose: pose(REST.x, REST.z, 0, lean, 0),
+    assist: { x: 0, y: 0 },
     target: { ...REST },
     forehand: false,
     manual: false,
     turn: 0,
     turnSpeed: 0,
     lean,
+    brush: { preparation: 0, amount: 0 },
     intent: { lateral: 0, forward: 0 },
     recentPush: [0, 0, 0],
+    recentSweep: [0, 0, 0],
     stroke: null,
   };
 }
@@ -108,18 +122,31 @@ function aim(from: number, target: number, motion: number): number {
   return ((target - from) * motion < 0 ? from : target) + motion;
 }
 
-// Shape the visible push before collision detection. Averaging over two
-// and then three ticks evens out mouse packets arriving every 2 or 3 ticks.
+// Averaging over two and then three ticks evens out mouse packets arriving
+// every 2 or 3 ticks. Filter both axes of a stroke in the same time window.
+function smooth(history: PaddleState["recentPush"], motion: number): number {
+  const [last, previous, oldest] = history;
+  history[2] = previous;
+  history[1] = last;
+  history[0] = motion;
+  return (motion + 2 * last + 2 * previous + oldest) / 6;
+}
+
+function sweepTravel(state: PaddleState, right: number, forward: number): number {
+  const history = state.recentSweep;
+  if (right * (history[0] + history[1] + history[2]) < 0 || forward < 0)
+    history.fill(0);
+  if (forward <= 0 && !history.some(Boolean))
+    return right;
+  return smooth(history, right);
+}
+
 function pushTravel(history: PaddleState["recentPush"], motion: number): number {
   if (motion < 0) {
     history.fill(0);
     return motion;
   }
-  const [last, previous, oldest] = history;
-  history[2] = previous;
-  history[1] = last;
-  history[0] = motion;
-  const speed = (motion + 2 * last + 2 * previous + oldest) * SIMULATION_HZ / 6;
+  const speed = smooth(history, motion) * SIMULATION_HZ;
   // Follow delicate touches one-to-one. Above about 1 m/s, add pace
   // gradually so a firmer wrist can play deeper without an abrupt jump.
   return Math.min(speed, 0.84 + 0.17 * speed) / SIMULATION_HZ;
@@ -172,6 +199,28 @@ function flipFace(state: PaddleState): void {
   state.stroke = null;
 }
 
+// A late change of direction lets the wrist present a squarer face while
+// the rubber travels across the ball. A continuous diagonal still aims.
+function stepBrush(
+  state: PaddleState,
+  input: TickInput["paddle"] | undefined,
+  right: number,
+  forward: number,
+): void {
+  if (!input || input.flip || input.forward < 0 || state.turnSpeed !== 0) {
+    state.brush = { preparation: 0, amount: 0 };
+    return;
+  }
+  const brush = state.brush;
+  const speed = Math.abs(right) * SIMULATION_HZ;
+  const sweep = clamp((speed - 0.4) / 1.1, 0, 1);
+  brush.amount = Math.max(brush.amount - 0.1, brush.preparation * sweep);
+  // Exclude the slow first tick of a diagonal while the filter fills.
+  const sideways = Math.max(speed, Math.abs(state.recentSweep[0]) * SIMULATION_HZ);
+  const straight = forward * SIMULATION_HZ > 0.32 && sideways < 0.4;
+  brush.preparation = clamp(brush.preparation + (straight ? 0.25 : -0.125), 0, 1);
+}
+
 export function stepPaddle(
   state: PaddleState,
   input: TickInput["paddle"] | undefined,
@@ -182,14 +231,16 @@ export function stepPaddle(
   if (!input) {
     // Releasing capture must also cancel motion still in the filter.
     state.recentPush.fill(0);
+    state.recentSweep.fill(0);
     target.x = from.x;
     target.z = from.z;
   }
   const right = 0.00125 * (input?.right ?? 0);
   const forward = 0.0011 * (input?.forward ?? 0);
   const travel = pushTravel(state.recentPush, forward);
+  const sweep = sweepTravel(state, right, travel);
   // Clamp the target itself so reversing at a limit never pays back lost motion.
-  target.x = clamp(aim(from.x, target.x, right), -0.5, 0.72);
+  target.x = clamp(aim(from.x, target.x, sweep), -0.5, 0.72);
   const reach = target.x - REST.x;
   target.z = clamp(aim(from.z, target.z, -travel), -0.64 + 0.44 * reach * reach, -0.18);
   const dx = target.x - from.x;
@@ -214,5 +265,6 @@ export function stepPaddle(
   state.turn = clamp(state.turn + TURN_STEP * state.turnSpeed, 0, 1);
   if (state.turn === 0 || state.turn === 1)
     state.turnSpeed = 0;
-  state.pose = pose(x, z, state.turn, lean, player);
+  stepBrush(state, input, x - from.x, from.z - z);
+  state.pose = pose(x, z, state.turn, lean, state.brush.amount, player);
 }

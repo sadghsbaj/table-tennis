@@ -7,5 +7,6 @@ export { createBallMachine, MACHINE_OUTLET, stepBallMachine, type BallMachine } 
 export { createPaddle, placePaddle, stepPaddle, type PaddlePose, type PaddleState } from "./paddle";
 export type { PaddleSweep } from "./paddle-contact";
 export { createBallPreview, type BallPreview } from "./preview";
+export { stepReach } from "./reach";
 export { createGameState, type BallState, type GameState, type PlayerState } from "./state";
 export { BALL, BLADE, TABLE, SIMULATION_HZ } from "./world";

@@ -13,11 +13,14 @@ launcher. Every 2.5 seconds it sends the same topspin ball down the centre.
 - Click the court or **Control paddle** to capture the mouse. Reach right
   for forehand (black facing you) or left for backhand (red facing you).
   Return to the centre to play with the same face.
-- Use **WASD** or the **arrow keys** to move your player. The camera follows
-  your steps. The small dot shows your position behind the table. Try a short
-  tap left to line up the resting blade with the central feed.
+- Use **WASD** or the **arrow keys** to move your player. The small dot shows
+  your position. Step wide and the player turns towards the table. The camera
+  follows gently. Tap left to line up the resting blade with the central feed.
 - Push straight ahead or angle your push left or right to aim with either
   face. Pull back or pause briefly and move sideways to switch again.
+- For **sidespin**, start straight and sweep sideways just before contact.
+  A sweep to the right sends the ball right and bends it back to the left.
+  Compare that with a steady diagonal push.
 - **Right-click** to flip the paddle and take manual control. Each further
   right-click switches sides. The **Manual** badge stays on across feeds.
 - **Space** freezes the feed while you practise steps and strokes. Press again
@@ -29,11 +32,12 @@ For a [first return](specs/plans/006-one-return.md#422-moving-paddle-contact),
 bring the blade slightly left onto the centre line and pull back a little.
 Push smoothly as the ball reaches the end line. From the back of the area,
 let it travel a little further before pushing. Contact happens automatically
-where the ball touches the blade. Keep the same preparation and vary your
+where the ball touches the blade. The hand can reach up to 3 cm sideways
+or vertically to help with a close call. Keep the same preparation and vary your
 mouse speed through contact. Try landing 20–30 cm past the net, then 80 cm.
 **Last hit** shows contact zone, outgoing speed and spin. After the bounce
-it adds the distance past the net. A passive block can fall short and a hard
-push can go long.
+it adds the distance past the net and any noticeable curve from the initial
+heading. A passive block can fall short and a hard push can go long.
 
 ## Inspect ball flight
 

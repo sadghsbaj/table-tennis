@@ -17,6 +17,19 @@ const START = 1 - Math.exp(-DT / 0.04);
 const STOP = 1 - Math.exp(-DT / 0.024);
 const REVERSE = 1 - Math.exp(-DT / 0.018);
 const APPROACH = 0.06;
+const TURN = 1 - Math.exp(-DT / 0.105);
+
+// Keep small adjustments square. Further out, open towards the opposite
+// half and let the shoulders follow a wide reach by a few degrees.
+function faceCourt(player: PlayerState, side: number, reach: number): void {
+  const { x, z } = player.position;
+  const lateral = side * Math.sign(x) * Math.max(0, Math.abs(x) - 0.10);
+  const inward = Math.atan2(lateral, Math.abs(z) + TABLE.length / 2);
+  const shoulders = 0.16 * Math.sign(reach) * Math.max(0, Math.abs(reach) - 0.25);
+  const facing = (side === 1 ? 0 : Math.PI) + inward - shoulders;
+  const delta = facing - player.yaw;
+  player.yaw += Math.abs(delta) < 0.00001 ? delta : TURN * delta;
+}
 
 function moveAxis(
   player: PlayerState,
@@ -44,7 +57,11 @@ function moveAxis(
 
 // Input is relative to the facing player. Keep stored velocity in world
 // coordinates so a replay can resume in the middle of a step.
-export function stepFootwork(player: PlayerState, input: TickInput["movement"] | undefined): void {
+export function stepFootwork(
+  player: PlayerState,
+  input: TickInput["movement"] | undefined,
+  reach = 0,
+): void {
   if (!input) {
     player.velocity.x = 0;
     player.velocity.z = 0;
@@ -61,4 +78,5 @@ export function stepFootwork(player: PlayerState, input: TickInput["movement"] |
     side > 0 ? near : -far,
     side > 0 ? far : -near,
   );
+  faceCourt(player, side, reach);
 }

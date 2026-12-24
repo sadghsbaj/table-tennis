@@ -58,10 +58,8 @@ function setupCamera(
   canvas: HTMLCanvasElement,
   mode: ViewMode,
 ): OrbitControls | undefined {
-  if (mode === "machine") {
-    camera.rotation.x = -0.365;
+  if (mode === "machine")
     return;
-  }
   const orbit = new OrbitControls(camera, canvas);
   const character = mode === "character";
   if (character) {
@@ -131,9 +129,7 @@ function setupPractice(scene: Scene, onFeed: OnFeed, drawPlayer: DrawPlayer): Pr
       showNet(path, time);
       const hit = path.contacts.find((event) => event.kind === "paddle" && event.time <= time);
       const next = hit?.kind === "paddle" ? hit : feed === 1 ? undefined : last;
-      const label = hit
-        ? returnResult(path.contacts, hit.time, time, position)
-        : next ? result : "";
+      const label = hit ? returnResult(path.contacts, hit, time, position) : next ? result : "";
       if (currentFeed !== feed || next !== last || result !== label) {
         currentFeed = feed;
         last = next;
@@ -243,10 +239,11 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine")
-        practice = setupPractice(scene, onFeed, (x, z, manual) => {
-          // Keep the hand steady relative to the body through every step.
-          camera.position.set(x, 1.82, z + 1.23);
-          onMove(x, z, manual);
+        practice = setupPractice(scene, onFeed, (x, z, manual, yaw) => {
+          // Orbit behind the feet with a level horizon through the turn.
+          camera.rotation.set(-0.365, yaw, 0, "YXZ");
+          camera.position.set(x + 1.23 * Math.sin(yaw), 1.82, z + 1.23 * Math.cos(yaw));
+          onMove(x, z, manual, yaw);
         });
       else if (mode === "flight")
         flight = createFlightPreview(scene);

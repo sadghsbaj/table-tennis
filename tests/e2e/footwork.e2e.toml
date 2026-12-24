@@ -18,7 +18,7 @@ action = "expect"
 assert = "visible"
 selector = "footer.active .stance"
 
-# Probe the white end line at each corner and the resting red rubber.
+# Probe the sloping end line after turning inwards and the resting red rubber.
 [[steps]]
 action = "eval"
 expr = """
@@ -49,7 +49,7 @@ window.check = (cx, cy, x, y, bladeY) => {
   return true;
 };
 key("KeyW"); key("KeyD");
-check(67, 6, 125, 628, 460)
+check(67, 6, 125, 548, 460)
 """
 
 [[steps]]
@@ -66,7 +66,7 @@ action = "eval"
 expr = """
 key("KeyW", false); key("KeyD", false);
 key("ArrowDown"); key("ArrowLeft");
-check(7, 24, 1140, 433, 470)
+check(7, 24, 1040, 399, 470)
 """
 
 [[steps]]

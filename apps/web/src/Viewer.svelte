@@ -473,7 +473,7 @@
     }
   }
 
-  @media (max-width: 31rem) {
+  @media (max-width: 40rem) {
     output.glass {
       flex-wrap: wrap;
       gap: 0.25rem 0.5rem;
@@ -487,6 +487,9 @@
       padding-left: 0;
       border-left: 0;
     }
+  }
+
+  @media (max-width: 31rem) {
     header, footer, footer > span, h1, button, a {
       gap: 0.35rem;
     }

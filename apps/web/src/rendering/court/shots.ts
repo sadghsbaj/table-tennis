@@ -45,27 +45,36 @@ export function shotResult(path: FlightPath): string {
   return landing && landing.position.z > 0 ? "Short" : "In";
 }
 
-function landingLabel(z: number, net: boolean): string {
-  if (z < 0)
-    return `${Math.round(-100 * z)} cm past net`;
-  return net ? "Net" : "Too short";
+function landingLabel(strike: CourtContact, landing: CourtContact, net: boolean): string {
+  const { x, z } = landing.incoming.position;
+  if (z >= 0)
+    return net ? "Net" : "Too short";
+  const label = `${Math.round(-100 * landing.point.z)} cm past net`;
+  const { position, velocity } = strike.outgoing;
+  if (net || velocity.z >= 0)
+    return label;
+  // Compare with the outgoing heading at the same depth. A wide shot can
+  // still be straight, and a ball landing down the middle can have curved.
+  const straight = position.x + (z - position.z) * velocity.x / velocity.z;
+  const bend = Math.round(100 * Math.abs(x - straight));
+  return bend < 4 ? label : `${label} · Curved ${bend} cm ${x < straight ? "left" : "right"}`;
 }
 
 // Only report events that have reached the screen. A cord can still drop in.
 export function returnResult(
   contacts: readonly CourtContact[],
-  strike: number,
+  strike: CourtContact,
   time: number,
   position: Vector3,
 ): string {
   let net = false;
   for (const hit of contacts) {
-    if (hit.time <= strike || hit.time > time)
+    if (hit.time <= strike.time || hit.time > time)
       continue;
     if (hit.kind === "side")
       return "Out · side";
     if (hit.kind === "table" || hit.kind === "edge")
-      return landingLabel(hit.point.z, net);
+      return landingLabel(strike, hit, net);
     net = true;
   }
   const miss = missedTable(position);

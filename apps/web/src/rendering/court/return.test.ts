@@ -6,6 +6,7 @@ import { InputBuffer } from "../../input/buffer";
 
 import { poseBlade } from "./paddle";
 import { createPractice } from "./practice";
+import { returnResult } from "./shots";
 import { sampleFlight, type FlightPath } from "./trajectory";
 
 test("the moving rubber meets the ball at the rendered point with its local velocity", () => {
@@ -227,7 +228,7 @@ test("a diagonal forehand crosses the elbow and lands on the opposite side", () 
   expect(blade?.yaw).toBeLessThan(-2);
   expect(contacts.map((hit) => hit.kind)).toEqual(["table", "paddle", "table"]);
   expect(contacts.at(2)?.point.x).toBeCloseTo(-0.51, 2);
-  expect(contacts.at(2)?.point.z).toBeCloseTo(-0.45, 2);
+  expect(contacts.at(2)?.point.z).toBeCloseTo(-0.46, 2);
 });
 
 test("either face can place the same feed left, straight and right without a turn", () => {
@@ -242,5 +243,83 @@ test("either face can place the same feed left, straight and right without a tur
       expect(landing?.z).toBeLessThan(-0.35);
       expect(landing?.x).toBeCloseTo(0.28 * direction, 1);
     }
+  }
+});
+
+test("either rubber reaches a feed 10 cm off centre but still misses at 13 cm", () => {
+  function push(offset: number, flip: boolean, fps: number): Replay {
+    const input = new InputBuffer();
+    input.push({ kind: "motion", time: 10, dx: -104 + offset * 8, dy: 110 });
+    if (flip)
+      input.push({ kind: "flip", time: 70 });
+    for (let tick = 171; tick < 195; tick++)
+      input.push({ kind: "motion", time: (tick + 0.5) * 1000 / SIMULATION_HZ, dx: 0, dy: -32 });
+    return playFeed(input, fps);
+  }
+  for (const flip of [true, false]) {
+    for (const dir of [-1, 1]) {
+      const saved = push(dir * 10, flip, 120);
+      expect(saved.contacts.slice(0, 3).map((hit) => hit.kind)).toEqual([
+        "table",
+        "paddle",
+        "table",
+      ]);
+      const hit = saved.contacts.at(1);
+      if (hit?.kind !== "paddle")
+        throw new Error("Missing assisted contact");
+      expect(hit.rim).toBe(false);
+      expect(Math.abs(hit.outgoing.angularVelocity.y)).toBeLessThan(1);
+      expect(saved.contacts.at(2)?.point.x).toBeCloseTo(0, 2);
+      expect(saved.contacts.at(2)?.point.z).toBeLessThan(-0.25);
+      expect(push(dir * 10, flip, 30)).toEqual(saved);
+      expect(push(dir * 13, flip, 120).contacts.map((event) => event.kind)).toEqual(["table"]);
+    }
+  }
+});
+
+function brush(fps: number, flip: boolean, direction: number, packet = 1): Replay {
+  const input = new InputBuffer();
+  input.push({ kind: "motion", time: 10, dx: -104, dy: 110 });
+  if (flip)
+    input.push({ kind: "flip", time: 70 });
+  for (let tick = 165; tick < 189; tick += packet) {
+    const time = (tick + 0.5) * 1000 / SIMULATION_HZ;
+    const dx = tick >= 171 ? direction * 16 * packet : 0;
+    input.push({ kind: "motion", time, dx, dy: -32 * packet });
+  }
+  return playFeed(input, fps);
+}
+
+test("a late sweep on either rubber bends back from the initial heading", () => {
+  for (const flip of [true, false]) {
+    for (const dir of [-1, 1]) {
+      const reference = brush(120, flip, dir);
+      const { contacts, position } = reference;
+      const hit = contacts.at(1);
+      const landing = contacts.at(2);
+      if (hit?.kind !== "paddle" || landing?.kind !== "table")
+        throw new Error("Missing curved return");
+      expect(dir * hit.outgoing.angularVelocity.y).toBeGreaterThan(80);
+      expect(dir * landing.point.x).toBeGreaterThan(0.3);
+      const label = returnResult(contacts, hit, landing.time, position);
+      expect(label).toMatch(dir > 0 ? /Curved [67] cm left/ : /Curved [67] cm right/);
+      for (const fps of [30, 60, 144, 240])
+        expect(brush(fps, flip, dir)).toEqual(reference);
+    }
+  }
+});
+
+test("a diagonal aims and a late brush adds spin even with grouped mouse input", () => {
+  for (const packet of [1, 2, 3]) {
+    const { contacts, position } = replay(120, 32, "backhand", 6, packet);
+    const aim = contacts.at(1);
+    const curve = brush(120, false, 1, packet).contacts.at(1);
+    if (aim?.kind !== "paddle" || curve?.kind !== "paddle")
+      throw new Error("Missing contact");
+    expect(aim.outgoing.angularVelocity.y).toBeLessThan(30);
+    expect(contacts.at(2)?.point.x).toBeCloseTo(0.27, 1);
+    expect(returnResult(contacts, aim, 2, position)).not.toContain("Curved");
+    expect(curve.outgoing.angularVelocity.y).toBeGreaterThan(80);
+    expect(curve.outgoing.angularVelocity.y).toBeLessThan(92);
   }
 });

@@ -64,14 +64,19 @@ test(
     const rest = createPaddle().pose;
     const blade = new Vector3();
     const feet = new Vector3();
+    let yaw = 0;
+    let viewYaw = 0;
     let feed = 0;
     const practice = createPractice(
       (_, __, ___, number) => feed = number,
       (from, to, alpha) => {
         blade.lerpVectors(from.position, to.position, alpha);
-        expect(to.yaw).toBe(rest.yaw);
+        yaw = from.yaw + (to.yaw - from.yaw) * alpha;
       },
-      (x, z) => feet.set(x, 0, z),
+      (x, z, _, angle) => {
+        feet.set(x, 0, z);
+        viewYaw = angle;
+      },
     );
     practice.setInput({
       step: (time) => input.consume(time),
@@ -86,22 +91,30 @@ test(
     }
     for (let time = 0; time <= 1000; time += 20) {
       practice.advance(time);
-      expect(blade.x - feet.x).toBeCloseTo(rest.position.x, 10);
-      expect(blade.z - feet.z).toBeCloseTo(rest.position.z, 10);
+      const local = blade.clone().sub(feet).applyAxisAngle(new Vector3(0, 1, 0), -yaw);
+      expect(local.x).toBeCloseTo(rest.position.x, 5);
+      expect(local.z).toBeCloseTo(rest.position.z, 5);
+      expect(viewYaw).toBeGreaterThanOrEqual(yaw);
       expect(blade.y).toBeLessThanOrEqual(rest.position.y);
       expect(blade.y).toBeGreaterThan(1);
     }
     expect(feet.x).toBe(-FOOTWORK.halfWidth);
     expect(feet.z).toBe(FOOTWORK.near);
+    expect(yaw).toBeLessThan(-0.26);
+    expect(yaw).toBeGreaterThan(-0.30);
+    expect(viewYaw).toBeLessThan(-0.17);
     const corner = feet.clone();
     practice.setPaused(false);
     for (let time = 1000; time <= 3600; time += 50)
       practice.advance(time);
     expect(feed).toBe(2);
     expect(feet).toEqual(corner);
+    expect(viewYaw).toBeCloseTo(0.8 * yaw, 4);
     practice.restart();
     expect(feed).toBe(1);
     expect(feet).toEqual(initial);
+    expect(yaw).toBe(0);
+    expect(viewYaw).toBe(0);
     expect(blade.z - feet.z).toBeCloseTo(rest.position.z, 10);
   },
 );

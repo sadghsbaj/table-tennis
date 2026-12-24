@@ -138,7 +138,8 @@ The original resting yaw sent a straight backhand 27 cm right of centre.
 Keep both faces square within 25 cm of the player's centre. Beyond that,
 angle the wrist inwards gradually. Lateral motion steers the visible blade
 in the same direction on either face, with more rotation during a push.
-The [paddle pose](../../packages/game/src/paddle.ts) uses only player input.
+The [local paddle pose](../../packages/game/src/paddle.ts) uses only player input.
+The reach adjustment below acts on the final world position.
 
 Try the 24-count push with −6, 0 and +6 horizontal counts per tick.
 Both faces land about 28 cm left, within 1 cm of centre and about 28 cm
@@ -148,8 +149,7 @@ stable as the paddle returns to the centre.
 ### Control the pace of a rally
 
 Shape forward travel on the [visible paddle](../../packages/game/src/paddle.ts).
-Leave lateral control, pullback, face selection and the contact model alone.
-The controller has no information about the incoming ball or landing point.
+Forward travel is independent of the incoming ball and landing point.
 
 - Smooth the current and previous three forward displacements with weights
   `[1, 2, 2, 1] / 6`. This evens out two- and three-tick mouse packets. Motion
@@ -219,6 +219,50 @@ and recapture leave the choice intact. Restart restores Auto.
 
 Try stepping across the central feed and returning from either side. Check
 the same sideways reach with both modes in the [browser test](../../tests/e2e/reach.e2e.toml).
+
+## 4.3.2 Reach, turning and sidespin
+
+### Give close calls a little room
+
+While the mouse is captured and the feed is live, [estimate the crossing](../../packages/game/src/reach.ts)
+at the current blade depth. Use the existing air model. Adjust the visible
+hand sideways and vertically by up to 3 cm total at up to 0.46 m/s.
+
+- Adjust between 130 and 40 ms before the estimated crossing. Hold through
+  contact, then ease back to the mouse position. Leave the central 55 mm
+  and errors beyond 13 cm alone. Fade the correction on a sideways step
+  or sweep. Keep extension, wrist angles and the collision shape unchanged.
+- In a sweep of 4,860 straight pushes, 2,642 landed directly on the far
+  half without assistance and 3,398 with it. All previously successful
+  pushes still landed. These counts apply only to the scripted feeds.
+  Compare both rubbers, offsets from −13 to +13 cm in 1 cm steps and pushes
+  of 12, 18, 24, 32, 40 and 52 counts per tick. Pull back 110 counts and
+  start the 24-tick push at tick 149, 171 or 185 from reset for the near,
+  starting and far stance respectively. Shift each start by −4, −2, 0,
+  +2 and +4 ticks.
+
+### Turn with a step
+
+Keep the first 10 cm either side of centre square. Further out, turn
+towards the opposite end with a 105 ms time constant. Reaches beyond
+25 cm turn the shoulders a few degrees towards the hand. Rotate the reach
+about the feet before the contact sweep. The view follows 80% of the turn
+with a further 140 ms of damping. Movement keys remain table-relative.
+
+### Brush across the ball
+
+Push diagonally to aim. For a curve, start straight and sweep sideways
+through contact. Four ticks of straight travel prepare the wrist. The
+effect fades over about 80 ms. Smooth the sideways part of the stroke
+with the same filter as forward travel. Free lateral reaches stay immediate.
+The wrist turns less into a late sweep so more of the motion runs across
+the rubber. The existing tangential impulse and Magnus lift produce the curve.
+
+Try a 32-count push from tick 165 and add 16 counts right per tick from
+tick 171. The [browser replay](../../tests/e2e/return.e2e.toml) lands 54 cm
+past the net. The ball bends 7 cm left of its initial heading at that depth.
+Show bends rounding to at least 4 cm on direct landings. Repeat to the left
+and on the other rubber in the [input tests](../../apps/web/src/rendering/court/return.test.ts).
 
 ## Follow-up playtests
 
