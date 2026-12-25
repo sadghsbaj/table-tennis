@@ -29,6 +29,25 @@ Use the weather icons in the [lakeside hall](specs/plans/013-lakeside-hall.md)
 to switch between **Sunny**, **Cloudy**, **Rain** and **Snow**.
 Ball physics stay the same.
 
+## Simulate latency
+
+Open **Latency** at `/lab#latency` and click **Play rally**. Start at 0 ms,
+then try 80 ms. Move sideways and swipe to compare your position and blade
+(mint) with the latest pose delivered to the bot (orange).
+
+- **1–6** select 0, 20, 40, 80, 120 or 200 ms round-trip time. **G** toggles
+  ball playback. Each change restarts the rally. **Esc** opens the controls
+  for jitter and packet loss.
+- **Raw** shows the predicted flight until the remote contact arrives.
+  **Smooth** buffers the far end of the flight and catches up on the way
+  back. Your own movement and paddle always respond locally.
+- **Received** shows the age of the latest delivered pose. **Corrections**
+  counts revisions over 1 cm to an already presented ball position and
+  shows the largest revision since restart.
+
+The [experiment](specs/plans/015-latency.md) runs entirely in one browser
+against a bot. No live server or second player is connected.
+
 ## Play singles in the lab
 
 Open **Singles** or go to `/lab#match`. Select **Easy**, **Medium** or **Hard**.

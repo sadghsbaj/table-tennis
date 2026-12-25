@@ -21,5 +21,5 @@ of the previous step before adding another mechanic.
 
 Use the [local prototype plan](plans/001-local-prototype.md) for phases 1–5,
 starting with [1.1 WebGL 2 canvas](plans/002-webgl-canvas.md).
-Test simulated latency as soon as returns work. Decide on transport and hosting
+Compare [simulated latency](plans/015-latency.md) in the lab. Decide on transport and hosting
 after measuring the real connection. Revisit 2v1, shared pauses and statistics later.

@@ -13,14 +13,17 @@
 {:else}
   {#key route}
     <Viewer
-      mode={scene === "character" ||
-        scene === "flight" ||
-        scene === "machine" ||
-        scene === "rally" ||
-        scene === "match" ||
-        scene === "serve"
-        ? scene
-        : "court"}
+      latency={scene === "latency"}
+      mode={scene === "latency"
+        ? "rally"
+        : scene === "character" ||
+          scene === "flight" ||
+          scene === "machine" ||
+          scene === "rally" ||
+          scene === "match" ||
+          scene === "serve"
+          ? scene
+          : "court"}
     />
   {/key}
 {/if}

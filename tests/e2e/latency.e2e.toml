@@ -1,0 +1,99 @@
+name = "Play a rally through the simulated link and compare playback modes"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/lab"
+
+[[steps]]
+action = "click"
+selector = "a[href='#latency']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "aside[aria-label='Latency simulation']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Ping'] button:nth-child(5)"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Jitter'] button:nth-child(2)"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Loss'] button:nth-child(3)"
+
+[[steps]]
+action = "screenshot"
+out = "link.png"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside.playing h2')?.textContent.includes('120 ms · Smooth')"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelectorAll('aside svg circle').length === 2"
+
+# Software WebGL can stall for longer than the 100 ms input budget.
+# Use even simulation frames so mouse assistance can complete the block.
+[[steps]]
+action = "eval"
+expr = """
+const base = performance.now() + 1000;
+const raf = requestAnimationFrame.bind(window);
+let previous;
+let elapsed = 0;
+window.requestAnimationFrame = fn => raf(now => {
+  if (previous !== now) elapsed += 75;
+  previous = now;
+  fn(base + elapsed);
+});
+true
+"""
+
+[[steps]]
+action = "press"
+key = "g"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside.playing h2')?.textContent.includes('Raw')"
+
+[[steps]]
+action = "press"
+key = "4"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside.playing h2')?.textContent.includes('80 ms · Raw')"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside .readout div:nth-child(2) strong')?.textContent === '1'"
+timeout_ms = 20000
+
+[[steps]]
+action = "screenshot"
+out = "playing.png"
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

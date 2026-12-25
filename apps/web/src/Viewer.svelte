@@ -14,7 +14,7 @@
   import Weather from "./Weather.svelte";
   import type { FrameMeter } from "./frame-rate";
 
-  let { mode }: { mode: ViewMode } = $props();
+  let { mode, latency = false }: { mode: ViewMode; latency?: boolean } = $props();
   const character = $derived(mode === "character");
   const serve = $derived(mode === "serve");
   const match = $derived(mode === "match");
@@ -30,7 +30,7 @@
     court: "Table Tennis",
     character: "Table Tennis",
   };
-  const title = $derived(titles[mode]);
+  const title = $derived(latency ? "Latency" : titles[mode]);
   let feed = $state(1);
   let server = $state("");
   let cue = $state("");
@@ -144,7 +144,7 @@
         <span>Singles</span>
       </a>
     {/if}
-    {#if mode === "court" || mode === "machine" || serve || match}
+    {#if mode === "court" || mode === "machine" || serve || match || latency}
       <a class="glass" href="#rally" aria-label="Rally" title="Rally">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 8h17l-4-4M21 16H4l4 4" />
@@ -168,6 +168,14 @@
           <circle cx="12" cy="16.5" r="1.5" />
         </svg>
         <span>Ball machine</span>
+      </a>
+    {/if}
+    {#if mode === "court" || mode === "rally" && !latency}
+      <a class="glass" href="#latency" aria-label="Latency" title="Latency">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12h5l3-9 4 18 3-9h5" />
+        </svg>
+        <span>Latency</span>
       </a>
     {/if}
     {#if mode === "court"}
@@ -249,6 +257,7 @@
     {#if viewer?.practice && canvas}
       <PracticeControls
         {canvas}
+        {latency}
         practice={viewer.practice}
         {rally}
         {score}
@@ -421,8 +430,20 @@
     }
   }
 
-  @media (max-width: 36rem) {
-    .home h1 {
+  @media (max-width: 35rem) {
+    .machine h1, .home h1 {
+      display: none;
+    }
+    .machine header, .home {
+      gap: .28rem;
+      justify-content: center;
+    }
+    .machine a.glass, .home a.glass, button.glass.expand {
+      width: 2.25rem;
+      height: 2.25rem;
+      padding: 0;
+    }
+    .machine a span, .home .practice span {
       display: none;
     }
   }

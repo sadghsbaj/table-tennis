@@ -12,6 +12,7 @@ import {
   stepTraining,
   stepTrainingHand,
   type CourtContact,
+  type LatencyRally,
   type MatchOptions,
   type PaddlePose,
   type PartnerBody,
@@ -35,6 +36,7 @@ type ImpactListener = (hit: PracticeImpact, listenerX: number) => void;
 type PracticeInput = Pick<Controls, "step" | "skipTo" | "reset">;
 
 export interface Practice {
+  setLink(factory: () => LatencyRally): void;
   setStepListener(listener: StepListener | undefined): void;
   setImpactListener(listener: ImpactListener | undefined): void;
   setInput(input: PracticeInput | undefined): void;
@@ -90,6 +92,8 @@ export function createPractice(
 ): Practice {
   const log = new PracticeLog();
   let alternate = false;
+  let link: (() => LatencyRally) | undefined;
+  let network: LatencyRally | undefined;
   let player = practicePlayer();
   const previousFeet = { ...player.position };
   let input: PracticeInput | undefined;
@@ -135,7 +139,7 @@ export function createPractice(
       return;
     log.sample(machine, player, hand, controls, alternate, !!rehearsal, sample);
     if (training && !rehearsal) {
-      current = stepTrainingHand(training, hand, player, controls, sample);
+      current = stepTrainingHand(network?.local ?? training, hand, player, controls, sample);
       return;
     }
     const live = sample && !rehearsal && machine.age >= 0 && !machine.struck;
@@ -145,15 +149,38 @@ export function createPractice(
   function step(endMs: number): void {
     if (training?.match?.winner)
       return;
-    previousPartner = training?.partner;
     move(endMs);
+    const sweep = { from: previous, to: current };
+    if (network && training) {
+      network.step(
+        sweep,
+        player.position,
+        drawPartner?.body,
+        ({ state, hits }) => {
+          advanceBall(() => {
+            Object.assign(machine, state);
+            return hits;
+          });
+        },
+      );
+      for (const hit of network.lateImpacts())
+        onImpact?.(hit, player.position.x);
+      return;
+    }
+    advanceBall(
+      () =>
+        training
+          ? stepTraining(training, sweep, drawPartner?.body)
+          : stepBallMachine(machine, sweep, alternate),
+    );
+  }
+
+  function advanceBall(simulate: () => CourtContact[]): void {
+    previousPartner = training?.partner;
     const feed = machine.feed;
     const outgoing = machine.struck;
     const live = !training?.outcome;
-    const sweep = { from: previous, to: current };
-    const hits = training
-      ? stepTraining(training, sweep, drawPartner?.body)
-      : stepBallMachine(machine, sweep, alternate);
+    const hits = simulate();
     if (feed !== machine.feed)
       beginFlight();
     recordImpacts(hits, live);
@@ -229,12 +256,15 @@ export function createPractice(
 
   function display(alpha: number): void {
     displayPlayer(alpha);
-    const age = machine.age - 1 + alpha;
+    const phase = network?.time(alpha) ?? alpha;
+    const age = machine.age - 1 + phase;
     // Rehearsal has its own clock. Only the ball clock can move the partner.
     if (training && previousPartner) {
       sampleFlight(track, age / SIMULATION_HZ, gaze.eyes);
       sampleFlight(track, (age - 4) / SIMULATION_HZ, gaze.head);
-      drawPartner?.(previousPartner, training.partner, alpha, training, age, gaze);
+      const blend = Math.min(1, Math.max(0, phase));
+      const poseAge = (network?.partnerAge ?? training.age) - 1 + blend;
+      drawPartner?.(previousPartner, training.partner, blend, training, poseAge, gaze);
     }
     const ready = loadTicks > 0 && age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
     const time = (training ? age : Math.max(0, age)) / SIMULATION_HZ;
@@ -244,6 +274,10 @@ export function createPractice(
   display(0);
   return {
     log,
+    setLink(factory) {
+      link = factory;
+      network = link();
+    },
     setStepListener(listener) {
       onStep = listener;
     },
@@ -301,6 +335,7 @@ export function createPractice(
       log.next();
       finishTicks = 0;
       finish.pause();
+      network = link?.();
       stride = new Stride();
       player = practicePlayer();
       hand = createRallyHand(player);

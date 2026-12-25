@@ -10,11 +10,26 @@
 
   import { ContactSounds } from "./audio/contacts";
   import { bindControls, type Capture, type Controls } from "./input/controls";
+  import LatencyPanel from "./LatencyPanel.svelte";
   import MatchHud from "./MatchHud.svelte";
   import type { Practice } from "./rendering/court/practice";
 
-  let { canvas, practice, rally, serve, score, cue, result, feed, playerX, playerZ, manual }: {
+  let {
+    canvas,
+    practice,
+    latency,
+    rally,
+    serve,
+    score,
+    cue,
+    result,
+    feed,
+    playerX,
+    playerZ,
+    manual,
+  }: {
     canvas: HTMLCanvasElement;
+    latency: boolean;
     practice: Practice;
     rally: boolean;
     serve: boolean;
@@ -194,6 +209,9 @@
   </svg>
 {/snippet}
 
+{#if latency}
+  <LatencyPanel {practice} {restart} playing={capture === "active"} hidden={settings} />
+{/if}
 {#if score && !settings}
   <MatchHud {score} {started} {result} {cue} {configure} active={capture === "active"} />
 {/if}
@@ -386,7 +404,7 @@
       </section>
     {:else if capture === "denied"}
       <p role="status">Mouse capture blocked. Click to retry.</p>
-    {:else if rally && !started}
+    {:else if rally && !started && !latency}
       <p class="guide">
         {#if score}
           Click to toss, then swipe forward. The orange dot marks the server.
