@@ -2,10 +2,12 @@ import {
   createGameState,
   createRallyHand,
   createTraining,
+  startMatch,
   stepTraining,
   stepTrainingHand,
   TABLE,
   TOSS_TICKS,
+  type Difficulty,
   type PaddlePose,
   type PartnerBody,
   type TickInput,
@@ -182,6 +184,47 @@ test.each([
     expect(match.returns).toBe(1);
   },
 );
+
+test.each(
+  ["Medium", "Hard"] as const,
+)("the %s partner gets the blade in front of a deep drive", async (difficulty: Difficulty) => {
+  const { draw, body } = await player();
+  const match = createTraining(undefined, 0, startMatch({ difficulty, first: "bot" }));
+  if (!match.service)
+    throw new Error("Missing match serve");
+  match.age = 240;
+  match.service.phase = "live";
+  match.bounced = true;
+  const seat = createGameState("singles").home.at(0);
+  if (!seat)
+    throw new Error("Missing player");
+  const hand = createRallyHand(seat);
+  const hits: string[] = [];
+  // Replay the incoming ball immediately before the fast central drive.
+  const feed = createTraining();
+  for (let i = 0; i < 170; i++) {
+    const from = hand.blade;
+    const to = stepTrainingHand(feed, hand, seat, { block: true }, shot(i, 0, 140));
+    stepTraining(feed, { from, to });
+  }
+  match.ball = feed.ball;
+  let previous = draw(match);
+  for (let tick = 170; tick < 290; tick++) {
+    const from = hand.blade;
+    const to = stepTrainingHand(match, hand, seat, { block: true }, shot(tick, 0, 140));
+    const before = match.partner;
+    for (const hit of stepTraining(match, { from, to }, body)) {
+      hits.push(hit.kind);
+      if (hit.kind === "paddle" && hit.outgoing.velocity.z > 0)
+        draw(match, before, 0.5);
+    }
+    const position = draw(match);
+    expect(position.distanceTo(previous)).toBeLessThan(0.08);
+    previous = position;
+  }
+  expect(hits).toEqual(["paddle", "table", "paddle", "table"]);
+  expect(match.outcome).toBeUndefined();
+});
 
 test.each([
   { power: 140, part: "torso", outcome: "Winner", count: 1 },

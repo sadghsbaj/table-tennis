@@ -6,11 +6,13 @@ import {
   createTraining,
   presentBall,
   SIMULATION_HZ,
+  startMatch,
   stepBallMachine,
   stepRallyHand,
   stepTraining,
   stepTrainingHand,
   type CourtContact,
+  type MatchOptions,
   type PaddlePose,
   type PartnerBody,
   type PlayerState,
@@ -36,7 +38,12 @@ export interface Practice {
   advance(timestamp: number): void;
   suspend(): void;
   setPaused(paused: boolean): void;
-  restart(controls?: RallyControls, alternate?: boolean, serve?: ServeMode): void;
+  restart(
+    controls?: RallyControls,
+    alternate?: boolean,
+    serve?: ServeMode,
+    match?: MatchOptions,
+  ): void;
   log: PracticeLog;
 }
 
@@ -70,6 +77,7 @@ export function createPractice(
   controls: RallyControls = { block: true },
   drawPartner?: DrawPartner,
   serve?: ServeMode,
+  match?: MatchOptions,
 ): Practice {
   const log = new PracticeLog();
   let alternate = false;
@@ -79,7 +87,7 @@ export function createPractice(
   let input: PracticeInput | undefined;
   let onImpact: ImpactListener | undefined;
   let hand = createRallyHand(player);
-  const training = drawPartner ? createTraining(serve) : undefined;
+  const training = drawPartner ? createTraining(serve, 0, match && startMatch(match)) : undefined;
   let current = readyBlade();
   let previous = current;
 
@@ -124,6 +132,8 @@ export function createPractice(
   }
 
   function step(endMs: number): void {
+    if (training?.match?.winner)
+      return;
     previousPartner = training?.partner;
     move(endMs);
     const feed = machine.feed;
@@ -138,6 +148,10 @@ export function createPractice(
     recordImpacts(hits, live);
     if (training?.age === 0 && !training.service)
       onImpact?.("feed", player.position.x);
+    updateLog(feed, outgoing);
+  }
+
+  function updateLog(feed: number, outgoing: boolean): void {
     if (training)
       log.result(training.outcome ?? (training.struck && training.bounced ? "In" : ""));
     if (feed !== machine.feed || outgoing && !machine.struck)
@@ -217,6 +231,8 @@ export function createPractice(
       input = source;
     },
     advance(timestamp) {
+      if (rehearsal && match)
+        return;
       if (rehearsal) {
         const alpha = rehearsal.advance(timestamp);
         displayPlayer(alpha);
@@ -232,14 +248,16 @@ export function createPractice(
       input?.reset();
     },
     setPaused(value) {
-      if (value)
+      if (value && !match)
         cancelStroke(hand);
       clock.pause();
       // Rehearse without consuming the fractional tick of the paused feed.
       rehearsal = value ? createFixedStepClock(move, skip) : undefined;
-      rememberPose();
+      if (!match)
+        rememberPose();
     },
-    restart(options = controls, vary = alternate, mode = serve) {
+    restart(options = controls, vary = alternate, mode = serve, next = match) {
+      match = next;
       serve = mode;
       input?.skipTo(performance.now());
       controls = options;
@@ -248,7 +266,11 @@ export function createPractice(
       player = practicePlayer();
       hand = createRallyHand(player);
       if (training)
-        Object.assign(training, createTraining(serve), { best: training.best });
+        Object.assign(
+          training,
+          createTraining(serve, 0, match && startMatch(match)),
+          { best: training.best },
+        );
       else
         Object.assign(machine, createBallMachine());
       current = readyBlade();

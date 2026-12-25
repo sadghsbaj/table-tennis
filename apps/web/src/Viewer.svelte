@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { Service } from "@table-tennis/game";
+  import type { Match, Service } from "@table-tennis/game";
 
   import FlightControls from "./FlightControls.svelte";
   import FpsOverlay from "./FpsOverlay.svelte";
@@ -16,15 +16,20 @@
   let { mode }: { mode: ViewMode } = $props();
   const character = $derived(mode === "character");
   const serve = $derived(mode === "serve");
-  const rally = $derived(mode === "rally" || serve);
+  const match = $derived(mode === "match");
+  const rally = $derived(mode === "rally" || serve || match);
+  let score = $state.raw<Match>();
   const machine = $derived(mode === "machine" || rally);
-  const title = $derived(
-    serve
-      ? "Serve"
-      : rally
-        ? "Rally"
-        : machine ? "Ball machine" : mode === "flight" ? "Ball flight" : "Table Tennis",
-  );
+  const titles = {
+    match: "Singles",
+    serve: "Serve",
+    rally: "Rally",
+    machine: "Ball machine",
+    flight: "Ball flight",
+    court: "Table Tennis",
+    character: "Table Tennis",
+  };
+  const title = $derived(titles[mode]);
   let feed = $state(1);
   let server = $state("");
   let cue = $state("");
@@ -81,6 +86,7 @@
         meter,
         mode,
         (next, hit, outcome, training) => {
+          score = training?.match;
           returns = training?.returns ?? 0;
           best = training?.best ?? 0;
           if (training?.service)
@@ -115,9 +121,11 @@
     hidden={!!message}
     aria-label={character
       ? "Player model"
-      : serve
-        ? "Serve practice"
-        : rally ? "Rally practice" : machine ? "Ball machine practice" : "Table tennis court"}
+      : match
+        ? "Singles match"
+        : serve
+          ? "Serve practice"
+          : rally ? "Rally practice" : machine ? "Ball machine practice" : "Table tennis court"}
   ></canvas>
   <header class={{ flight: mode === "flight", home: mode === "court" }}>
     <h1 class="glass" aria-label={title}>
@@ -129,15 +137,23 @@
       </svg>
       <span class="title">{title}</span>
     </h1>
-    {#if mode === "court" || mode === "machine" || serve}
-      <a class="glass practice" href="#rally" aria-label="Rally" title="Rally">
+    {#if mode === "court" || mode === "rally" || serve}
+      <a class="glass practice" href="#match" aria-label="Singles" title="Singles">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4h10v5c0 8-10 8-10 0zM7 6H3q0 6 5 6m9-6h4q0 6-5 6M12 15v4m-4 1h8" />
+        </svg>
+        <span>Singles</span>
+      </a>
+    {/if}
+    {#if mode === "court" || mode === "machine" || serve || match}
+      <a class="glass" href="#rally" aria-label="Rally" title="Rally">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 8h17l-4-4M21 16H4l4 4" />
         </svg>
         <span>Rally</span>
       </a>
     {/if}
-    {#if mode === "court" || mode === "rally"}
+    {#if mode === "court" || mode === "rally" || match}
       <a class="glass" href="#serve" aria-label="Serve" title="Serve">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="5" r="3" />
@@ -146,7 +162,7 @@
         <span>Serve</span>
       </a>
     {/if}
-    {#if mode === "court" || rally}
+    {#if mode === "court" || rally && !match}
       <a class="glass" href="#machine" aria-label="Ball machine" title="Ball machine">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 13h16v7H4zM3 8h18l-3 5H6zM7 5V4m5 1V3m5 2V4" />
@@ -233,6 +249,9 @@
         {canvas}
         practice={viewer.practice}
         {rally}
+        {score}
+        {cue}
+        {result}
         {serve}
         {feed}
         {playerX}
@@ -240,7 +259,7 @@
         {manual}
         {facing}
       />
-      {#if rally}
+      {#if rally && !match}
         <output class="glass score" aria-label="Rally score">
           <small class="count">{serve ? server : "Run " + String(feed).padStart(2, "0")}</small>
           {#if serve && cue}
@@ -268,7 +287,7 @@
             <strong class="result">{result}</strong>
           {/if}
         </output>
-      {:else if result}
+      {:else if result && !match}
         <output class="glass" aria-label="Last shot"><strong>Miss</strong>{result}</output>
       {/if}
     {/if}
@@ -374,7 +393,7 @@
     }
   }
 
-  @media (max-width: 68rem) {
+  @media (max-width: 78rem) {
     .home a:not(.practice) span {
       display: none;
     }
@@ -395,10 +414,13 @@
     }
   }
 
-  @media (max-width: 36rem) {
+  @media (max-width: 48rem) {
     .machine a span {
       display: none;
     }
+  }
+
+  @media (max-width: 36rem) {
     .home h1 {
       display: none;
     }
@@ -668,6 +690,12 @@
     }
     footer > span svg {
       display: none;
+    }
+  }
+
+  @media (max-width: 25rem) {
+    .home a.glass {
+      padding: 0 0.38rem;
     }
   }
 

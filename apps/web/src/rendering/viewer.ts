@@ -29,7 +29,7 @@ import { createPartner } from "./partner/partner";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
 
-export type ViewMode = "court" | "character" | "flight" | "machine" | "rally" | "serve";
+export type ViewMode = "court" | "character" | "flight" | "machine" | "rally" | "serve" | "match";
 
 export interface SceneViewer {
   flight?: FlightPreview;
@@ -59,7 +59,7 @@ function setupCamera(
   canvas: HTMLCanvasElement,
   mode: ViewMode,
 ): OrbitControls | undefined {
-  if (mode === "machine" || mode === "rally" || mode === "serve")
+  if (mode === "machine" || mode === "rally" || mode === "serve" || mode === "match")
     return;
   const orbit = new OrbitControls(camera, canvas);
   const character = mode === "character";
@@ -99,7 +99,7 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 }
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
-  if (mode === "machine" || mode === "rally" || mode === "serve") {
+  if (mode === "machine" || mode === "rally" || mode === "serve" || mode === "match") {
     // At full reach the rubber extends 0.37 units down per unit of depth.
     // Leave a little extra for the grip and a strip for the control bar.
     // Give the partner headroom while keeping the near grip above the HUD.
@@ -148,7 +148,7 @@ function rallyResult(training: Training, previous: string, miss: string): string
 function setupPractice(
   scene: Scene,
   onFeed: OnFeed,
-  mode: "machine" | "rally" | "serve",
+  mode: "machine" | "rally" | "serve" | "match",
   drawPlayer: DrawPlayer,
 ): Practice {
   const rally = mode !== "machine";
@@ -189,6 +189,9 @@ function setupPractice(
     { block: true },
     partner,
     mode === "serve" ? "alternate" : undefined,
+    mode === "match"
+      ? { difficulty: "Easy", first: Math.random() < 0.5 ? "player" : "bot" }
+      : undefined,
   );
 }
 
@@ -289,7 +292,7 @@ export function mountViewer(
       scene.add(new HemisphereLight(0xe5f2ff, 0xffdebc, 1.94));
       scene.add(createHall());
       scene.add(createTable());
-      if (mode === "machine" || mode === "rally" || mode === "serve")
+      if (mode === "machine" || mode === "rally" || mode === "serve" || mode === "match")
         practice = setupPractice(scene, onFeed, mode, (x, z, manual, facing) => {
           // Orbit with the shoulders around the ready hand. Looking down
           // separates the bounce from the rubber without chasing the mouse.

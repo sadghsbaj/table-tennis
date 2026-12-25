@@ -5,6 +5,22 @@ opens in an inspection view. Drag to orbit, scroll or pinch to zoom, and use
 **Reset** to return to the starting angle. The paddle and ball on the table
 are stationary props for scale.
 
+## Play singles
+
+Open **Singles** or go to `/#match`. Select **Easy**, **Medium** or **Hard**.
+The first server is drawn at random. Click the server name to change it
+before **Start match**. The orange dot marks the server. Click to toss and
+swipe forward, then play with the same controls as Rally.
+
+One game decides the match. Reach 11 with a two-point lead. Serve twice each
+until 10–10, then once each. A legal serve that clips the net is replayed.
+A net cord during play stays live if the ball lands in.
+
+**Space** or **Esc** pauses the game and releases the mouse. Click
+**Resume match** to continue. **Rematch** keeps the opponent and swaps
+first serve. **New match** returns to setup. See [singles rules and bot
+behavior](specs/plans/011-singles.md).
+
 ## Play a rally
 
 Open **Rally** or go to `/#rally` and click **Play rally**. Keep the

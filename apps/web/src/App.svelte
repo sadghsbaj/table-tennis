@@ -17,6 +17,7 @@
         scene === "flight" ||
         scene === "machine" ||
         scene === "rally" ||
+        scene === "match" ||
         scene === "serve"
         ? scene
         : "court"}

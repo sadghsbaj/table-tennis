@@ -1,16 +1,39 @@
 <script lang="ts">
-  import { FOOTWORK, type ServeMode } from "@table-tennis/game";
+  import {
+    FOOTWORK,
+    opposite,
+    type Match,
+    type MatchOptions,
+    type ServeMode,
+  } from "@table-tennis/game";
   import { onMount } from "svelte";
 
   import { ContactSounds } from "./audio/contacts";
   import { bindControls, type Capture, type Controls } from "./input/controls";
+  import MatchHud from "./MatchHud.svelte";
   import type { Practice } from "./rendering/court/practice";
 
-  let { canvas, practice, rally, serve, feed, playerX, playerZ, manual, facing }: {
+  let {
+    canvas,
+    practice,
+    rally,
+    serve,
+    score,
+    cue,
+    result,
+    feed,
+    playerX,
+    playerZ,
+    manual,
+    facing,
+  }: {
     canvas: HTMLCanvasElement;
     practice: Practice;
     rally: boolean;
     serve: boolean;
+    score: Match | undefined;
+    cue: string;
+    result: string;
     feed: number;
     playerX: number;
     playerZ: number;
@@ -36,12 +59,27 @@
   const right = $derived(facing < -0.02);
   let controls: Controls;
 
+  $effect(() => {
+    if (score?.winner && capture === "active")
+      controls.reset();
+  });
+
+  function configure(options: MatchOptions): void {
+    practice.restart({ block }, false, undefined, options);
+    practice.setPaused(true);
+    started = false;
+  }
+
   function activate(): void {
     if (controls.active)
       return;
+    if (score?.winner)
+      configure({ difficulty: score.difficulty, first: opposite(score.first) });
     settings = false;
     if (!muted)
       void sounds.start();
+    if (document.activeElement instanceof HTMLButtonElement)
+      document.activeElement.blur();
     controls.activate();
   }
 
@@ -69,6 +107,8 @@
   }
 
   function toggle(): void {
+    if (score)
+      return controls.reset();
     paused = !paused;
     practice.setPaused(paused);
   }
@@ -100,7 +140,7 @@
   function shortcut(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey || event.repeat)
       return;
-    if (event.code === "Space" && !settings) {
+    if (event.code === "Space" && !settings && !(event.target instanceof HTMLButtonElement)) {
       event.preventDefault();
       if (rally && capture !== "active")
         activate();
@@ -110,7 +150,7 @@
       settings = false;
     else if (event.code === "KeyM")
       toggleSound();
-    else if (event.code === "KeyR")
+    else if (event.code === "KeyR" && (!score || !controls.active))
       restart();
   }
 
@@ -164,6 +204,9 @@
   </svg>
 {/snippet}
 
+{#if score && !settings}
+  <MatchHud {score} {started} {result} {cue} {configure} active={capture === "active"} />
+{/if}
 <footer class={{ active: capture === "active" }}>
   {#if !rally}
     <span class="count">Ball {String(feed).padStart(2, "0")}</span>
@@ -218,9 +261,11 @@
         ? "Connecting…"
         : capture === "denied"
           ? "Retry mouse"
-          : serve
-            ? started ? "Resume practice" : "Practice serves"
-            : rally ? started ? "Resume rally" : "Play rally" : "Control paddle"}
+          : score
+            ? score.winner ? "Rematch" : started ? "Resume match" : "Start match"
+            : serve
+              ? started ? "Resume practice" : "Practice serves"
+              : rally ? started ? "Resume rally" : "Play rally" : "Control paddle"}
     </button>
     {#if !rally}
       <button
@@ -239,18 +284,20 @@
         {paused ? "Resume" : "Pause"}
       </button>
     {/if}
-    <button
-      class="reset"
-      aria-label="Restart"
-      aria-keyshortcuts="r"
-      title="Restart (R)"
-      onclick={restart}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
-      </svg>
-      <span>Restart</span>
-    </button>
+    {#if !score || started}
+      <button
+        class="reset"
+        aria-label="Restart"
+        aria-keyshortcuts="r"
+        title="Restart (R)"
+        onclick={restart}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
+        </svg>
+        <span>{score ? "New match" : "Restart"}</span>
+      </button>
+    {/if}
     <button
       class="sound"
       aria-label="Impact sounds"
@@ -333,6 +380,7 @@
           <input
             aria-label="Soft block"
             type="checkbox"
+            disabled={!!score && started}
             checked={block}
             onchange={() => {
               block = !block;
@@ -361,7 +409,9 @@
       <p role="status">Mouse capture blocked. Click to retry.</p>
     {:else if rally && !started}
       <p class="guide">
-        {#if serve}
+        {#if score}
+          Click to toss, then swipe forward. The orange dot marks the server.
+        {:else if serve}
           {serveMode === "bot"
             ? "Watch the toss and line up your return."
             : "Click to toss, then swipe forward. Aim diagonally for spin."}

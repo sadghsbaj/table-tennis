@@ -80,8 +80,9 @@ function openingMotion(training: Training, age: number, serve: AnimationAction):
   const { service, outcome } = training;
   const openingAt = service?.server === "bot" ? service.at : 0;
   const elapsed = (age - openingAt) / SIMULATION_HZ + (service?.server === "player" ? 1 : 0);
-  const nextBot = !service ||
-    serverFor(service.mode, service.turn + Number(outcome !== "Let")) === "bot";
+  const nextBot = training.match
+    ? training.match.server === "bot"
+    : !service || serverFor(service.mode, service.turn + Number(outcome !== "Let")) === "bot";
   const reset = outcome && nextBot ? smoothstep(age - training.restartAt, -55, -1) : 0;
   const opening = 1 - smoothstep(elapsed, 0.14, 0.59);
   const feed = Math.max(opening, reset);

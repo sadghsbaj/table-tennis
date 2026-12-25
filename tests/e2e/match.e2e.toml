@@ -1,0 +1,130 @@
+name = "Singles scores a full game, freezes on pause and swaps service for the rematch"
+viewport = "920x640"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "click"
+selector = "a[href='#match']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Singles match'][data-engine]"
+
+[[steps]]
+action = "click"
+selector = "section[aria-label='Singles menu'] div button:last-child"
+
+[[steps]]
+action = "eval"
+expr = """
+const first = document.querySelector("[aria-label='Change first server']");
+if (first.textContent.includes("Bot")) first.click();
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "section [aria-pressed=true]"
+text = "Hard"
+
+[[steps]]
+action = "screenshot"
+out = "match-setup.png"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output small"
+text = "Click to toss"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "section h2"
+text = "Paused"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer.active"
+
+[[steps]]
+action = "screenshot"
+out = "match-score.png"
+
+# Step frames within the clock cap. Leave the receiving lane and toss
+# without striking to exercise eleven real points including both servers.
+[[steps]]
+action = "eval"
+expr = """
+const raf = requestAnimationFrame.bind(window);
+const court = document.querySelector("canvas");
+let frame, time = performance.now() + 500;
+window.requestAnimationFrame = fn => raf(now => {
+  if (frame !== now && document.querySelector("footer.active")) {
+    frame = now;
+    window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD"}));
+    if (document.querySelector("output small")?.textContent.includes("Click to toss")) {
+      for (const type of ["mousedown","mouseup"])
+        court.dispatchEvent(new MouseEvent(type,{button:0}));
+    }
+    time += 96;
+  }
+  fn(time);
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "text"
+timeout_ms = 55000
+selector = "section h2"
+text = "Bot wins"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "section b"
+text = "0 – 11"
+
+[[steps]]
+action = "screenshot"
+out = "match-end.png"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output strong.serving"
+text = "0 Bot"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "output span"
+text = "Hard"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"
