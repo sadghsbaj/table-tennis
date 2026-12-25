@@ -587,3 +587,38 @@ test(
     }
   },
 );
+
+test("doubles keeps the same ball and contacts across frame rates and a pause", () => {
+  function run(frame: number): Practice {
+    const practice = createPractice(
+      () => undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { drawTeam: () => undefined },
+    );
+    const input = new InputBuffer();
+    practice.setInput({
+      step: (t) => input.consume(t),
+      skipTo: (t) => input.skipTo(t),
+      reset: () => input.clear(),
+    });
+    for (let time = 0; time <= 4500; time += frame)
+      practice.advance(time);
+    const before = structuredClone(practice.team);
+    practice.setPaused(true);
+    practice.advance(9500);
+    expect(practice.team).toEqual(before);
+    practice.setPaused(false);
+    for (let time = 10000; time <= 15000; time += frame)
+      practice.advance(time);
+    return practice;
+  }
+  const slow = run(50);
+  const fast = run(10);
+  expect(slow.team?.best).toBeGreaterThan(3);
+  expect(slow.team).toEqual(fast.team);
+});

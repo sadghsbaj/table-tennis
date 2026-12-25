@@ -18,7 +18,7 @@ export const READY: PaddlePose = {
   roll: -0.95,
 };
 
-interface Intercept {
+export interface Intercept {
   ball: BallState;
   ticks: number;
 }
@@ -29,6 +29,8 @@ export interface Counter {
   speed: Vector3;
   at: number;
   duration: number;
+  /** Optional lateral foot adjustment for shared court space. */
+  clearance?: number;
 }
 
 // The practice toss is a vertical arc ending exactly at the machine outlet.
@@ -80,10 +82,10 @@ function openingStroke(): Counter {
 
 const FEED = openingStroke();
 
-function contactCost({ x, y, z }: Vector3, floor: number): number {
+function contactCost({ x, y, z }: Vector3, floor: number, depth: number): number {
   if (Math.abs(x) > 0.96 || z > -0.68 || y < floor || y > 1.45)
     return Infinity;
-  return Math.abs(z + 1.4) + 2.8 * Math.abs(y - 1.02);
+  return Math.abs(z + depth) + 2.8 * Math.abs(y - 1.02);
 }
 
 function awayBounce(hit: CourtContact): boolean {
@@ -92,7 +94,7 @@ function awayBounce(hit: CourtContact): boolean {
 
 // Predict once, after the player strikes. Choose a comfortable contact just
 // beyond the end line, reaching over the deck for short balls.
-function intercept(live: BallState, floor: number): Intercept | undefined {
+export function intercept(live: BallState, floor: number, depth = 1.4): Intercept | undefined {
   const ball = cloneBall(live);
   let bounced = false;
   let best: Intercept | undefined;
@@ -105,9 +107,9 @@ function intercept(live: BallState, floor: number): Intercept | undefined {
       break;
     bounced ||= !!hit;
     const { y, z } = ball.position;
-    if (z < -1.75 || y < TABLE.height)
+    if (z < -Math.max(1.75, depth + 0.15) || y < TABLE.height)
       break;
-    const score = bounced ? contactCost(ball.position, floor) : Infinity;
+    const score = bounced ? contactCost(ball.position, floor, depth) : Infinity;
     if (score < cost) {
       cost = score;
       best = { ticks, ball: flightAt(ball, "air", TICK / 2) };
@@ -144,10 +146,27 @@ export function planCounter(
   const target = intercept(live, bot?.floor ?? 0.915);
   if (!target)
     return;
+  return counterFor(target, start, age, returns, run, -live.velocity.z, bot);
+}
+
+// All bots plan in the far player's frame. Aim in table coordinates and
+// express the swing relative to this actor's stance for the animation.
+export function counterFor(
+  target: Intercept,
+  start: PaddlePose,
+  age: number,
+  returns: number,
+  run: number,
+  incoming: number,
+  bot?: Bot,
+  doubles?: { origin: number; lane: number },
+): Counter | undefined {
   const { ball, ticks } = target;
   const { x, y, z } = ball.position;
-  const response = bot && readShot(bot, ball.position, -live.velocity.z, age, ticks, run, returns);
-  const lane = response?.lane ?? placement(returns, run, x);
+  const relative = doubles ? { ...ball.position, x: x - doubles.origin } : ball.position;
+  const response = bot && readShot(bot, relative, incoming, age, ticks, run, returns);
+  const aim = response?.lane ?? placement(returns, run, x);
+  const lane = doubles ? doubles.lane + aim * 0.34 : aim;
   const drive = response?.drive ?? 0;
   const pace = returns < OPENING.length ? 0 : Math.min(0.16, Math.abs(lane) - 0.13);
   // Close the face on a drive and add topspin to keep the faster ball on the table.
@@ -163,7 +182,7 @@ export function planCounter(
   );
   if (!hit || hit.normal.z < 0.65)
     return;
-  const contact = contactPose(ball.position, hit.normal);
+  const contact = contactPose(relative, hit.normal);
   if (response) {
     // Open the face and carry more speed through a rushed punch. Let the
     // real paddle sweep decide whether it lands, clips the rim or misses.

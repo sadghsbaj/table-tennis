@@ -1,0 +1,103 @@
+name = "Play four-seat Free Doubles with a shared difficulty"
+viewport = "1440x900"
+
+[[steps]]
+action = "goto"
+url = "/lab#doubles"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "[aria-label='Bot difficulty']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Bot difficulty'] button:nth-child(3)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('[aria-label=\"Bot difficulty\"] button[aria-pressed=true]')?.textContent.trim() === 'Hard'"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Bot difficulty'] button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "parseInt(document.querySelector('.fps')?.textContent) > 0"
+
+[[steps]]
+action = "screenshot"
+out = "team.png"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+# Software WebGL can stall for longer than the 100 ms input budget.
+# Use even simulation frames so mouse assistance can complete the block.
+[[steps]]
+action = "eval"
+expr = """
+const base = performance.now() + 1000;
+const raf = requestAnimationFrame.bind(window);
+let previous;
+let elapsed = 0;
+window.requestAnimationFrame = fn => raf(now => {
+  if (previous !== now) elapsed += 75;
+  previous = now;
+  fn(base + elapsed);
+});
+window.crossCourt = () => {
+  for (const [type, delay] of [["keydown", 1], ["keyup", 445]]) {
+    const key = new KeyboardEvent(type, {code: "KeyD"});
+    Object.defineProperty(key, "timeStamp", {value: base + elapsed + delay});
+    window.dispatchEvent(key);
+  }
+  return true;
+};
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('.score em')?.textContent) >= 3"
+timeout_ms = 20000
+
+[[steps]]
+action = "screenshot"
+out = "playing-team.png"
+
+[[steps]]
+action = "eval"
+expr = "window.crossCourt()"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.stance circle').cx.baseVal.value > 44"
+
+[[steps]]
+action = "screenshot"
+out = "team-cross.png"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer .restart"
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

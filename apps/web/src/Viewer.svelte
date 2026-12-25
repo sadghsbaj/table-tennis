@@ -18,13 +18,14 @@
   const character = $derived(mode === "character");
   const serve = $derived(mode === "serve");
   const match = $derived(mode === "match");
-  const rally = $derived(mode === "rally" || serve || match);
+  const rally = $derived(mode === "rally" || mode === "doubles" || serve || match);
   let score = $state.raw<Match>();
-  const doubles = $derived(mode === "doubles");
-  const machine = $derived(mode === "machine" || doubles || rally);
+  const pairDrill = $derived(mode === "pair");
+  const machine = $derived(mode === "machine" || pairDrill || rally);
   const titles = {
     match: "Singles",
     doubles: "Free Doubles",
+    pair: "Pair drill",
     serve: "Serve",
     rally: "Rally",
     machine: "Ball machine",
@@ -87,10 +88,10 @@
         canvas,
         meter,
         mode,
-        (next, hit, outcome, training) => {
+        (next, hit, outcome, training, team) => {
           score = training?.match;
-          returns = training?.returns ?? 0;
-          best = training?.best ?? 0;
+          returns = team?.returns ?? training?.returns ?? 0;
+          best = team?.best ?? training?.best ?? 0;
           if (training?.service)
             showServe(training.service);
           feed = next;
@@ -146,7 +147,15 @@
         <span>Singles</span>
       </a>
     {/if}
-    {#if mode === "court" || mode === "machine" || match}
+    {#if mode === "doubles"}
+      <a class="glass" href="#pair" aria-label="Pair drill">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 13h16v7H4zM3 8h18l-3 5H6zM7 5V4m5 1V3m5 2V4" />
+        </svg>
+        <span>Pair drill</span>
+      </a>
+    {/if}
+    {#if mode === "court" || mode === "machine" || match || pairDrill}
       <a class="glass" href="#doubles" aria-label="Free Doubles" title="Free Doubles">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="9" cy="8" r="4" />
@@ -155,7 +164,7 @@
         <span>Doubles</span>
       </a>
     {/if}
-    {#if mode === "court" || mode === "machine" || serve || match || latency || doubles}
+    {#if mode === "court" || mode === "machine" || serve || match || latency || pairDrill}
       <a class="glass" href="#rally" aria-label="Rally" title="Rally">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 8h17l-4-4M21 16H4l4 4" />
@@ -172,7 +181,7 @@
         <span>Serve</span>
       </a>
     {/if}
-    {#if mode === "court" || doubles || rally && !match}
+    {#if mode === "court" || pairDrill || rally && !match && mode !== "doubles"}
       <a class="glass" href="#machine" aria-label="Ball machine" title="Ball machine">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 13h16v7H4zM3 8h18l-3 5H6zM7 5V4m5 1V3m5 2V4" />
@@ -270,7 +279,7 @@
         {canvas}
         {latency}
         practice={viewer.practice}
-        rally={rally || doubles}
+        rally={rally || pairDrill}
         {score}
         {cue}
         {result}
@@ -280,7 +289,7 @@
         {playerZ}
         {manual}
       />
-      {#if doubles}
+      {#if pairDrill}
         <output class="glass" aria-label="Team return">
           Ball {String(feed).padStart(2, "0")}
           {#if shot}

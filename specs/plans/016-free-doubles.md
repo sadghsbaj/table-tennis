@@ -29,7 +29,7 @@ of its controls. Extend the single-sweep collision query to compare both
 paddles before applying one impulse. Break exact ties by stable seat ID.
 Record tick, contact time within the tick and hitter.
 
-Expose repeatable left, middle and right feeds at `/lab#doubles`. Pair the
+Expose repeatable left, middle and right feeds at `/lab#pair`. Pair the
 player with a scripted teammate paddle. Test a deliberate miss followed by
 a save, two consecutive returns by one player and simultaneous swings in
 both array orders. Require one impulse and one sound per contact.
@@ -37,7 +37,7 @@ Replay existing singles shots unchanged.
 
 ### 7.2.2 A partner who leaves room
 
-The blue paddle at `/lab#doubles` uses the incoming flight and the other
+The blue paddle at `/lab#pair` uses the incoming flight and the other
 player's pose. After 16 ticks it predicts the bounce on a copy of the ball.
 It checks the player's foot and wrist movement up to 30 times per second,
 excluding automatic reach assistance. Both paddles stay eligible throughout
@@ -58,16 +58,32 @@ Count who touched the ball separately from whether the return landed.
 
 ### 7.2.3 Four seats in the hall
 
-Add the opposing pair and play continuous rallies. Rotate inputs and poses
-between player space and the shared world at each end. Give every seat the
-same collision geometry regardless of camera or model availability. Derive
-body volumes from simulation poses so a headless server can reproduce them.
-Compare them with the current animated [body contacts](009-animated-partner.md).
+Play at `/lab#doubles` from the home left seat. The opponents alternate
+opening feeds and the rally restarts after a miss. The counter records
+legal returns and the session best. Choose one difficulty for all three
+bots. The [pair drill](../../tests/e2e/doubles.e2e.toml) stays at `/lab#pair`.
 
-Show three independent characters and the local paddle. Bots yield space.
-Try fading only the teammate obscuring the ball or camera. Keep their paddle
-visible and collisions active. Test from all four seats, including crossed
-lanes and a partner close to the camera. Measure frame times against singles.
+- The [simulation](../../packages/game/src/team-rally.ts) plans strokes in
+  the far player's frame. It rotates position, velocity, spin and the
+  paddle back into court space for the home partner. All bots share the
+  singles shot planner. Each has a separate recovery and pressure history.
+- The far pair compares lateral travel and recovery. The supporting player
+  makes space for the swing. The near partner reads the human's intent,
+  can withdraw an early backswing and can cover a deeper centre ball.
+  The earliest legal paddle contact decides the return.
+- Body contacts use swept capsules driven by simulation poses on all
+  four seats. These approximate the animated body, including when a
+  character is hidden or still loading. The near body fades to clear
+  the camera and ball. Its paddle stays visible.
+- [Simulation tests](../../packages/game/src/team-rally.test.ts) cover
+  all four hitters, body stops, crossing, replay and attack speed.
+  [Rig tests](../../apps/web/src/rendering/partner/actor.test.ts) check
+  the actual grip at contact. [Browser coverage](../../tests/e2e/team.e2e.toml)
+  includes difficulty selection, movement, a live rally and pause.
+
+Review the near player's spacing during fast crosses and the fit of the
+body volumes in stretched poses. Only the local home view is playable.
+Check the other seat perspectives when controls can be assigned per seat.
 
 ### 7.2.4 Local match
 

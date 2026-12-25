@@ -1,4 +1,12 @@
 export {
+  createTeamRally,
+  stepTeamRally,
+  teamHand,
+  type TeamRally,
+  type TeamActor,
+} from "./team-rally";
+export { counterMotion, LEAD, TRAIL, RECOVERY, READY_X, READY_Z, type Stroke } from "./stroke";
+export {
   createDoublesDrill,
   stepDoublesDrill,
   feedLane,

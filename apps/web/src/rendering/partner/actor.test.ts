@@ -1,11 +1,15 @@
 import {
   createGameState,
   createRallyHand,
+  createTeamRally,
   createTraining,
+  SIMULATION_HZ,
   startMatch,
+  stepTeamRally,
   stepTraining,
   stepTrainingHand,
   TABLE,
+  teamHand,
   TOSS_TICKS,
   type Difficulty,
   type PaddlePose,
@@ -23,6 +27,7 @@ import { createActor } from "./actor";
 import { createBody } from "./body";
 import { joint } from "./limb";
 import rigUrl from "./partner.glb?url&inline";
+import { teamAnimation, teammateVisibility } from "./team";
 
 // Load the shipped rig, clip channels and bind transforms. Only image
 // decoding needs a browser and is covered by the WebGL scenario.
@@ -367,4 +372,64 @@ test("the partner looks down at the next feed before the ball resets", async () 
   stepTraining(state);
   draw(state);
   expect(before.angleTo(head.getWorldDirection(new Vector3()))).toBeLessThan(0.02);
+});
+
+test("all three doubles grips meet the simulated ball at sub-tick contact", async () => {
+  const team = createTeamRally();
+  const rigs = new Map([
+    ["away:1", await player()],
+    ["away:2", await player()],
+    ["home:2", await player()],
+  ]);
+  const view = createTraining();
+  const seen = new Set<string>();
+  for (let t = 0; t < 3600 && seen.size < 3; t++) {
+    const from = team.pair.local.hand.blade;
+    const to = teamHand(
+      team,
+      { block: true },
+      {
+        movement: { right: 0, forward: 0 },
+        paddle: { right: 0, forward: 0 },
+        primary: { pressed: false, released: false, held: false },
+      },
+    );
+    const hit = stepTeamRally(team, { from, to }).find((event) => event.kind === "paddle");
+    if (hit?.kind !== "paddle" || !hit.seat || hit.offset > 0.1 || hit.seat === "home:1")
+      continue;
+    const actor = [team.left, team.right, team.mate].find((slot) => slot.id === hit.seat);
+    const rig = rigs.get(hit.seat);
+    if (!actor || !rig)
+      throw new Error("Missing doubles rig");
+    teamAnimation(view, actor, team);
+    const alpha = hit.time * SIMULATION_HZ;
+    const blade = rig.draw(view, actor.previous, alpha);
+    if (actor.home)
+      blade.applyAxisAngle(new Vector3(0, 1, 0), Math.PI);
+    blade.x += actor.lastOrigin + alpha * (actor.origin - actor.lastOrigin);
+    blade.z += actor.lastRetreat + alpha * (actor.retreat - actor.lastRetreat);
+    expect(blade.distanceTo(hit.incoming.position)).toBeLessThan(0.035);
+    const pelvis = joint(rig.scene, "pelvis").getWorldPosition(new Vector3());
+    const sign = actor.home ? -1 : 1;
+    const dx = actor.origin + pelvis.x * sign - actor.pose.x;
+    const dz = actor.retreat + pelvis.z * sign - actor.pose.z;
+    expect(Math.hypot(dx, dz)).toBeLessThan(0.158);
+    seen.add(actor.id);
+  }
+  expect(seen.size).toBe(3);
+});
+
+test("the near player yields the camera and the sightline to the ball", () => {
+  const team = createTeamRally();
+  const x = team.localPose.x;
+  const ball = new Vector3(x, 1, 0);
+  expect(teammateVisibility(team, ball)).toBe(1);
+  team.mate.pose.x = x + 0.35;
+  const partial = teammateVisibility(team, ball);
+  expect(partial).toBeGreaterThan(0);
+  expect(partial).toBeLessThan(1);
+  ball.x = 0.53;
+  expect(teammateVisibility(team, ball)).toBe(0);
+  team.mate.pose.x = x;
+  expect(teammateVisibility(team, ball)).toBe(0);
 });

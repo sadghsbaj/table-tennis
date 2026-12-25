@@ -1,4 +1,10 @@
-import { FOOTWORK, SIMULATION_HZ, type PlayerState, type Training } from "@table-tennis/game";
+import {
+  FOOTWORK,
+  SIMULATION_HZ,
+  type PlayerState,
+  type TeamRally,
+  type Training,
+} from "@table-tennis/game";
 
 import { counterMotion, LEAD, READY_X, RECOVERY, TRAIL } from "../partner/motion";
 
@@ -13,7 +19,10 @@ export type StepListener = (event: Footfall) => void;
 
 // Cross the same ankle planting times used by footTarget, once per tick.
 // The trailing shoe carries less weight. A long lunge brakes on the lead foot.
-export function partnerStep(training: Training, listenerX: number): Footfall | undefined {
+export function partnerStep(
+  training: Pick<Training, "counter" | "age">,
+  listenerX: number,
+): Footfall | undefined {
   const { counter, age } = training;
   if (!counter)
     return;
@@ -58,11 +67,29 @@ export class Stride {
 
   // Share one quiet interval across both players, including between points.
   // Keep the underlying shoe plant audible even when the squeak is suppressed.
-  update(player: PlayerState, training: Training | undefined, emit: StepListener): void {
+  update(
+    player: PlayerState,
+    training: Training | undefined,
+    emit: StepListener,
+    team?: TeamRally,
+  ): void {
     this.squeakCooldown--;
     this.play(this.step(player), emit);
     if (training)
       this.play(partnerStep(training, player.position.x), emit);
+    if (team)
+      for (const actor of [team.mate, team.left, team.right]) {
+        if (actor.withdrawing)
+          continue;
+        const step = partnerStep({ counter: actor.counter, age: team.age }, 0);
+        if (!step)
+          continue;
+        step.offset = actor.origin + (actor.home ? -step.offset : step.offset) - player.position.x;
+        step.away = !actor.home;
+        step.effort *= 0.65;
+        step.skid = 0;
+        this.play(step, emit);
+      }
   }
 
   private play(step: Footfall | undefined, emit: StepListener): void {

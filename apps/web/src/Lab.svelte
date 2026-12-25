@@ -20,6 +20,7 @@
           scene === "flight" ||
           scene === "machine" ||
           scene === "doubles" ||
+          scene === "pair" ||
           scene === "rally" ||
           scene === "match" ||
           scene === "serve"

@@ -7,7 +7,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { CourtContact, Training } from "@table-tennis/game";
+import type { CourtContact, TeamRally, Training } from "@table-tennis/game";
 
 import type { FrameMeter } from "../frame-rate";
 
@@ -25,10 +25,11 @@ import { returnResult } from "./court/shots";
 import { createTable } from "./court/table";
 import { createEnvironment, type Environment, type Weather } from "./court/weather";
 import { createPartner } from "./partner/partner";
+import { createTeamView } from "./partner/team";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
 
-type PracticeMode = "machine" | "doubles" | "rally" | "serve" | "match";
+type PracticeMode = "machine" | "pair" | "doubles" | "rally" | "serve" | "match";
 export type ViewMode = "court" | "character" | "flight" | PracticeMode;
 
 function isPractice(mode: ViewMode): mode is PracticeMode {
@@ -110,7 +111,7 @@ function framing(camera: PerspectiveCamera, width: number, height: number, mode:
     // At full reach the rubber extends 0.37 units down per unit of depth.
     // Leave a little extra for the grip and a strip for the control bar.
     // Give the partner headroom while keeping the near grip above the HUD.
-    const lift = mode !== "machine" && mode !== "doubles" ? 20 - 0.037 * height : 20;
+    const lift = mode !== "machine" && mode !== "pair" ? 20 - 0.037 * height : 20;
     const controls = 62;
     camera.setViewOffset(width, height, 0, lift, width, height);
     const available = Math.max(0.5, 1 - 2 * (controls - lift) / height);
@@ -132,6 +133,7 @@ type OnFeed = (
   last: PracticeHit | undefined,
   result: string,
   training?: Training,
+  team?: TeamRally,
 ) => void;
 
 function practiceHit(contacts: readonly CourtContact[], time: number): PracticeHit | undefined {
@@ -152,34 +154,50 @@ function rallyResult(training: Training, previous: string, miss: string): string
   return training.outcome === "Miss" && miss ? miss : training.outcome ?? "";
 }
 
+function teamResult(game: TeamRally): string {
+  return game.outcome ?? "";
+}
+
 function setupPractice(
   scene: Scene,
   onFeed: OnFeed,
   mode: PracticeMode,
   drawPlayer: DrawPlayer,
 ): Practice {
-  const rally = mode !== "machine" && mode !== "doubles";
-  const signal = rally ? undefined : createLauncher(scene);
+  const launcher = mode === "machine" || mode === "pair";
+  const signal = launcher ? createLauncher(scene) : undefined;
   const showBall = createCourtBall(scene);
   const showNet = createNetMotion(scene);
-  const partner = rally ? createPartner(scene) : undefined;
+  const partner = launcher || mode === "doubles" ? undefined : createPartner(scene);
+  const paired = mode === "pair";
   let currentFeed = 0;
   let last: PracticeHit | undefined;
   let result = "";
-  const draw: Parameters<typeof createPractice>[0] = (path, time, ready, feed, log, training) => {
+  const draw: Parameters<typeof createPractice>[0] = (
+    path,
+    time,
+    ready,
+    feed,
+    log,
+    training,
+    game,
+  ) => {
     signal?.(ready);
     const position = showBall(path, time);
     showNet(path, time);
+    if (game) {
+      onFeed(feed, undefined, teamResult(game), undefined, game);
+      return;
+    }
     if (training) {
       result = rallyResult(training, result, log.miss);
       onFeed(feed, undefined, result, training);
       return;
     }
     const contact = practiceHit(path.contacts, time);
-    const team = mode === "doubles";
-    const hit = team || log.tracking ? contact : undefined;
-    const miss = team ? teamMiss(position.y) : log.miss;
-    const retain = !team && feed > 1 && !miss;
+    const hit = paired || log.tracking ? contact : undefined;
+    const miss = paired ? teamMiss(position.y) : log.miss;
+    const retain = !paired && feed > 1 && !miss;
     const next = hit ?? (retain ? last : undefined);
     const label = hit ? returnResult(path.contacts, hit, time, position) : retain ? result : miss;
     log.result(hit ? label : miss);
@@ -200,7 +218,9 @@ function setupPractice(
     mode === "match"
       ? { difficulty: "Easy", first: Math.random() < 0.5 ? "player" : "bot" }
       : undefined,
-    mode === "doubles" ? createPracticePaddle(scene, true) : undefined,
+    mode === "doubles"
+      ? { drawTeam: createTeamView(scene) }
+      : mode === "pair" ? createPracticePaddle(scene, true) : undefined,
   );
 }
 

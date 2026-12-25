@@ -3,6 +3,7 @@
     feedLane,
     FOOTWORK,
     opposite,
+    type Difficulty,
     type FeedPattern,
     type Match,
     type MatchOptions,
@@ -56,6 +57,16 @@
   let block = $state(true);
   let serveMode = $state<ServeMode>("alternate");
   let alternate = $state(false);
+  const levels: Difficulty[] = ["Easy", "Medium", "Hard"];
+  let level = $state<Difficulty>("Medium");
+
+  function selectLevel(next: Difficulty): void {
+    if (!practice.team || level === next)
+      return;
+    level = next;
+    practice.team.difficulty = next;
+    restart();
+  }
   const patterns: FeedPattern[] = ["Left", "Middle", "Right", "Mix"];
   let pattern = $state<FeedPattern>("Mix");
 
@@ -229,6 +240,13 @@
 {#if latency}
   <LatencyPanel {practice} {restart} playing={capture === "active"} hidden={settings} />
 {/if}
+{#if practice.team && capture !== "active" && !settings}
+  <div class="lanes" role="group" aria-label="Bot difficulty">
+    {#each levels as option (option)}
+      <button onclick={() => selectLevel(option)} aria-pressed={option === level}>{option}</button>
+    {/each}
+  </div>
+{/if}
 {#if practice.doubles && capture !== "active" && !settings}
   <div class="lanes" role="group" aria-label="Feed pattern">
     {#each patterns as option, i (option)}
@@ -291,7 +309,7 @@
             ? score.winner ? "Rematch" : started ? "Resume match" : "Start match"
             : serve
               ? started ? "Resume practice" : "Practice serves"
-              : practice.doubles
+              : practice.doubles || practice.team
                 ? started ? "Resume doubles" : "Play doubles"
                 : rally ? started ? "Resume rally" : "Play rally" : "Control paddle"}
     </button>
@@ -436,7 +454,9 @@
       <p role="status">Mouse capture blocked. Click to retry.</p>
     {:else if rally && !started && !latency}
       <p class="guide">
-        {#if practice.doubles}
+        {#if practice.team}
+          You start left. Blue is your partner. Either of you can take the next ball.
+        {:else if practice.doubles}
           You start left. Blue covers open space. Cross the middle to swap sides.
         {:else if score}
           Click to toss, then swipe forward. The orange dot marks the server.
@@ -492,6 +512,10 @@
     font-size: 0.86rem;
     font-weight: 650;
     backdrop-filter: blur(18px);
+  }
+
+  .lanes[aria-label="Bot difficulty"] {
+    top: 9.1rem;
   }
 
   .lanes button {

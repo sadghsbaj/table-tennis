@@ -9,27 +9,36 @@ import type { PaddleSweep, SeatId, SeatSweep } from "./paddle-contact";
 type FeedLane = "Left" | "Middle" | "Right";
 export type FeedPattern = FeedLane | "Mix";
 
-export interface DoublesDrill extends BallMachine {
+export interface HomePair {
   local: Seat;
   mate: Seat;
   bot: Teammate;
+}
+
+export interface DoublesDrill extends BallMachine, HomePair {
   pattern: FeedPattern;
   tick: number;
   phase: TeamReceive["phase"];
   lastHit: { tick: number; time: number; seat: SeatId; feed: number } | undefined;
 }
 
-export function createDoublesDrill(pattern: FeedPattern = "Mix"): DoublesDrill {
+export function createHomePair(): HomePair {
   const [left, right] = createGameState("doubles").home;
   if (!left || !right)
     throw new Error("Missing doubles players");
   // Stagger the blades so a missed centre ball can reach the covering player.
   right.position.z += 0.17;
   return {
-    ...createBallMachine(),
     local: { id: "home:1", player: left, hand: createRallyHand(left) },
     bot: createTeammate(1),
     mate: { id: "home:2", player: right, hand: createRallyHand(right) },
+  };
+}
+
+export function createDoublesDrill(pattern: FeedPattern = "Mix"): DoublesDrill {
+  return {
+    ...createBallMachine(),
+    ...createHomePair(),
     pattern,
     tick: 0,
     phase: "waiting",

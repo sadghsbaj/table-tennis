@@ -2,7 +2,7 @@
 
 Play at `/` in a desktop browser with WebGL 2. Choose **Singleplayer** for
 a game to 11 or **Training** for the ball machine, rallies and serves.
-Doubles, multiplayer and invitations are unavailable.
+Free Doubles is available in the lab. Online play and invitations are still disabled.
 
 - Move with **WASD** or the arrow keys. Swipe the mouse to strike.
   Right-click to switch to manual flipping. Turn **Auto flip paddle** back
@@ -32,8 +32,20 @@ Ball physics stay the same.
 ## Try Free Doubles
 
 Open **Doubles** at `/lab#doubles` and choose **Play doubles**. You start
-on the left. The blue partner reads the incoming ball and your movement.
-Step across the middle and stay there to swap sides between feeds.
+on the left. Your teammate wears blue and the opposing pair wears orange.
+Either teammate can take consecutive returns. Cross the middle and hold
+your new side to let your partner adjust between shots.
+
+- **Easy**, **Medium** (default) and **Hard** apply to all three bots.
+  Changing difficulty starts a new session.
+- Use the singles controls. Try blocking a fast drive, then step aside and
+  let your partner attack the next ball. Their body fades when it obscures
+  play. The blue paddle stays visible and collisions stay active.
+- **Space** pauses. The counter tracks legal returns and your best rally.
+  The two opponents alternate opening feeds after a miss. Scored doubles
+  and the full service rotation are planned for the next step.
+
+Choose **Pair drill** at `/lab#pair` for repeatable ball-machine practice.
 
 - **1**, **2** and **3** repeat left, middle and right feeds. **4** cycles
   through all three. Changing the pattern resets both players.
@@ -44,8 +56,7 @@ Step across the middle and stay there to swap sides between feeds.
 - The top left shows who made contact and where the return landed. The
   practice JSON records the hitter, feed, tick and seconds into that tick.
 
-This [first drill](specs/plans/016-free-doubles.md) tests shared returns
-against the ball machine. Team matches and online play come later.
+See the [Free Doubles plan](specs/plans/016-free-doubles.md) for the team rules and tests.
 
 ## Simulate latency
 

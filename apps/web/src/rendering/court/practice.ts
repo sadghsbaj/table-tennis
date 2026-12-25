@@ -4,6 +4,7 @@ import {
   createDoublesDrill,
   createGameState,
   createRallyHand,
+  createTeamRally,
   createTraining,
   presentBall,
   SIMULATION_HZ,
@@ -11,8 +12,10 @@ import {
   stepBallMachine,
   stepDoublesDrill,
   stepRallyHand,
+  stepTeamRally,
   stepTraining,
   stepTrainingHand,
+  teamHand,
   type CourtContact,
   type DoublesDrill,
   type LatencyRally,
@@ -22,12 +25,14 @@ import {
   type PlayerState,
   type RallyControls,
   type ServeMode,
+  type TeamRally,
   type Training,
 } from "@table-tennis/game";
 import { Vector3 } from "three";
 
 import { createFixedStepClock } from "../../fixed-step";
 import type { Controls } from "../../input/controls";
+import type { DrawTeam } from "../partner/team";
 
 import { PracticeLog } from "./practice-log";
 import { Stride, type StepListener } from "./steps";
@@ -55,6 +60,7 @@ export interface Practice {
   ): void;
   log: PracticeLog;
   doubles?: DoublesDrill;
+  team?: TeamRally;
 }
 
 type Draw = (
@@ -64,6 +70,7 @@ type Draw = (
   feed: number,
   log: PracticeLog,
   training?: Training,
+  team?: TeamRally,
 ) => void;
 
 export type DrawPlayer = (x: number, z: number, manual: boolean) => void;
@@ -93,29 +100,33 @@ export function createPractice(
   drawPartner?: DrawPartner,
   serve?: ServeMode,
   match?: MatchOptions,
-  drawMate?: DrawPaddle,
+  extra?: DrawPaddle | { drawTeam: DrawTeam },
 ): Practice {
   const log = new PracticeLog();
   let alternate = false;
   let link: (() => LatencyRally) | undefined;
   let network: LatencyRally | undefined;
+  const drawMate = typeof extra === "function" ? extra : undefined;
+  const drawTeam = typeof extra === "object" ? extra.drawTeam : undefined;
+  const team = drawTeam ? createTeamRally() : undefined;
   const doubles = drawMate ? createDoublesDrill() : undefined;
   let previousMate = doubles?.mate.hand.blade;
-  let player = doubles?.local.player ?? practicePlayer();
+  let player = team?.pair.local.player ?? doubles?.local.player ?? practicePlayer();
   const previousFeet = { ...player.position };
   let input: PracticeInput | undefined;
   let stride = new Stride();
   let mateStride = doubles ? new Stride() : undefined;
   let onStep: StepListener | undefined;
   let onImpact: ImpactListener | undefined;
-  let hand = doubles?.local.hand ?? createRallyHand(player);
+  let hand = team?.pair.local.hand ?? doubles?.local.hand ?? createRallyHand(player);
   const training = drawPartner ? createTraining(serve, 0, match && startMatch(match)) : undefined;
   let current = readyBlade();
   let previous = current;
 
   const gaze = { eyes: new Vector3(), head: new Vector3() };
   let previousPartner = training?.partner;
-  const machine = training ?? doubles ?? createBallMachine();
+  const continuous = !!(training || team);
+  const machine = training ?? team ?? doubles ?? createBallMachine();
   const loadTicks = -machine.age;
   let track = recordFlight(machine.ball, machine.age / SIMULATION_HZ);
   let clock = createFixedStepClock(step, skip);
@@ -146,6 +157,10 @@ export function createPractice(
     if (rehearsal && training?.service && training.service.phase !== "live")
       return;
     log.sample(machine, player, hand, controls, alternate, !!rehearsal, sample);
+    if (team && !rehearsal) {
+      current = teamHand(team, controls, sample);
+      return;
+    }
     if (training && !rehearsal) {
       current = stepTrainingHand(network?.local ?? training, hand, player, controls, sample);
       return;
@@ -175,6 +190,8 @@ export function createPractice(
         onImpact?.(hit, player.position.x);
       return;
     }
+    if (team)
+      return advanceBall(() => stepTeamRally(team, sweep));
     previousMate = doubles?.mate.hand.blade;
     advanceBall(
       () =>
@@ -188,13 +205,13 @@ export function createPractice(
     previousPartner = training?.partner;
     const feed = machine.feed;
     const outgoing = machine.struck;
-    const live = !training?.outcome;
+    const live = !training?.outcome && !team?.outcome;
     const hits = simulate();
     if (feed !== machine.feed)
       beginFlight();
     recordImpacts(hits, live);
     if (onStep)
-      stride.update(player, training, onStep);
+      stride.update(player, training, onStep, team);
     if (onStep && doubles && mateStride) {
       const mate = doubles.mate.player;
       mateStride.update(
@@ -209,7 +226,7 @@ export function createPractice(
           }),
       );
     }
-    if (training?.age === 0 && !training.service)
+    if (team?.age === 0 || training?.age === 0 && !training.service)
       onImpact?.("feed", player.position.x);
     updateLog(feed, outgoing);
   }
@@ -236,10 +253,10 @@ export function createPractice(
       // and the partner's paddle meet on the same interpolated frame.
       const before = track.last;
       track = recordFlight(machine.ball);
-      if (training)
+      if (continuous)
         track.samples.unshift(before);
     }
-    if (machine.age <= 0 && !training)
+    if (machine.age <= 0 && !continuous)
       return;
     const end = machine.age / SIMULATION_HZ;
     // Emit each impact once from the simulation, independent of how many
@@ -252,7 +269,7 @@ export function createPractice(
         onImpact?.(hit, player.position.x);
     }
     track.record(machine.ball, end);
-    if (training)
+    if (continuous)
       trimHistory();
   }
 
@@ -286,6 +303,11 @@ export function createPractice(
     const phase = network?.time(alpha) ?? alpha;
     const age = machine.age - 1 + phase;
     // Rehearsal has its own clock. Only the ball clock can move the partner.
+    if (team && drawTeam) {
+      sampleFlight(track, age / SIMULATION_HZ, gaze.eyes);
+      sampleFlight(track, (age - 4) / SIMULATION_HZ, gaze.head);
+      drawTeam(team, age, phase, gaze);
+    }
     if (training && previousPartner) {
       sampleFlight(track, age / SIMULATION_HZ, gaze.eyes);
       sampleFlight(track, (age - 4) / SIMULATION_HZ, gaze.head);
@@ -298,14 +320,15 @@ export function createPractice(
         drawPartner?.(previousPartner, training.partner, blend, training, poseAge, gaze);
     }
     const ready = loadTicks > 0 && age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
-    const time = (training ? age : Math.max(0, age)) / SIMULATION_HZ;
-    draw(track, time, ready, machine.feed, log, training);
+    const time = (continuous ? age : Math.max(0, age)) / SIMULATION_HZ;
+    draw(track, time, ready, machine.feed, log, training, team);
   }
 
   display(0);
   return {
     log,
     doubles,
+    team,
     setLink(factory) {
       link = factory;
       network = link();
@@ -348,7 +371,7 @@ export function createPractice(
     setAutomatic(automatic) {
       hand.paddle.manual = !automatic;
     },
-    setPaused(value, rehearse = !match) {
+    setPaused(value, rehearse = !match && !team) {
       frozen = value && !rehearse;
       if (value && rehearse)
         cancelStroke(hand);
@@ -369,20 +392,22 @@ export function createPractice(
       finish.pause();
       network = link?.();
       stride = new Stride();
+      if (team)
+        Object.assign(team, createTeamRally(team.difficulty));
       if (doubles) {
         Object.assign(doubles, createDoublesDrill(doubles.pattern));
         mateStride = new Stride();
         previousMate = doubles.mate.hand.blade;
       }
-      player = doubles?.local.player ?? practicePlayer();
-      hand = doubles?.local.hand ?? createRallyHand(player);
+      player = team?.pair.local.player ?? doubles?.local.player ?? practicePlayer();
+      hand = team?.pair.local.hand ?? doubles?.local.hand ?? createRallyHand(player);
       if (training)
         Object.assign(
           training,
           createTraining(serve, 0, match && startMatch(match)),
           { best: training.best },
         );
-      else if (!doubles)
+      else if (!doubles && !team)
         Object.assign(machine, createBallMachine());
       current = readyBlade();
       beginFlight();
