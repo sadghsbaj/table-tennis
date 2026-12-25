@@ -1,7 +1,7 @@
-# 014 · Menu preview
+# 014 · Desktop menus
 
-Use `/design` to review the desktop interface in isolation. Keep the existing
-inspection and play routes available while the layout and interactions evolve.
+The menu at `/` starts local games. The original `/design` link opens the
+same screen. Use `/lab` for the inspection tools and test HUD.
 
 ## Direction
 
@@ -13,18 +13,22 @@ inspection and play routes available while the layout and interactions evolve.
 - Reserve mint for the selected mode and primary actions. Use translucent
   navy over the court, soft inset highlights, squircle corners and a standard
   radius fallback. Keep the default cursor and visible keyboard focus.
-- Let the court fill the window during play. Fade the pause hint and hide
+- Let the court fill the window during play. Fade the pause hint and
   show the fullscreen button in the menu. F switches fullscreen during play.
 
-## Review scope
+## Behavior
 
 - Navigate with mouse, arrow keys and Enter on the home screen. Use Tab
-  throughout the menus. Escape goes back or toggles pause.
+  throughout the menus. Escape goes back or pauses play.
 - The home weather picker changes the backdrop. Setup starts on Random and
   resolves the weather when entering the court.
-- Singleplayer and multiplayer lead to a local rally. Format, difficulty,
-  profile and friend invitations demonstrate menu states only. Training
-  opens the ball machine, a rally or serve practice.
-- Sensitivity, paddle flip and sound apply to this preview. Capture
-  the mouse during play and release it on pause. Space also pauses if the
-  browser reserves Escape. All choices reset on reload.
+- Singleplayer runs the existing singles simulation. Show scores at service,
+  between points, on pause and at the end. Rematches switch the first server.
+  Training supports centre or alternating feeds, rallies and serve practice.
+- Keep multiplayer, invitations and doubles visibly disabled until playable.
+  Skip unavailable modes in keyboard navigation.
+- Capture the mouse during play and release it on pause or game end. Request
+  only Escape in fullscreen. Use Space to pause or resume even when the
+  browser reserves Escape. Remember mouse and audio preferences locally.
+- Animate the selected surface separately from its contents. Keep text sharp,
+  leave the backdrop live and skip motion when reduced motion is requested.

@@ -16,7 +16,7 @@ times = 1
 
 [[steps]]
 action = "goto"
-url = "/"
+url = "/lab"
 
 [[steps]]
 action = "expect"

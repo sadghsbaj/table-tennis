@@ -1,32 +1,32 @@
-name = "Preview game menus, settings and a paused court"
+name = "Start training, capture the mouse and resume from fullscreen settings"
 viewport = "1280x720"
 
 [[steps]]
 action = "goto"
-url = "/design"
+url = "/"
 
 [[steps]]
 action = "expect"
 assert = "visible"
-selector = "nav[aria-label='Play']"
-
-[[steps]]
-action = "click"
-selector = "[aria-label='Fullscreen']"
+selector = "nav"
 
 [[steps]]
 action = "expect"
 assert = "visible"
-selector = "[aria-label='Exit fullscreen']"
-
-[[steps]]
-action = "click"
-selector = "[aria-label='Exit fullscreen']"
+selector = "nav button:disabled"
 
 [[steps]]
 action = "expect"
 assert = "visible"
-selector = "[aria-label='Fullscreen']"
+selector = "button.profile:disabled"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-home.png"
 
 [[steps]]
 action = "press"
@@ -39,32 +39,56 @@ key = "Enter"
 [[steps]]
 action = "expect"
 assert = "visible"
-selector = "section[aria-label='Multiplayer']"
+selector = "section[aria-label='Training']"
 
 [[steps]]
 action = "click"
-selector = ".friend"
+selector = "[aria-label='Feed'] button:last-child"
 
 [[steps]]
-action = "click"
-selector = ".friend:first-of-type"
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-setup.png"
 
 [[steps]]
 action = "expect"
-assert = "visible"
-selector = ".friend[aria-pressed='true']"
+assert = "eval"
+expr = "document.querySelector('main').scrollHeight <= innerHeight"
 
 [[steps]]
 action = "click"
 selector = ".panel .primary"
 
 [[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Ball machine']"
+
+[[steps]]
 action = "press"
 key = "Escape"
 
 [[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.pointerLockElement"
+
+[[steps]]
 action = "click"
-selector = "[aria-label='Settings']"
+selector = "nav button:nth-child(2)"
 
 [[steps]]
 action = "click"
@@ -81,19 +105,25 @@ ms = 500
 
 [[steps]]
 action = "screenshot"
-out = "design-settings.png"
+out = "game-settings.png"
 
 [[steps]]
 action = "click"
 selector = ".panel .primary"
 
 [[steps]]
-action = "click"
-selector = ".venue"
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
 
 [[steps]]
 action = "click"
-selector = ".forecast button:nth-child(4)"
+selector = "[aria-label='Fullscreen']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!document.fullscreenElement"
 
 [[steps]]
 action = "click"
@@ -101,42 +131,36 @@ selector = "nav button:first-child"
 
 [[steps]]
 action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
 assert = "visible"
-selector = "[aria-label='Random'][aria-pressed='true']"
-
-[[steps]]
-action = "click"
-selector = ".segments [aria-label='Rain']"
-
-[[steps]]
-action = "wait"
-ms = 500
+selector = "section[aria-label='Paused']"
 
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "document.querySelector('main').scrollHeight <= innerHeight && !document.querySelector('.controls')"
-
-[[steps]]
-action = "screenshot"
-out = "design-rain.png"
-
-[[steps]]
-action = "click"
-selector = ".panel .primary"
+expr = "!document.pointerLockElement"
 
 [[steps]]
 action = "expect"
-assert = "visible"
-selector = "canvas[aria-label='Court preview']"
+assert = "eval"
+expr = "!!document.fullscreenElement"
 
 [[steps]]
-action = "wait"
-ms = 500
+action = "press"
+key = "Space"
 
 [[steps]]
-action = "screenshot"
-out = "design-court.png"
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
 
 [[steps]]
 action = "press"
@@ -146,27 +170,6 @@ key = "Escape"
 action = "expect"
 assert = "visible"
 selector = "section[aria-label='Paused']"
-
-[[steps]]
-action = "click"
-selector = "nav button:nth-child(2)"
-
-[[steps]]
-action = "press"
-key = "Escape"
-
-[[steps]]
-action = "expect"
-assert = "visible"
-selector = "section[aria-label='Paused']"
-
-[[steps]]
-action = "wait"
-ms = 500
-
-[[steps]]
-action = "screenshot"
-out = "design-pause.png"
 
 [[steps]]
 action = "click"
@@ -176,6 +179,20 @@ selector = "nav button:last-child"
 action = "expect"
 assert = "visible"
 selector = "nav[aria-label='Play']"
+
+[[steps]]
+action = "viewport"
+width = 2560
+height = 720
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+document.querySelector("header").getBoundingClientRect().left > 600 &&
+  document.querySelector("header").getBoundingClientRect().right < innerWidth - 600 &&
+  document.querySelector("canvas").clientWidth === innerWidth
+"""
 
 [[steps]]
 action = "expect"

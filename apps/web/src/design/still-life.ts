@@ -125,7 +125,9 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
   }
   function draw(time: number): void {
     frame = requestAnimationFrame(draw);
-    if (time - previous < 30)
+    // Follow the pointer at display cadence, ease off once the camera settles.
+    const moving = !reduced.matches && Math.abs(aim - orbit) > 0.0001;
+    if (!moving && time - previous < 30)
       return;
     const elapsed = Math.min(0.1, (time - previous) / 1000);
     orbit = reduced.matches ? 0 : MathUtils.damp(orbit, aim, 5, elapsed);

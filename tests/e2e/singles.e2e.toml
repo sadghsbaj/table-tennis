@@ -1,0 +1,195 @@
+name = "Finish singles, release the mouse and swap first serve on rematch"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav"
+
+[[steps]]
+action = "click"
+selector = "nav button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "[aria-label='Format'] button:disabled"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "[aria-label='Random'][aria-pressed='true']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Difficulty'] button:last-child"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Rain']"
+
+[[steps]]
+action = "eval"
+expr = "const button=document.querySelector(\".server\"); if(button.textContent.includes(\"Bot\"))button.click(); true"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-match.png"
+
+[[steps]]
+action = "click"
+selector = ".panel .primary"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Singles match']"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".score span"
+text = "Click to toss"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-serve.png"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.pointerLockElement"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector(\".summary\").textContent.includes(\"Hard\")"
+
+[[steps]]
+action = "click"
+selector = "nav button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "eval"
+expr = """
+const raf = requestAnimationFrame.bind(window);
+const court = document.querySelector("canvas");
+let frame, time = performance.now() + 500;
+window.finishTime = 0;
+window.requestAnimationFrame = fn => raf(now => {
+  if (frame !== now && document.pointerLockElement) {
+    frame = now;
+    window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD"}));
+    if (document.querySelector(".score span")?.textContent.includes("Click to toss")) {
+      for (const type of ["mousedown","mouseup"])
+        court.dispatchEvent(new MouseEvent(type,{button:0}));
+    }
+    time += 96;
+  } else if (frame !== now && window.finishTime < 900 && document.querySelector("section h1")) {
+    frame = now;
+    window.finishTime += 75;
+    time += 75;
+  }
+  fn(time);
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "section h1"
+text = "Bot wins"
+timeout_ms = 55000
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.pointerLockElement"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".summary b"
+text = "0 – 11"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-end.png"
+
+[[steps]]
+action = "click"
+selector = "nav button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".score span"
+text = "Bot serves"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.summary').textContent.includes(\"0 – 0\")"
+
+[[steps]]
+action = "click"
+selector = "nav button:last-child"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav[aria-label=\"Play\"]"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

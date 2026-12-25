@@ -1,25 +1,34 @@
 # Table Tennis
 
-A browser table tennis game in early development. The first WebGL 2 court
-opens in an inspection view. Drag to orbit, scroll or pinch to zoom, and use
-**Reset** to return to the starting angle. The paddle and ball on the table
-are stationary props for scale.
+Play at `/` in a desktop browser with WebGL 2. Choose **Singleplayer** for
+a game to 11 or **Training** for the ball machine, rallies and serves.
+Doubles, multiplayer and invitations are unavailable.
+
+- Move with **WASD** or the arrow keys. Swipe the mouse to strike.
+  Right-click to switch to manual flipping. Turn **Auto flip paddle** back
+  on in settings. Click to toss and swipe forward on your serve.
+- **Space** pauses or resumes. **Esc** pauses and releases the mouse.
+  Use **F** to switch fullscreen and **M** to mute. If the browser reserves
+  **Esc**, use **Space** to stay in fullscreen.
+- **Lakeside Hall** changes the menu weather. Match weather starts on
+  **Random**. Choose a specific sky before starting to keep it fixed.
+- The [menus](specs/plans/014-menu-preview.md) remember sensitivity,
+  automatic flipping, sound and volume in this browser.
+
+## Development lab
+
+Open `/lab` for the inspection view and the diagnostic controls described
+below. Drag to orbit, scroll or pinch to zoom, and use **Reset** to return
+to the starting angle. The paddle and ball on the table are stationary
+props for scale. Lab settings are separate from the main game.
 
 Use the weather icons in the [lakeside hall](specs/plans/013-lakeside-hall.md)
-to switch between **Sunny**, **Cloudy**, **Rain** and **Snow**. The browser
-remembers the choice across views. On larger screens you can also switch
-weather before play or from the pause menu. Ball physics stay the same.
+to switch between **Sunny**, **Cloudy**, **Rain** and **Snow**.
+Ball physics stay the same.
 
-## Preview the game menus
+## Play singles in the lab
 
-Open `/design` for the [interactive menu concept](specs/plans/014-menu-preview.md).
-Use **Lakeside Hall** to preview weather, choose a mode and select **Preview
-court**. Press **Esc** to pause or go back. The profile and invitations are
-local examples. Reloading clears all preview choices.
-
-## Play singles
-
-Open **Singles** or go to `/#match`. Select **Easy**, **Medium** or **Hard**.
+Open **Singles** or go to `/lab#match`. Select **Easy**, **Medium** or **Hard**.
 The first server is drawn at random. Click the server name to change it
 before **Start match**. The orange dot marks the server. Click to toss and
 swipe forward, then play with the same controls as Rally.
@@ -35,7 +44,7 @@ behavior](specs/plans/011-singles.md).
 
 ## Play a rally
 
-Open **Rally** or go to `/#rally` and click **Play rally**. Keep the
+Open **Rally** or go to `/lab#rally` and click **Play rally**. Keep the
 paddle steady for the first block. Follow the next ball with your mouse.
 Push forward for pace or brush diagonally for sidespin. No click is needed
 at contact. Let the mouse rest after a drive to recover towards centre.
@@ -68,7 +77,7 @@ hall. Sharp turns and fast, wide lunges bring out the squeak of rubber soles.
 
 ## Practice serves
 
-Open **Serve** or go to `/#serve` and select **Practice serves**. On your
+Open **Serve** or go to `/lab#serve` and select **Practice serves**. On your
 turn, left-click once to toss. Swipe forward while the ball is in the air.
 A longer push adds pace. Angle the swipe to place the ball and add sidespin.
 When **Swing ready** appears, you can bring the mouse back to centre.
@@ -82,7 +91,7 @@ successful returns after service. See the [serve plan](specs/plans/010-service.m
 
 ## Try the ball machine
 
-Open **Ball machine** or go to `/#machine`. Click **Control paddle** and
+Open **Ball machine** or go to `/lab#machine`. Click **Control paddle** and
 press **R** for a fresh [Rally drill](specs/plans/007-rally-controls.md).
 Hold still for the first ball. The centred blade makes a short forward
 block. Then pull back a little and push as the ball reaches the end line.
@@ -110,7 +119,7 @@ states, up to six seconds of inputs per attempt and results as local JSON.
 
 ## Inspect ball flight
 
-Open **Ball flight** or go to `/#flight`. White dots trace your shot at equal
+Open **Ball flight** or go to `/lab#flight`. White dots trace your shot at equal
 time intervals. The mint path shows the same launch without spin by default.
 The rings mark the first landing. The preview follows one bounce, holds
 briefly and repeats.
@@ -131,7 +140,7 @@ briefly and repeats.
 
 ## Inspect the player
 
-Open **Character** or go to `/#character`. Toggle **Ready stance** to compare
+Open **Character** or go to `/lab#character`. Toggle **Ready stance** to compare
 the playing pose with standing upright. **Skeleton** shows the joints and
 **Face** frames the head. Drag to orbit, right-drag to pan and use **Reset**
 to restore the full-body camera. The two poses are static.

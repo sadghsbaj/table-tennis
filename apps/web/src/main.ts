@@ -1,14 +1,21 @@
 import { mount } from "svelte";
 
-import App from "./App.svelte";
+import Game from "./design/Game.svelte";
 import "./app.css";
 
 const target = document.getElementById("app");
 if (!target)
   throw new Error("Missing app mount point");
 
-if (location.pathname === "/design" || location.pathname === "/design/") {
-  void import("./design/Design.svelte").then(({ default: Design }) => mount(Design, { target }));
+// Keep bookmarked inspection links working after moving the tools to /lab.
+if (
+  location.pathname === "/" &&
+  /^#(court|controls|flight|character|rally|serve|machine|match)$/.test(location.hash)
+)
+  history.replaceState(null, "", "/lab" + location.search + location.hash);
+
+if (location.pathname === "/lab" || location.pathname === "/lab/") {
+  void import("./Lab.svelte").then(({ default: Lab }) => mount(Lab, { target }));
 } else {
-  mount(App, { target });
+  mount(Game, { target });
 }

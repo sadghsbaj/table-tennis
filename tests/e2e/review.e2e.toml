@@ -3,7 +3,7 @@ viewport = "mobile"
 
 [[steps]]
 action = "goto"
-url = "/#character"
+url = "/lab#character"
 
 [[steps]]
 action = "click"

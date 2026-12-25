@@ -49,7 +49,6 @@
 .design .row,
 .design strong,
 .design .toggle,
-.design .friend,
 .design .hint {
   display: flex;
   align-items: center;
@@ -101,12 +100,12 @@
   backdrop-filter: blur(26px) saturate(145%);
 }
 
-.design button.glass:hover {
+.design button.glass:enabled:hover {
   background-color: rgb(24 52 82 / 80%);
   translate: 0 -2px;
 }
 
-.design button:active {
+.design button:enabled:active {
   scale: .965;
 }
 
@@ -136,18 +135,6 @@
   border-radius: 50%;
 }
 
-.design .portrait::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  aspect-ratio: 1;
-  width: 21%;
-  border: 2px solid #16364b;
-  border-radius: 50%;
-  background: #65ffc5;
-}
-
 .design .profile svg {
   margin-left: .3em;
 }
@@ -170,7 +157,7 @@
   align-self: center;
   width: clamp(365px, calc(var(--frame) * .31), 550px);
   margin-left: calc(var(--frame) * .04);
-  margin-block: 2.4vh;
+  margin-block: 0;
 }
 
 .design h1 {
@@ -220,7 +207,7 @@
   letter-spacing: -.015em;
 }
 
-.design .row span, .design .friend span, .design .forecast span {
+.design .row span, .design .forecast span {
   margin-right: auto;
 }
 
@@ -250,7 +237,7 @@
   pointer-events: none;
 }
 
-.design nav .row:not(.primary):hover .surface {
+.design nav .row:enabled:not(.primary):hover .surface {
   background-color: rgb(24 52 82 / 80%);
 }
 
@@ -336,21 +323,40 @@
   border-radius: 1em;
 }
 
-.design .forecast button:hover, .design .friend:hover, .design .segments button:hover {
+.design .forecast button:hover, .design .segments button:enabled:hover {
   background: #ffffff21;
 }
 
-.design .forecast [aria-pressed=true], .design .friend[aria-pressed=true] {
+.design .forecast [aria-pressed=true] {
   color: var(--mint);
 }
 
 .design .panel {
   --layer: rgb(9 26 49 / 72%);
+  --gap: clamp(15px, 2.7vh, 32px);
   display: grid;
-  gap: clamp(15px, 2.7vh, 32px);
+  gap: var(--gap);
   padding: 1.55em;
   border-radius: 2.5em;
   corner-shape: squircle;
+}
+
+.design .drill-options {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows .28s var(--ease), margin .28s var(--ease), opacity .15s;
+}
+
+.design .drill-options > div {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
+.design .drill-options[inert] {
+  grid-template-rows: 0fr;
+  margin-top: calc(-1 * var(--gap));
+  opacity: 0;
 }
 
 .design .setting {
@@ -467,29 +473,70 @@
   appearance: none;
 }
 
-.design .friend {
-  padding: .35em .6em;
-  border-radius: 1em;
+.design button.glass.primary:disabled {
+  box-shadow: none;
+  background-color: var(--layer);
+  translate: none;
 }
 
-.design .friend b {
-  display: grid;
-  place-items: center;
-  width: 2em;
-  height: 2em;
-  border-radius: 50%;
+.design button:disabled {
+  color: #e2edf7a6;
+}
+
+.design .profile:disabled svg, .design .segments button:disabled {
+  opacity: .7;
+}
+
+.design .server {
+  gap: .45em;
+  color: var(--mint);
+}
+
+.design .server:hover {
   color: white;
-  background: #367f8e;
 }
 
-.design small {
-  color: #d8e6ff;
+.design .score {
+  position: absolute;
+  top: var(--vertical);
+  left: var(--pad);
+  z-index: 1;
+  display: flex;
+  gap: .9em;
+  align-items: center;
+  padding: .8em 1.2em;
+  border-radius: 1.5em;
+  corner-shape: squircle;
+  font-variant-numeric: tabular-nums;
+  animation: arrive .22s var(--ease);
+  pointer-events: none;
+}
+
+.design .summary {
+  display: flex;
+  gap: .55em;
+  align-items: center;
+  margin-bottom: 1.3em;
+  animation: arrive .35s var(--ease);
+}
+
+.design .summary b, .design .score b {
+  color: var(--mint);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.design .summary b {
+  font-size: 1.5em;
 }
 
 .design .hint {
   position: absolute;
   bottom: var(--vertical);
   left: var(--pad);
+  padding: .55em .85em;
+  border-radius: 1em;
+  background: #071d3770;
   animation: vanish 3s both;
   pointer-events: none;
 }
@@ -523,19 +570,23 @@
   }
 }
 
+@media (max-height: 830px) {
+  .design .panel {
+    --gap: 15px;
+    font-size: 16px;
+  }
+}
+
 @media (max-height: 700px) {
   .design {
     --vertical: 16px;
     gap: 12px;
   }
-  .design section {
-    margin-block: 0;
-  }
   .design button.row {
     height: 58px;
   }
   .design .panel {
-    gap: 12px;
+    --gap: 12px;
     padding: 1.15em;
     font-size: 16px;
   }
@@ -549,11 +600,11 @@
 
 @media (max-height: 570px) {
   .design .panel {
-    gap: 10px;
+    --gap: 9px;
     padding: 1em;
   }
   .design .setting {
-    gap: .45em;
+    gap: .38em;
   }
   .design section:not(.home) h1 {
     margin-bottom: .28em;

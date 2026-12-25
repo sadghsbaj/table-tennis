@@ -80,7 +80,7 @@ legend {
   outline-offset: 2px;
 }
 
-output span {
+.controls output span {
   margin: 0 0.5rem;
   color: #ffad63;
 }

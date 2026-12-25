@@ -72,7 +72,7 @@
 
 <main>
   <header>
-    <a class="glass" href="/#character" aria-label="Back to character">
+    <a class="glass" href="/lab#character" aria-label="Back to character">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M20 12H4m7-7-7 7 7 7" />
       </svg>

@@ -4,7 +4,7 @@ fail_on_network_error = true
 
 [[steps]]
 action = "goto"
-url = "/#controls"
+url = "/lab#controls"
 
 [[steps]]
 action = "expect"

@@ -2,7 +2,12 @@ name = "A denied mouse request leaves the menu usable and allows a retry"
 
 [[steps]]
 action = "goto"
-url = "/#controls"
+url = "/lab#controls"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas"
 
 [[steps]]
 action = "eval"

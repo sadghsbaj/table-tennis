@@ -5,11 +5,13 @@
 
   import { mountBackdrop } from "./still-life";
 
-  let { weather }: { weather: Weather } = $props();
+  let { weather, unavailable }: { weather: Weather; unavailable: () => void } = $props();
   let canvas: HTMLCanvasElement;
   let scene = $state.raw<ReturnType<typeof mountBackdrop>>();
   onMount(() => {
     scene = mountBackdrop(canvas);
+    if (!scene)
+      unavailable();
     return () => scene?.dispose();
   });
   $effect(() => scene?.change(weather));
@@ -30,6 +32,13 @@
   .landscape {
     overflow: hidden;
     background: linear-gradient(145deg, #76cfc9, #235ba0 60%, #1c2f59);
+    animation: enter .36s ease-out;
+  }
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+    }
   }
 
   canvas {

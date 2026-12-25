@@ -6,9 +6,11 @@
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudRain from "@lucide/svelte/icons/cloud-rain";
+  import LockKeyhole from "@lucide/svelte/icons/lock-keyhole";
   import Maximize from "@lucide/svelte/icons/maximize";
   import Minimize from "@lucide/svelte/icons/minimize";
   import Play from "@lucide/svelte/icons/play";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Settings from "@lucide/svelte/icons/settings";
   import Shuffle from "@lucide/svelte/icons/shuffle";
   import Snowflake from "@lucide/svelte/icons/snowflake";
@@ -19,14 +21,16 @@
   import UsersRound from "@lucide/svelte/icons/users-round";
   import Volume2 from "@lucide/svelte/icons/volume-2";
   import VolumeX from "@lucide/svelte/icons/volume-x";
-  import { tick } from "svelte";
+  import { opposite, type Difficulty, type Match, type Side } from "@table-tennis/game";
+  import { onMount, tick } from "svelte";
 
   import type { Weather } from "../rendering/court/weather";
 
   import avatar from "./avatar.svg";
   import Backdrop from "./Backdrop.svelte";
+  import Court from "./Court.svelte";
   import { captureMenu, revealMenu } from "./motion";
-  import Preview from "./Preview.svelte";
+  import { readPreferences, savePreferences, type Session } from "./session";
   import "./design.css";
 
   const modes: { name: Mode; icon: typeof UserRound }[] = [
@@ -36,12 +40,10 @@
   ];
   const skies = { Sunny: Sun, Cloudy: Cloud, Rain: CloudRain, Snow: Snowflake };
   const weatherOptions = { Random: Shuffle, ...skies };
-  const friends = ["Jamie", "Noah", "Sam"];
   type Mode = "Singleplayer" | "Multiplayer" | "Training";
-  type Page = "Play" | Mode | "Settings" | "Friends" | "Paused" | "Preview";
+  type Page = "Play" | Mode | "Settings" | "Paused" | "Playing" | "Result";
   let page = $state<Page>("Play");
-  const history: Page[] = [];
-  let mode = $state<Mode>("Singleplayer");
+  let previous: Page = "Play";
   let choice = $state(0);
   let court = $state<Weather>("Sunny");
   let weather = $state<Weather | "Random">("Random");
@@ -52,15 +54,18 @@
   & {
     keyboard?: { lock(keys: string[]): Promise<void>; unlock(): void };
   }).keyboard;
-  let muted = $state(false);
-  let volume = $state(65);
-  let sensitivity = $state(1);
-  let automatic = $state(true);
-  let format = $state("1v1");
-  let difficulty = $state("Medium");
+  const settings = $state(readPreferences());
+  $effect(() => savePreferences(settings));
+  let difficulty = $state<Difficulty>("Medium");
+  let first = $state<Side>(Math.random() < 0.5 ? "player" : "bot");
   let drill = $state("Ball machine");
-  let invited = $state<string[]>([]);
-  let preview = $state<Weather>();
+  let feed = $state("Centre");
+  let serve = $state("Two each");
+  let block = $state(true);
+  let session = $state.raw<Session>();
+  let score = $state.raw<Match>();
+  let cue = $state("");
+  let playable = $state(true);
   let failure = $state("");
   let main: HTMLElement;
   let venue = $state<HTMLButtonElement>();
@@ -68,16 +73,17 @@
   const sky = $derived(home || weather === "Random" ? court : weather);
   const Sky = $derived(skies[sky]);
   const Full = $derived(fullscreen ? Minimize : Maximize);
-  const Sound = $derived(muted || volume === 0 ? VolumeX : Volume2);
+  const Sound = $derived(settings.muted || settings.volume === 0 ? VolumeX : Volume2);
 
-  function show(next: Page, remember = true): void {
+  onMount(() => revealMenu(main, undefined));
+
+  function show(next: Page): void {
     if (page === next)
       return;
-    const origin = captureMenu(main);
-    if (remember && (next === "Settings" || next === "Friends"))
-      history.push(page);
-    if (next === "Play" || next === "Multiplayer")
-      history.length = 0;
+    const origin = captureMenu(main, home && next === "Settings");
+    const returning = page === "Settings";
+    if (next === "Settings")
+      previous = page;
     weatherOpen = false;
     page = next;
     failure = "";
@@ -85,7 +91,7 @@
       if (next !== page)
         return;
       main.focus({ preventScroll: true });
-      revealMenu(main, origin);
+      revealMenu(main, origin, returning);
     });
   }
 
@@ -93,37 +99,77 @@
     if (weatherOpen) {
       weatherOpen = false;
       venue?.focus();
-    } else if (page === "Settings" || page === "Friends")
-      show(history.pop() ?? "Play", false);
-    else if (page === "Preview")
+    } else if (page === "Settings")
+      show(previous);
+    else if (page === "Playing")
       show("Paused");
     else if (page === "Paused")
-      show("Preview");
+      show("Playing");
     else
       show("Play");
   }
 
   function mute(): void {
-    muted = !(muted || volume === 0);
-    if (!volume)
-      volume = 65;
+    settings.muted = !(settings.muted || settings.volume === 0);
+    if (!settings.volume)
+      settings.volume = 65;
   }
 
   function select(index: number): void {
     const item = modes[index];
-    if (!item)
+    if (!item || item.name === "Multiplayer")
       return;
     choice = index;
-    mode = item.name;
-    show(mode);
+    show(item.name);
   }
 
   function start(): void {
     const list = Object.keys(skies) as Weather[];
-    preview = weather === "Random"
+    const light = weather === "Random"
       ? list[Math.floor(Math.random() * list.length)] ?? court
       : weather;
-    show("Preview");
+    if (page === "Singleplayer")
+      session = { view: "match", weather: light, match: { first, difficulty }, block: true };
+    else if (drill === "Serve")
+      session = {
+        view: "serve",
+        weather: light,
+        serve: serve === "Two each" ? "alternate" : serve === "You" ? "player" : "bot",
+        block,
+      };
+    else
+      session = {
+        view: drill === "Rally" ? "rally" : "machine",
+        weather: light,
+        alternate: feed === "Alternate",
+        block,
+      };
+    show("Playing");
+  }
+
+  function restart(): void {
+    if (!session)
+      return;
+    const match = session.match;
+    if (match)
+      first = opposite(match.first);
+    session = { ...session, match: match ? { difficulty: match.difficulty, first } : undefined };
+    show("Playing");
+  }
+
+  function leave(): void {
+    session = undefined;
+    score = undefined;
+    cue = "";
+    first = Math.random() < 0.5 ? "player" : "bot";
+    show("Play");
+  }
+
+  function updateScore(next: Match | undefined, prompt: string): void {
+    score = next;
+    cue = prompt;
+    if (next?.winner)
+      show("Result");
   }
 
   function toggleWeather(): void {
@@ -139,14 +185,18 @@
 
   function navigate(direction: number): void {
     const buttons = Array.from(
-      main.querySelectorAll<HTMLButtonElement>(weatherOpen ? ".forecast button" : "nav button"),
+      main.querySelectorAll<HTMLButtonElement>(
+        weatherOpen ? ".forecast button" : "nav button:enabled",
+      ),
     );
-    const active = weatherOpen ? buttons.findIndex((b) => b === document.activeElement) : choice;
+    const active = buttons.findIndex(
+      (b) => weatherOpen ? b === document.activeElement : b.classList.contains("primary"),
+    );
     buttons[(active + direction + buttons.length) % buttons.length]?.focus();
   }
 
   function pause(denied = false): void {
-    if (page !== "Preview")
+    if (page !== "Playing")
       return;
     show("Paused");
     if (denied)
@@ -172,9 +222,13 @@
   }
 
   function playKey(event: KeyboardEvent): void {
+    if (event.code === "KeyM" && !event.repeat)
+      mute();
     if (event.code === "KeyF" && !event.repeat)
       void toggleFullscreen();
-    if (event.code === "Space" && !(event.target instanceof HTMLButtonElement)) {
+    if (
+      event.code === "Space" && (page === "Playing" || !(event.target instanceof HTMLButtonElement))
+    ) {
       event.preventDefault();
       if (!event.repeat)
         back();
@@ -190,11 +244,11 @@
         return;
       if (home && fullscreen && !weatherOpen)
         void toggleFullscreen();
-      else if (page !== "Paused")
+      else if (page !== "Paused" && page !== "Result")
         back();
       return;
     }
-    if (page === "Preview" || page === "Paused")
+    if (page === "Playing" || page === "Paused")
       return playKey(event);
     if (home)
       homeKey(event);
@@ -228,7 +282,7 @@
 </script>
 
 <svelte:head>
-  <title>Menu preview · Table Tennis</title>
+  <title>Table Tennis</title>
 </svelte:head>
 <svelte:window
   onkeydown={keys}
@@ -270,22 +324,29 @@
 {/snippet}
 
 <main bind:this={main} class="design" tabindex="-1">
-  {#if preview}
-    <Preview
-      weather={preview}
-      view={mode !== "Training" || drill === "Rally" ? "rally" : drill === "Serve" ? "serve" : "machine"}
-      paused={page !== "Preview"}
-      {sensitivity}
-      {automatic}
-      onmanual={() => automatic = false}
+  {#if session}
+    <Court
+      {session}
+      {settings}
+      paused={page !== "Playing"}
       onpause={pause}
-      volume={muted ? 0 : volume}
+      onscore={updateScore}
+      onmanual={() => settings.automatic = false}
+      unavailable={() => {
+        leave();
+        failure = "WebGL 2 unavailable";
+      }}
     />
   {:else}
-    <Backdrop weather={sky} />
+    <Backdrop weather={sky} unavailable={() => playable = false} />
   {/if}
 
-  {#if page === "Preview"}
+  {#if page === "Playing"}
+    {#if cue}
+      <output class="score glass" aria-label="Score and serve">
+        {#if score}<b>You {score.player} – {score.bot} Bot</b>{/if} <span>{cue}</span>
+      </output>
+    {/if}
     <div class="hint">
       <kbd>{fullscreen && !escapeLocked ? "Space" : "Esc"}</kbd> Pause
       {#if !fullscreen}<kbd>F</kbd> Fullscreen{/if}
@@ -293,24 +354,29 @@
   {:else}
     <header>
       {#if home}
-        <button class="profile glass" aria-label="Friends" onclick={() => show("Friends")}>
+        <button
+          class="profile glass"
+          aria-label="Invite friends"
+          title="Invitations unavailable"
+          disabled
+        >
           <div class="portrait"><img src={avatar} alt="" /></div>
-          <span>Alex</span> <UserRoundPlus size={21} />
+          <span>You</span> <UserRoundPlus size={21} />
         </button>
-      {:else if page !== "Paused"}
+      {:else if page !== "Paused" && page !== "Result"}
         <button class="back glass" onclick={back}><ArrowLeft size={21} /><span>Back</span></button>
       {/if}
       <div class="tools">
         {#if home}
           <button
             class="glass square"
-            aria-label={muted || !volume ? "Unmute" : "Mute"}
+            aria-label={settings.muted || !settings.volume ? "Unmute" : "Mute"}
             onclick={mute}
           >
             <Sound />
           </button>
         {/if}
-        {#if page !== "Settings" && page !== "Paused"}
+        {#if page !== "Settings" && page !== "Paused" && page !== "Result"}
           <button class="glass square" aria-label="Settings" onclick={() => show("Settings")}>
             <Settings />
           </button>
@@ -321,18 +387,28 @@
 
     {#key page}
       <section class={{ home }} aria-label={page}>
-        <h1>{page}{#if home}<i aria-hidden="true"></i>{/if}</h1>
+        <h1>
+          {page === "Result" ? score?.winner === "player" ? "You win" : "Bot wins" : page}{#if home}<i
+            aria-hidden="true"
+          ></i>{/if}
+        </h1>
         {#if home}
           <nav aria-label="Play">
             {#each modes as item, i (item.name)}
               <button
                 class={["row", { primary: choice === i }]}
-                onpointermove={() => choice = i}
+                disabled={item.name === "Multiplayer"}
+                onpointermove={() => {
+                  if (item.name !== "Multiplayer")
+                    choice = i;
+                }}
                 onfocus={() => choice = i}
                 onclick={() => select(i)}
               >
                 <i class="glass surface"></i> <item.icon size={28} /><span>{item.name}</span>
-                {#if choice === i}
+                {#if item.name === "Multiplayer"}
+                  <LockKeyhole size={21} />
+                {:else if choice === i}
                   <ArrowRight size={25} />
                 {:else}
                   <ChevronRight size={24} />
@@ -340,120 +416,127 @@
               </button>
             {/each}
           </nav>
-        {:else if page === "Paused"}
-          <nav aria-label="Pause">
-            <button class="glass row primary" onclick={back}>
-              <Play /><span>Resume</span><kbd>Space</kbd>
-            </button>
-            <button class="row" onclick={() => show("Settings")}>
-              <i class="glass surface"></i> <Settings /><span>Settings</span><ChevronRight />
-            </button>
-            <button
-              class="glass row"
-              onclick={() => {
-                preview = undefined;
-                show("Play");
-              }}
+        {:else if page === "Paused" || page === "Result"}
+          {#if score}
+            <output class="summary" aria-label="Match score"
+              >You <b>{score.player} – {score.bot}</b> Bot · {score.difficulty}</output
             >
-              <ArrowLeft /><span>Main menu</span>
-            </button>
+          {/if}
+          <nav aria-label={page === "Result" ? "Result" : "Pause"}>
+            {#if page === "Result"}
+              <button class="glass row primary" onclick={restart}>
+                <RotateCcw /><span>Rematch</span><ArrowRight />
+              </button>
+            {:else}
+              <button class="glass row primary" onclick={back}>
+                <Play /><span>Resume</span><kbd>Space</kbd>
+              </button>
+              <button class="row" onclick={() => show("Settings")}>
+                <i class="glass surface"></i> <Settings /><span>Settings</span><ChevronRight />
+              </button>
+              {#if !score}
+                <button class="glass row" onclick={restart}>
+                  <RotateCcw /><span>Restart</span>
+                </button>
+              {/if}
+            {/if}
+            <button class="glass row" onclick={leave}><ArrowLeft /><span>Main menu</span></button>
           </nav>
         {:else}
           <div class="panel">
             <i class="glass surface"></i>
             {#if page === "Settings"}
               <label class="setting">
-                <strong>Mouse sensitivity <output>{sensitivity.toFixed(2)}×</output></strong>
+                <strong
+                  >Mouse sensitivity <output>{settings.sensitivity.toFixed(2)}×</output></strong
+                >
                 <input
                   aria-label="Mouse sensitivity"
                   type="range"
                   min="0.25"
                   max="3"
                   step="0.05"
-                  bind:value={sensitivity}
-                  style:--fill={(sensitivity - 0.25) / 2.75 * 100 + "%"}
+                  bind:value={settings.sensitivity}
+                  style:--fill={(settings.sensitivity - 0.25) / 2.75 * 100 + "%"}
                 />
               </label>
               <button
                 class="toggle"
                 role="switch"
-                aria-checked={automatic}
-                onclick={() => automatic = !automatic}
+                aria-checked={settings.automatic}
+                onclick={() => settings.automatic = !settings.automatic}
               >
                 <span>Auto flip paddle</span><i></i>
               </button>
               <button
                 class="toggle"
                 role="switch"
-                aria-checked={!muted && volume > 0}
+                aria-checked={!settings.muted && settings.volume > 0}
                 onclick={mute}
               >
                 <span>Sound</span><i></i>
               </button>
               <label class="setting">
-                <strong>Volume <output>{volume}%</output></strong>
+                <strong>Volume <output>{settings.volume}%</output></strong>
                 <input
                   aria-label="Volume"
                   type="range"
                   min="0"
                   max="100"
-                  bind:value={volume}
-                  oninput={() => muted = false}
-                  style:--fill={volume + "%"}
+                  bind:value={settings.volume}
+                  oninput={() => settings.muted = false}
+                  style:--fill={settings.volume + "%"}
                 />
               </label>
               <button class="glass primary row" onclick={back}><Check /><span>Done</span></button>
-            {:else if page === "Friends"}
-              <strong>Invite to play</strong>
-              {#each friends as name (name)}
-                <button
-                  class="friend"
-                  aria-pressed={invited.includes(name)}
-                  onclick={() =>
-                    invited = invited.includes(name)
-                      ? invited.filter((n) => n !== name)
-                      : [...invited, name]}
-                >
-                  <b>{name[0]}</b><span>{name}</span>
-                  {#if invited.includes(name)}
-                    <Check />
-                  {:else}
-                    <UserRoundPlus />
-                  {/if}
-                </button>
-              {/each}
-              <small>Preview only · No invites are sent</small>
-              <button
-                class="glass primary row"
-                onclick={() => {
-                  mode = "Multiplayer";
-                  choice = 1;
-                  if (invited.length > 1)
-                    format = "2v2";
-                  show(mode);
-                }}
-              >
-                <span>Multiplayer</span><ArrowRight />
-              </button>
             {:else}
               {#if page === "Training"}
                 {@render choices("Drill", ["Ball machine", "Rally", "Serve"], drill, (v) => drill = v)}
+                <div class="drill-options" inert={drill === "Rally"}>
+                  <div>
+                    {#if drill === "Serve"}
+                      {@render choices("Server", ["Two each", "You", "Bot"], serve, (v) => serve = v)}
+                    {:else}
+                      {@render choices("Feed", ["Centre", "Alternate"], feed, (v) => feed = v)}
+                    {/if}
+                  </div>
+                </div>
+                <button
+                  class="toggle"
+                  role="switch"
+                  aria-checked={block}
+                  onclick={() => block = !block}
+                >
+                  <span>Soft block</span><i></i>
+                </button>
               {:else}
-                {@render choices("Format", ["1v1", "2v2"], format, (v) => format = v)}
-                {#if page === "Singleplayer"}
-                  {@render choices(
-                    "Difficulty",
-                    ["Easy", "Medium", "Hard"],
-                    difficulty,
-                    (v) => difficulty = v,
-                  )}
-                {:else}
-                  <button class="friend" onclick={() => show("Friends")}>
-                    <UserRoundPlus /><span
-                      >{invited.length ? invited.join(", ") : "Invite friends"}</span
-                    ><ChevronRight />
-                  </button>
-                {/if}
+                <div class="setting">
+                  <strong
+                    >Format
+                    <button
+                      class="server"
+                      aria-label="Change first server"
+                      onclick={() => first = opposite(first)}
+                    >
+                      {first === "player" ? "You serve" : "Bot serves"} <Shuffle size={16} />
+                    </button>
+                  </strong>
+                  <div
+                    class="segments"
+                    role="group"
+                    aria-label="Format"
+                    style="--count:2;--index:0"
+                  >
+                    <button aria-pressed="true"><span>1v1</span></button>
+                    <button disabled><span>2v2</span><LockKeyhole size={16} /></button>
+                  </div>
+                </div>
+                {@render choices(
+                  "Difficulty",
+                  ["Easy", "Medium", "Hard"],
+                  difficulty,
+                  (v) => difficulty = v as Difficulty,
+                )}
               {/if}
               <div class="setting">
                 <strong>Weather <output>{weather}</output></strong>
@@ -476,8 +559,10 @@
                   {/each}
                 </div>
               </div>
-              <button class="glass primary row" onclick={start}>
-                <Play /><span>Preview court</span><ArrowRight />
+              <button class="glass primary row" disabled={!playable} onclick={start}>
+                <Play /><span
+                  >{page === "Training" ? "Start training" : "Start match"}</span
+                ><ArrowRight />
               </button>
             {/if}
           </div>
@@ -517,7 +602,7 @@
       </footer>
     {/if}
   {/if}
-  {#if failure}
-    <p role="status">{failure}</p>
+  {#if failure || !playable}
+    <p role="status">{failure || "WebGL 2 unavailable"}</p>
   {/if}
 </main>

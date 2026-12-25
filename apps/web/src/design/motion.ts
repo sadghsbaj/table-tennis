@@ -9,40 +9,52 @@ interface MenuOrigin {
   panel: boolean;
 }
 
-export function captureMenu(main: HTMLElement): MenuOrigin | undefined {
-  const layer = main.querySelector(surface);
+export function captureMenu(main: HTMLElement, fromTools: boolean): MenuOrigin | undefined {
+  const layer = main.querySelector(fromTools ? "nav" : surface);
   if (!layer || matchMedia("(prefers-reduced-motion: reduce)").matches)
     return;
   return {
     rect: layer.getBoundingClientRect(),
-    color: getComputedStyle(layer).backgroundColor,
+    color: fromTools ? "rgb(12 30 55 / 58%)" : getComputedStyle(layer).backgroundColor,
     panel: !!layer.closest(".panel"),
   };
 }
 
-export function revealMenu(main: HTMLElement, from: MenuOrigin | undefined): void {
+function morphSurface(
+  from: MenuOrigin | undefined,
+  layer: Element | null,
+  panel: boolean,
+): boolean {
+  if (!from || !layer || !from.panel && !panel)
+    return false;
+  const rect = layer.getBoundingClientRect();
+  layer.animate(
+    [
+      {
+        translate: `${from.rect.left - rect.left}px ${from.rect.top - rect.top}px`,
+        height: `${from.rect.height}px`,
+        backgroundColor: from.color,
+      },
+      { translate: "0 0", height: `${rect.height}px` },
+    ],
+    { duration: 355, easing: ease },
+  );
+  return true;
+}
+
+export function revealMenu(
+  main: HTMLElement,
+  from: MenuOrigin | undefined,
+  returning = false,
+): void {
   const section = main.querySelector("section");
   if (!section || matchMedia("(prefers-reduced-motion: reduce)").matches)
     return;
   const layer = section.querySelector(surface);
   const panel = section.querySelector(".panel");
-  const morph = from && layer && (from.panel || panel);
-  if (morph) {
-    const rect = layer.getBoundingClientRect();
-    layer.animate(
-      [
-        {
-          translate: `${from.rect.left - rect.left}px ${from.rect.top - rect.top}px`,
-          height: `${from.rect.height}px`,
-          backgroundColor: from.color,
-        },
-        { translate: "0 0", height: `${rect.height}px` },
-      ],
-      { duration: 355, easing: ease },
-    );
-  }
+  const morph = morphSurface(from, layer, !!panel);
 
-  const direction = panel ? 1 : -1;
+  const direction = panel && !returning ? 1 : -1;
   section.querySelector("h1")?.animate(
     [{ opacity: 0, translate: `${direction * 20}px 0` }, { opacity: 1, translate: "0 0" }],
     { duration: 320, easing: ease },
@@ -56,7 +68,7 @@ export function revealMenu(main: HTMLElement, from: MenuOrigin | undefined): voi
       target.animate(
         [{ opacity: 0, translate: `${direction * 16}px 6px` }, { opacity: 1, translate: "0 0" }],
         {
-          delay: (morph ? 78 : 0) + index * 24,
+          delay: (morph ? 65 : 0) + index * 21,
           duration: 250,
           fill: "backwards",
           easing: ease,

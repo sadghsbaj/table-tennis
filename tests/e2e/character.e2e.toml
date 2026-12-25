@@ -3,7 +3,7 @@ viewport = "1280x900"
 
 [[steps]]
 action = "goto"
-url = "/"
+url = "/lab"
 
 [[steps]]
 action = "click"

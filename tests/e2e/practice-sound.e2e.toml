@@ -3,7 +3,7 @@ viewport = "1280x720"
 
 [[steps]]
 action = "goto"
-url = "/#rally"
+url = "/lab#rally"
 
 [[steps]]
 action = "eval"
