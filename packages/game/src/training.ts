@@ -140,12 +140,16 @@ function land(state: Training, z: number): void {
   }
 }
 
-function strike(state: Training): void {
+function strike(state: Training, remote: boolean): void {
   state.net = false;
   state.struck = !state.struck;
   state.bounced = false;
   if (state.struck) {
     state.recovery = { at: state.age + 21, right: 0, forward: 0 };
+    if (remote) {
+      state.counter = undefined;
+      return;
+    }
     state.counter = planCounter(
       state.ball,
       state.partner,
@@ -166,9 +170,9 @@ function obstructed(hit: CourtContact): boolean {
   return position.y >= TABLE.height && withinWidth && withinLength;
 }
 
-function observe(state: Training, hit: CourtContact): void {
+function observe(state: Training, hit: CourtContact, remote: boolean): void {
   if (hit.kind === "paddle")
-    return strike(state);
+    return strike(state, remote);
   if (hit.kind === "body")
     return finish(state, state.bounced ? "Winner" : obstructed(hit) ? "Obstruction" : "Long");
   if (hit.kind === "table" || hit.kind === "edge")
@@ -264,6 +268,7 @@ export function stepTraining(
   state: Training,
   player?: PaddleSweep,
   body?: PartnerBody,
+  remote = false,
 ): CourtContact[] {
   if (state.match?.winner)
     return [];
@@ -284,7 +289,7 @@ export function stepTraining(
   }
   if (service && !state.outcome && service.phase !== "live")
     return stepService(state, service, player, body);
-  return playBall(state, player, body);
+  return playBall(state, remote, player, body);
 }
 
 function trainingPose({ service, counter, age }: Training): PaddlePose {
@@ -298,7 +303,12 @@ function partnerParts(state: Training, from: PaddlePose, body?: PartnerBody): re
   return state.struck && state.ball.position.z < -0.3 ? body?.(state, from) : undefined;
 }
 
-function playBall(state: Training, player?: PaddleSweep, body?: PartnerBody): CourtContact[] {
+function playBall(
+  state: Training,
+  remote: boolean,
+  player?: PaddleSweep,
+  body?: PartnerBody,
+): CourtContact[] {
   const from = state.partner;
   state.age++;
   state.partner = trainingPose(state);
@@ -313,7 +323,7 @@ function playBall(state: Training, player?: PaddleSweep, body?: PartnerBody): Co
   const hits = stepCourtFlight(state.ball, "air", paddle, parts);
   for (const hit of hits) {
     if (!state.outcome)
-      observe(state, hit);
+      observe(state, hit, remote);
   }
   if (!state.outcome)
     checkMiss(state);

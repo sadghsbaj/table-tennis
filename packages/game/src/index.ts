@@ -41,3 +41,4 @@ export {
 } from "./training";
 export { createGameState, type BallState, type GameState, type PlayerState } from "./state";
 export { BALL, BLADE, TABLE, SIMULATION_HZ } from "./world";
+export { LatencyRally, DEFAULT_LINK, type LinkSettings } from "./latency";
