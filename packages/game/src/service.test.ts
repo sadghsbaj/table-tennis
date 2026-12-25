@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+  BALL,
   createGameState,
   createRallyHand,
   createTraining,
@@ -154,23 +155,50 @@ test("a diagonal swipe mirrors both sidespin and landing, a longer one gains pac
 
 test("early and late swipes from the entire practice depth reach the far half", () => {
   for (const z of [FOOTWORK.near, 1.87, FOOTWORK.far])
-    for (const delay of [0, 25, 52])
-      for (const pace of [30, 110, 200]) {
+    for (const delay of [0, 25, 52, 64])
+      for (const pace of [30, 110, 200, 320, 500]) {
         const { match, serve } = drill("player", 0, z);
         serve(pace, 22, delay);
         expect(match.service?.phase).toBe("live");
       }
 });
 
+test("an early diagonal survives bringing the mouse back before contact", () => {
+  const reference = drill();
+  reference.serve(120, 45, 0);
+  const { match, step, hits } = drill();
+  step(true, 120, 45);
+  step(false, -125, -45);
+  for (let i = 0; i < 200 && match.service?.phase !== "live"; i++)
+    step();
+  expect(hits).toEqual(reference.hits);
+});
+
+test("a firm late swipe gives a deep serve with clearance and a playable return", () => {
+  const { match, step, hits } = drill();
+  let clearance = 0;
+  for (let i = 0; i < 240 && hits.length < 4; i++) {
+    const { y, z } = match.ball.position;
+    step(i === 0, i >= 64 && i < 72 ? 40 : 0);
+    const end = match.ball.position;
+    if (z > 0 && end.z <= 0)
+      clearance = y + (end.y - y) * z / (z - end.z) - TABLE.height - TABLE.netHeight - BALL.radius;
+  }
+  expect(clearance).toBeGreaterThan(0.04);
+  expect(hits.map((hit) => hit.kind)).toEqual(["paddle", "table", "table", "paddle"]);
+  expect(hits.at(2)?.point.z).toBeLessThan(-1.1);
+  expect(match.outcome).toBeUndefined();
+});
+
 test("a cord that drops in repeats the second serve, a blocked serve changes sides", () => {
   const { match, hits, serve } = drill("alternate", 1);
-  serve(287);
+  serve(1250);
   expect(hits.map((hit) => hit.kind)).toEqual(["paddle", "table", "cord", "table"]);
   expect(match.outcome).toBe("Let");
   restart(match);
   expect(match.service?.turn).toBe(1);
   expect(match.service?.server).toBe("player");
-  serve(310);
+  serve(1450);
   expect(match.outcome).toBe("Serve into net");
   restart(match);
   expect(match.service?.server).toBe("bot");
@@ -194,7 +222,7 @@ test("a wide serve faults while a glancing top edge is in", () => {
   wide.serve(225, 175);
   expect(wide.match.outcome).toBe("Serve out");
   const edge = drill();
-  edge.serve(185, 175);
+  edge.serve(185, 158);
   expect(edge.hits.at(-1)?.kind).toBe("edge");
   expect(edge.match.service?.phase).toBe("live");
 });

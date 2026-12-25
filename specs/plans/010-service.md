@@ -7,11 +7,13 @@ service order at deuce belong to the singles game.
 
 ## 5.4.1 Flight and decisions
 
-Release behind the end line at 1.04 m with 3.015 m/s upward velocity
-and zero spin. Integrate the toss with the existing air model at 120 Hz.
-The ball rises about 43 cm. Plan for contact on the way down, halfway
-through tick 72. Solve for a moving blade that can supply the requested
-pace and spin. The collision solver supplies the actual rebound.
+Release behind the end line at 1.04 m with zero spin. Integrate the toss
+with the existing air model at 120 Hz. Both serves meet the descending
+ball near release height. The local toss rises 59 cm at 3.561 m/s initial
+speed and reaches contact halfway through tick 84. The partner's toss
+rises 43 cm at 3.015 m/s and reaches contact halfway through tick 72.
+Solve for a moving blade that can supply the requested pace and spin.
+The collision solver supplies the actual rebound.
 
 Require a top or upper edge contact on the serving half, then one on
 the receiving half. A net assembly touch between those contacts makes
@@ -23,9 +25,12 @@ receiving bounce unlocks returns. Count returns from that point onward.
 
 Move into position and left-click to release. The ball stops following
 the feet at release. Collect sensitivity-adjusted mouse travel for the
-first half second. Forward travel sets pace and topspin. Side travel
-steers the shot and adds sidespin. Keep a minimum forward gesture to
-distinguish a stroke from idle mouse jitter. Assist the final 100 ms
+first 600 ms. Keep the longest forward push and its lateral aim so a
+return to neutral preserves the shot. Show **Swing ready** once the swipe
+clears the minimum travel of 10 counts. Forward travel sets pace and
+topspin. Above 185 counts, reduce the gain smoothly to keep fast serves
+clear of the net. Side travel steers the shot and adds sidespin.
+Assist the final 100 ms
 and blend the follow-through into the live paddle. Test a normal push,
 a fast flat serve into the net and a wide diagonal from different depths.
 

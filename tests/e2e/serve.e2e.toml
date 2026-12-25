@@ -64,7 +64,8 @@ requestAnimationFrame(() => {
     Object.defineProperty(event, "timeStamp", {value: base+(tick+0.5)*1000/120});
     court.dispatchEvent(event);
   }
-  for (let k=20;k<30;k++) move(k, 0, -11);
+  // Start after the old half-second cutoff and drive firmly.
+  for (let k=65;k<73;k++) move(k, 0, -42);
   requestAnimationFrame(() => window.target = 340);
 });
 true
@@ -82,12 +83,22 @@ out = "serve-toss.png"
 
 [[steps]]
 action = "eval"
-expr = "window.target=638; true"
+expr = "window.target=630; true"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".score strong"
+text = "Swing ready"
+
+[[steps]]
+action = "eval"
+expr = "window.target=738; true"
 
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "window.elapsed === 638"
+expr = "window.elapsed === 738"
 
 [[steps]]
 action = "screenshot"

@@ -57,7 +57,7 @@
     });
   }
 
-  function showServe({ server: side, phase }: Service): void {
+  function showServe({ server: side, phase, forward }: Service): void {
     const local = side === "player";
     server = local ? "Your serve" : "Bot serve";
     if (phase === "live")
@@ -66,8 +66,10 @@
       cue = "Get ready";
     else if (phase === "ready")
       cue = "Click to toss";
+    else if (phase === "toss")
+      cue = forward ? "Swing ready" : "Swipe forward";
     else
-      cue = phase === "toss" ? "Swipe forward" : "Serving";
+      cue = "Serving";
   }
 
   onMount(() => {

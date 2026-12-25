@@ -43,6 +43,7 @@ drives their timing, loudness, pitch and stereo position.
 Open **Serve** or go to `/#serve` and select **Practice serves**. On your
 turn, left-click once to toss. Swipe forward while the ball is in the air.
 A longer push adds pace. Angle the swipe to place the ball and add sidespin.
+When **Swing ready** appears, you can bring the mouse back to centre.
 The swing finishes automatically. Once the ball lands on both halves,
 continue the rally with the usual controls.
 

@@ -21,12 +21,18 @@ export interface Service {
   stroke?: Counter;
   forward: number;
   right: number;
+  travel: { forward: number; right: number };
 }
 
 export const BOT_TOSS = Object.freeze({ x: 0, y: 1.04, z: -TABLE.length / 2 - 0.15 });
 export const TOSS_TICKS = 0.6 * SIMULATION_HZ - 0.5;
 const PRESENT = Math.round(0.45 * SIMULATION_HZ);
-const RELEASE_SPEED = 3.015;
+// Both tosses fall back to the same contact height. Give the local
+// player another 100 ms to see the ball and complete the swipe.
+const PLAYER_TOSS_TICKS = 0.7 * SIMULATION_HZ - 0.5;
+const PLAYER_RELEASE = 3.561;
+const BOT_RELEASE = 3.015;
+const MIN_PUSH = 10;
 const COMMIT = 12.5;
 
 export function serverFor(mode: ServeMode, turn: number): Service["server"] {
@@ -35,24 +41,34 @@ export function serverFor(mode: ServeMode, turn: number): Service["server"] {
 
 // Plan at a half tick on the descending leg. Integrate the same vertical
 // toss as the live ball, then solve for the rubber velocity at contact.
-function fallingBall(): BallState {
+function fallingBall(ticks: number, speed: number): BallState {
   const ball = {
     position: { x: 0, y: BOT_TOSS.y, z: 0 },
-    velocity: { x: 0, y: RELEASE_SPEED, z: 0 },
+    velocity: { x: 0, y: speed, z: 0 },
     angularVelocity: { x: 0, y: 0, z: 0 },
   };
-  for (let i = 0; i < Math.floor(TOSS_TICKS); i++)
+  for (let i = 0; i < Math.floor(ticks); i++)
     stepFreeFlight(ball);
   return flightAt(ball, "air", 0.5 / SIMULATION_HZ);
 }
 
-const falling = fallingBall();
+const botContact = fallingBall(TOSS_TICKS, BOT_RELEASE);
+const playerContact = fallingBall(PLAYER_TOSS_TICKS, PLAYER_RELEASE);
+
+// Preserve touch and placement on ordinary pushes. Roll off only the
+// extra travel of a long flick so fast serves still clear the tape.
+function servePace(forward: number): number {
+  const extra = Math.max(0, forward - 185);
+  const push = forward - extra + 28 * Math.log1p(extra / 28);
+  return Math.min(1.45, push / 210);
+}
 
 function prepare(service: Service, ball: BallState, start: PaddlePose): Counter | undefined {
   const home = service.server === "player";
   const direction = home ? -1 : 1;
   const { x, z } = ball.position;
-  const pace = Math.min(1.45, service.forward / 210);
+  const falling = home ? playerContact : botContact;
+  const pace = servePace(service.forward);
   const brush = Math.tanh(service.right / 100);
   const depth = Math.abs(z) + BOT_TOSS.z;
   // A deeper toss needs more carry. The bot drives a little steeper so
@@ -100,6 +116,7 @@ export function createService(mode: ServeMode, turn: number, ball: BallState): S
     at: PRESENT + TOSS_TICKS,
     forward: 0,
     right: 0,
+    travel: { forward: 0, right: 0 },
   };
   if (server === "bot") {
     Object.assign(ball.position, BOT_TOSS);
@@ -116,13 +133,26 @@ export function createService(mode: ServeMode, turn: number, ball: BallState): S
 
 export function release(service: Service, ball: BallState, age: number): void {
   service.phase = "toss";
-  service.at = age + TOSS_TICKS;
-  ball.velocity.y = RELEASE_SPEED;
+  const home = service.server === "player";
+  service.at = age + (home ? PLAYER_TOSS_TICKS : TOSS_TICKS);
+  ball.velocity.y = home ? PLAYER_RELEASE : BOT_RELEASE;
 }
 
 export function presentBall(ball: BallState, player: PlayerState): void {
   ball.position.x = player.position.x;
   ball.position.z = Math.max(-BOT_TOSS.z, Math.min(1.72, player.position.z - 0.35));
+}
+
+// Returning the mouse to neutral after an early swipe should not undo
+// the stroke. Keep the direction at maximum extension, including a brush.
+function recordSwipe(service: Service, motion: TickInput["paddle"]): void {
+  const { travel } = service;
+  travel.forward = Math.max(0, travel.forward + motion.forward);
+  travel.right += motion.right;
+  if (travel.forward >= MIN_PUSH && travel.forward >= service.forward) {
+    service.forward = travel.forward;
+    service.right = travel.right;
+  }
 }
 
 // Accumulate the forward gesture while the ball is in the air. Commit the
@@ -141,17 +171,15 @@ export function servingHand(
       release(service, ball, age);
   }
   const ticks = age - service.at;
-  if (service.phase === "toss" && input && ticks <= -COMMIT) {
-    service.forward = Math.max(0, service.forward + input.paddle.forward);
-    service.right += input.paddle.right;
-  }
+  if (service.phase === "toss" && input && ticks <= -COMMIT)
+    recordSwipe(service, input.paddle);
   if (service.stroke) {
     const next = age + 1;
     const pose = partnerPose(service.stroke, Math.max(next, service.at - 6), blade);
     const progress = (ticks + COMMIT) / (COMMIT - 1.5);
     return blend(service.stroke.start, pose, progress);
   }
-  const load = service.phase === "ready" ? 0 : Math.sin(Math.PI * (1 + ticks / TOSS_TICKS));
+  const load = service.phase === "ready" ? 0 : Math.sin(Math.PI * (1 + ticks / PLAYER_TOSS_TICKS));
   const wind = {
     ...blade,
     position: {
@@ -163,7 +191,7 @@ export function servingHand(
   if (
     service.phase === "toss" &&
     ticks === -COMMIT &&
-    service.forward >= 10 &&
+    service.forward > 0 &&
     Math.hypot(player.position.x - ball.position.x, player.position.z - ball.position.z) < 0.83
   )
     service.stroke = prepare(service, ball, wind);
