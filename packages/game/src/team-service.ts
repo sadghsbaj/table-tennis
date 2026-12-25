@@ -1,15 +1,12 @@
 import { servingSeat, type Match } from "./match";
-import { createService, presentBall, release, TOSS_TICKS, type Service } from "./service";
-import type { PaddleSweep, SeatId } from "./paddle-contact";
+import { createService, presentBall, release, TOSS_TICKS } from "./service";
+import type { PaddleSweep } from "./paddle-contact";
+import type { SeatService } from "./point";
 import type { TeamActor, TeamRally } from "./team-rally";
-
-export interface TeamService extends Service {
-  seat: SeatId;
-}
 
 // A bot always performs the authored serve facing +Z. The teammate's
 // toss, grip and angular velocity rotate together with the whole actor.
-export function setupServe(state: TeamRally, match: Match): TeamService {
+export function setupServe(state: TeamRally, match: Match): SeatService {
   const seat = servingSeat(match);
   const turn = match.player + match.bot;
   const ball = state.ball;
@@ -42,7 +39,7 @@ export function releaseBot(state: TeamRally): void {
     release(service, state.ball, state.age);
 }
 
-export function serverSweep(state: TeamRally, service: TeamService, local: PaddleSweep): PaddleSweep
+export function serverSweep(state: TeamRally, service: SeatService, local: PaddleSweep): PaddleSweep
   | undefined {
   if (service.phase !== "toss" || !service.stroke || state.age <= service.at - 5)
     return;

@@ -2,6 +2,7 @@ import { counterMotion, READY_X, READY_Z } from "./stroke";
 import type { BodySweep } from "./body-contact";
 import type { PaddlePose } from "./paddle";
 import type { Counter } from "./partner";
+import type { BallState } from "./state";
 import type { Vector3 } from "./world";
 
 export interface TeamPose {
@@ -16,7 +17,15 @@ export function halfTurn({ x, y, z }: Vector3): Vector3 {
   return { x: -x, y, z: -z };
 }
 
-function worldBlade(blade: PaddlePose, origin: number, home: boolean): PaddlePose {
+export function turnBall(ball: BallState): BallState {
+  return {
+    position: halfTurn(ball.position),
+    velocity: halfTurn(ball.velocity),
+    angularVelocity: halfTurn(ball.angularVelocity),
+  };
+}
+
+export function worldBlade(blade: PaddlePose, origin: number, home: boolean): PaddlePose {
   const relative = home ? halfTurn(blade.position) : { ...blade.position };
   relative.x += origin;
   return (

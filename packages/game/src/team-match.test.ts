@@ -107,3 +107,13 @@ test("a complete match freezes on game point and cannot award twice", () => {
     stepTeamRally(state, { from: state.localPose.blade, to: state.localPose.blade });
   expect(state).toEqual(frozen);
 });
+
+test("waiting for a human toss cannot time out an unplayed serve", () => {
+  const match = startMatch({ difficulty: "Hard", first: "player" });
+  const state = createTeamMatch(match);
+  state.age = 500;
+  tick(state);
+  expect(state.service?.phase).toBe("ready");
+  expect(state.match).toBe(match);
+  expect(state.outcome).toBeUndefined();
+});
