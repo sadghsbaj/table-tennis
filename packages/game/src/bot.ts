@@ -25,7 +25,9 @@ export function createBot(difficulty: Difficulty = "Easy"): Bot | undefined {
 interface Response {
   lane: number;
   drive: number;
-  late: number;
+  delay: number;
+  punch: number;
+  drift: number;
   reaction: number;
 }
 
@@ -45,7 +47,8 @@ export function readShot(
   const seconds = ticks / SIMULATION_HZ;
   const since = Math.max(0, age + ticks - bot.last) / SIMULATION_HZ;
   const fatigue = bot.load * Math.exp(-since / 2.35);
-  const reach = Math.abs(x) + 0.55 * Math.abs(x - bot.x) * Math.exp(-since / 1.2);
+  const change = x - bot.x;
+  const reach = Math.abs(x) + 0.55 * Math.abs(change) * Math.exp(-since / 1.2);
   const surprise = bot.last ? Math.max(0, incoming - bot.speed) * 0.006 : 0;
   const reaction = (hard ? 0.085 : 0.115) + surprise + fatigue * 0.14;
   const needed = reaction + (hard ? 0.12 : 0.13) + reach * (hard ? 0.21 : 0.26);
@@ -62,6 +65,17 @@ export function readShot(
   const attack = balance * (0.45 + 0.55 * opening);
   const rhythm = Math.sin(run * 2.4 + returns * 1.89);
   const lane = (hard ? 0.46 : 0.29) * rhythm * (0.5 + 0.5 * balance) - 0.14 * x;
-  const drive = attack * (hard ? 0.69 : 0.34) * (0.72 + 0.28 * Math.cos(returns * 2.1 + run));
-  return { lane, drive, late: Math.max(0, -reserve), reaction };
+  const intent = Math.cos(returns * 2.1 + run);
+  const drive = attack * (hard ? 0.69 : 0.34) * (0.72 + 0.28 * intent);
+
+  // An attacking player caught short can compress the backswing into a
+  // punch block. It buys time but leaves less room to cushion the ball.
+  const late = Math.max(0, Math.round(-reserve * SIMULATION_HZ));
+  const commit = Math.max(0, intent);
+  const delay = Math.max(0, late - Math.round((hard ? 10 : 8) * commit));
+  const punch = commit * Math.min(1, late / 7) * (hard ? 1 : 1.16);
+  // When stretched across the table the hand trails the change of lane.
+  const stretch = Math.max(0, Math.min(1, (late - 4) / 8));
+  const drift = (hard ? 0.08 : 0.09) * stretch * Math.tanh(2.5 * change);
+  return { lane, drive, delay, punch, drift, reaction };
 }

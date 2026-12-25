@@ -161,10 +161,19 @@ export function planCounter(
     },
     180 + (z + 1.18) * 78 + 170 * drive,
   );
-  if (!hit || hit.normal.z < 0.65 || dot(hit.speed, hit.speed) > 8 ** 2)
+  if (!hit || hit.normal.z < 0.65)
     return;
   const contact = contactPose(ball.position, hit.normal);
-  const delay = Math.round((response?.late ?? 0) * SIMULATION_HZ);
+  if (response) {
+    // Open the face and carry more speed through a rushed punch. Let the
+    // real paddle sweep decide whether it lands, clips the rim or misses.
+    contact.pitch -= 0.13 * response.punch;
+    hit.speed.z += 0.5 * response.punch;
+    contact.position.x -= response.drift;
+  }
+  if (dot(hit.speed, hit.speed) > 8 ** 2)
+    return;
+  const delay = response?.delay ?? 0;
   const reaction = Math.max(0, (response?.reaction ?? 0) * SIMULATION_HZ - 10);
   const duration = bot
     ? Math.max(Math.min(32, ticks + 0.5), ticks + 0.5 + delay - reaction)

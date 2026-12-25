@@ -32,9 +32,12 @@ system and umpiring of hand, clothing and equipment violations.
 balls earlier on the rise. The available time, lateral distance, pace
 change and unfinished recovery determine how much of a swing fits.
 A balanced player drives with topspin and varies placement. A rushed player
-blocks. An overloaded player starts late, so the real paddle can catch the
-ball off-centre or miss it. Recovery is continuous in simulation time and
-resets between points. The score never changes the opponent's ability.
+blocks. Under pressure an attacking bot can shorten the backswing by up
+to ten ticks on Hard or eight on Medium. An open face and a firmer wrist
+can send the ball long. On a sudden change of side the hand can trail
+the ball and miss. A late swing can still drive the ball into the net.
+The paddle sweep and ball physics decide the result. Recovery is continuous
+in simulation time and resets between points. The score never changes the opponent's ability.
 
 ## Replays
 

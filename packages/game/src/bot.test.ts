@@ -1,29 +1,42 @@
 import { expect, test } from "vitest";
 
 import { createBot, readShot } from "./bot";
-import { stepCourtFlight } from "./bounce";
+import { stepCourtFlight, type CourtContact } from "./bounce";
 import { partnerPose, planCounter, READY, type Counter } from "./partner";
-import { SIMULATION_HZ } from "./world";
+import { SIMULATION_HZ, TABLE } from "./world";
 import type { Difficulty } from "./match";
 import type { BallState } from "./state";
 
-function returnsIn(ball: BallState, plan: Counter, age: number): boolean {
-  const events: string[] = [];
+type Result = "in" | "miss" | "net" | "short" | "long" | "wide";
+
+function replay(ball: BallState, plan: Counter, age: number): Result {
+  const hits: CourtContact[] = [];
   let from = READY;
-  for (let tick = age + 1; tick < age + 145 && events.length < 3; tick++) {
+  for (let tick = age + 1; tick < age + 180; tick++) {
     const to = partnerPose(plan, tick);
-    const hits = stepCourtFlight(ball, "air", events.length === 1 ? { from, to } : undefined);
-    for (const hit of hits)
-      events.push(hit.kind === "table" && hit.point.z > 0 ? "in" : hit.kind);
+    const sweep = hits.length === 1 ? { from, to } : undefined;
+    hits.push(...stepCourtFlight(ball, "air", sweep));
+    if (ball.position.y < 0.7 || hits.length >= 5)
+      break;
     from = to;
   }
-
-  return events.join() === "table,paddle,in";
+  if (hits.at(1)?.kind !== "paddle")
+    return "miss";
+  const returnPath = hits.slice(2);
+  const landing = returnPath.find((hit) => hit.kind === "table" || hit.kind === "edge");
+  if (landing && landing.point.z > 0)
+    return "in";
+  if (returnPath.some((hit) => hit.kind === "net" || hit.kind === "cord"))
+    return "net";
+  if (landing)
+    return "short";
+  return Math.abs(ball.position.x) > TABLE.width / 2 ? "wide" : "long";
 }
 
 // Replay the 12 m/s central drive from the mouse test, with enough time
 // between attempts to compare a sustained attack with a rested block.
-function series(level: Difficulty, spacing: number, lateral = 0): number {
+function attempts(level: Difficulty, spacing: number, lateral = 0, run = 1): Result[] {
+  const results: Result[] = [];
   const bot = createBot(level);
   for (let i = 0; i < 8; i++) {
     const age = i * spacing;
@@ -32,13 +45,17 @@ function series(level: Difficulty, spacing: number, lateral = 0): number {
       velocity: { x: i % 2 ? lateral : -lateral, y: 0.382, z: -12 },
       angularVelocity: { x: -103, y: 0, z: 0 },
     };
-    const plan = planCounter(ball, READY, age, i, 1, bot);
-    if (!plan)
-      return i;
-    if (!returnsIn(ball, plan, age))
-      return i;
+    const plan = planCounter(ball, READY, age, i, run, bot);
+    const result = plan ? replay(ball, plan, age) : "miss";
+    results.push(result);
+    if (result !== "in")
+      break;
   }
-  return 8;
+  return results;
+}
+
+function series(level: Difficulty, spacing: number, lateral = 0): number {
+  return attempts(level, spacing, lateral).filter((result) => result === "in").length;
 }
 
 test("deeper blocks and recovery time decide a repeated drive", () => {
@@ -68,5 +85,35 @@ test(
     const surprise = readShot(hard, ready, 12, 120, 40, 1, 2);
     expect(surprise.reaction).toBeGreaterThan(steady.reaction);
     expect(surprise.drive).toBeLessThan(attack.drive);
+  },
+);
+
+test("under pressure a hard block can land, drop into the net, run long or miss", () => {
+  const results = new Set<Result>();
+  for (let run = 1; run <= 40; run++) {
+    const lateral = [0, 0.65, 1.3, 1.8][run % 4];
+    for (const result of attempts("Hard", 110, lateral, run))
+      results.add(result);
+  }
+  for (const result of ["in", "net", "miss", "long"] as const)
+    expect(results.has(result)).toBe(true);
+});
+
+test(
+  "a rested bot keeps the original strike and Hard recovers more time under pressure",
+  () => {
+    const hard = createBot("Hard");
+    const medium = createBot("Medium");
+    if (!hard || !medium)
+      throw new Error("Missing difficulty");
+    const position = { x: 0.45, y: 1.04, z: -1.4 };
+    const ready = readShot({ ...hard }, position, 8, 120, 88, 2, 2);
+    expect(ready).toMatchObject({ punch: 0, delay: 0, drift: 0 });
+    const a = readShot({ ...hard, load: 2, x: -0.5 }, position, 12, 120, 36, 2, 2);
+    const b = readShot({ ...medium, load: 2, x: -0.5 }, position, 12, 120, 36, 2, 2);
+    expect(a.punch).toBeGreaterThan(0);
+    expect(a.punch).toBeLessThan(b.punch);
+    expect(a.delay).toBeLessThan(b.delay);
+    expect(a.drift).toBeLessThan(b.drift);
   },
 );
