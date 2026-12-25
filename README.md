@@ -5,6 +5,11 @@ opens in an inspection view. Drag to orbit, scroll or pinch to zoom, and use
 **Reset** to return to the starting angle. The paddle and ball on the table
 are stationary props for scale.
 
+Use the weather icons in the [lakeside hall](specs/plans/013-lakeside-hall.md)
+to switch between **Sunny**, **Cloudy**, **Rain** and **Snow**. The browser
+remembers the choice across views. On larger screens you can also switch
+weather before play or from the pause menu. Ball physics stay the same.
+
 ## Play singles
 
 Open **Singles** or go to `/#match`. Select **Easy**, **Medium** or **Hard**.

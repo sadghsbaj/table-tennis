@@ -11,6 +11,7 @@
     type SceneViewer,
     type ViewMode,
   } from "./rendering/viewer";
+  import Weather from "./Weather.svelte";
   import type { FrameMeter } from "./frame-rate";
 
   let { mode }: { mode: ViewMode } = $props();
@@ -239,6 +240,9 @@
       </button>
     {/if}
   </header>
+  {#if viewer && !character}
+    <Weather {viewer} visible={mode === "court" || machine} />
+  {/if}
   {#if message}
     <p role="status">{message}</p>
   {:else if machine}

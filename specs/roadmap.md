@@ -15,7 +15,7 @@ of the previous step before adding another mechanic.
 | 3     | Ball physics                                                                                                          | Repeatable shots cover bounce, net contact, drag and shots that land long.                              |
 | 4     | [Rally controls](plans/007-rally-controls.md)                                                                         | Players can repeat a safe return, aim a drive and deliberately curve a shot in practice.                |
 | 5     | [Singles](plans/011-singles.md), [animated partner](plans/009-animated-partner.md) and [serves](plans/010-service.md) | A full local game against a bot includes serves, scoring, pause and restart.                            |
-| 6     | [Presentation](plans/012-court-feedback.md)                                                                           | One finished court, animated players, sound and a readable HUD make each contact clear.                 |
+| 6     | [Court feedback](plans/012-court-feedback.md) and [lakeside hall](plans/013-lakeside-hall.md)                         | One finished court, animated players, sound and a readable HUD make each contact clear.                 |
 | 7     | Depth and doubles                                                                                                     | Spin, bot tuning and 2v2 with a bot partner hold up in playtests.                                       |
 | 8     | Online play                                                                                                           | Friends can invite each other, finish 1v1 and 2v2 matches and agree on the score under realistic delay. |
 

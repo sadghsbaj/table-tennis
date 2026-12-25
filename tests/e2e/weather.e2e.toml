@@ -1,0 +1,162 @@
+name = "Change the light in the hall and keep the weather for singles"
+viewport = "1440x900"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "button[aria-label='Sunny'][aria-pressed='true']"
+
+[[steps]]
+action = "eval"
+expr = """
+window.sample = name => requestAnimationFrame(() => {
+  const tile = document.createElement('canvas');
+  tile.width = 80;
+  tile.height = 50;
+  const ctx = tile.getContext('2d');
+  ctx.drawImage(document.querySelector('canvas'), 0, 0, 80, 50);
+  const pixels = ctx.getImageData(0, 0, 80, 50).data;
+  window[name] = pixels.reduce((sum, channel, i) => sum + (i % 4 === 3 ? 0 : channel), 0) / 12000;
+});
+// Compare two frames of the stationary inspection camera. Only the windows move.
+window.checkMotion = name => {
+  const gl = document.querySelector('canvas').getContext('webgl2');
+  const read = y => {
+    const pixels = new Uint8Array(480 * 160 * 4);
+    gl.readPixels(0, y, 480, 160, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    return pixels;
+  };
+  const top = gl.drawingBufferHeight - 160;
+  const changed = (a,b) => a.reduce((n,value,i) => n + (Math.abs(value-b[i]) > 5),0);
+  requestAnimationFrame(() => {
+    const windowView = read(top), floor = read(0);
+    setTimeout(() => requestAnimationFrame(() => {
+      const outdoors = changed(windowView,read(top));
+      const indoors = changed(floor,read(0));
+
+      window[name] = outdoors > 30 && indoors === 0;
+    }), 150);
+  });
+};
+sample('sun');
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.sun > 60"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Cloudy']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "button[aria-label='Cloudy'][aria-pressed='true']"
+
+[[steps]]
+action = "eval"
+expr = "sample('Cloudy'); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.Cloudy > 60 && Math.abs(Cloudy - sun) > 2"
+
+[[steps]]
+action = "screenshot"
+out = "hall-cloudy.png"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Rain']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "button[aria-label='Rain'][aria-pressed='true']"
+
+[[steps]]
+action = "eval"
+expr = "sample('Rain'); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.Rain > 60 && Rain < Cloudy - 5"
+
+[[steps]]
+action = "eval"
+expr = "checkMotion('rainMoves'); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.rainMoves"
+
+[[steps]]
+action = "screenshot"
+out = "hall-rain.png"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Snow']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "button[aria-label='Snow'][aria-pressed='true']"
+
+[[steps]]
+action = "eval"
+expr = "sample('Snow'); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.Snow > Rain + 10"
+
+[[steps]]
+action = "eval"
+expr = "checkMotion('snowMoves'); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.snowMoves"
+
+[[steps]]
+action = "screenshot"
+out = "hall-snow.png"
+
+[[steps]]
+action = "click"
+selector = "a[href='#match']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Singles match'][data-engine]"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "button[aria-label='Snow'][aria-pressed='true']"
+
+[[steps]]
+action = "screenshot"
+out = "singles-snow.png"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Sunny']"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

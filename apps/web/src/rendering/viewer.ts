@@ -1,7 +1,5 @@
 import {
-  Color,
   DirectionalLight,
-  HemisphereLight,
   MathUtils,
   PCFShadowMap,
   PerspectiveCamera,
@@ -25,6 +23,7 @@ import { createPracticePaddle } from "./court/paddle";
 import { createPractice, type DrawPlayer, type Practice } from "./court/practice";
 import { returnResult } from "./court/shots";
 import { createTable } from "./court/table";
+import { createEnvironment, type Environment, type Weather } from "./court/weather";
 import { createPartner } from "./partner/partner";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
@@ -34,6 +33,7 @@ export type ViewMode = "court" | "character" | "flight" | "machine" | "rally" | 
 export interface SceneViewer {
   flight?: FlightPreview;
   practice?: Practice;
+  weather(mode: Weather): void;
   pose(stance: Stance): void;
   skeleton(visible: boolean): void;
   focus(): void;
@@ -71,7 +71,7 @@ function setupCamera(
     orbit.target.y = 0.86;
   } else {
     camera.position.set(2.89, 1.64, 2.04);
-    orbit.target.y = 0.35;
+    orbit.target.y = 0.61;
   }
   orbit.minDistance = character ? 0.75 : 1.68;
   orbit.maxDistance = character ? 7 : 3.86;
@@ -212,9 +212,10 @@ export function mountViewer(
   renderer.shadowMap.autoUpdate = false;
   const scene = new Scene();
   const sun = sunlight();
-  const camera = new PerspectiveCamera(45, 1, 0.025, 24);
+  const camera = new PerspectiveCamera(45, 1, 0.025, character ? 24 : 110);
   const orbit = setupCamera(camera, canvas, mode);
 
+  let environment: Environment | undefined;
   let studio: Studio | undefined;
   let flight: FlightPreview | undefined;
   let practice: Practice | undefined;
@@ -235,8 +236,11 @@ export function mountViewer(
 
   function draw(timestamp: number): void {
     practice?.advance(timestamp);
-    if (flight && previous !== undefined)
-      flight.advance(Math.min(0.1, (timestamp - previous) / 1000));
+    if (previous !== undefined) {
+      const dt = Math.min(0.1, (timestamp - previous) / 1000);
+      flight?.advance(dt);
+      environment?.advance(dt);
+    }
     previous = timestamp;
     renderer.render(scene, camera);
     meter.frame(timestamp);
@@ -288,8 +292,8 @@ export function mountViewer(
     if (character) {
       studio = createStudio(scene, sun);
     } else {
-      scene.background = new Color(0xbde3f7);
-      scene.add(new HemisphereLight(0xe5f2ff, 0xffdebc, 1.94));
+      environment = createEnvironment(scene, sun);
+      environment.change("Sunny");
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine" || mode === "rally" || mode === "serve" || mode === "match")
@@ -312,6 +316,10 @@ export function mountViewer(
     return {
       flight,
       practice,
+      weather(mode) {
+        environment?.change(mode);
+        renderer.shadowMap.needsUpdate = true;
+      },
       pose(stance) {
         studio?.pose(stance);
         if (studio && focused && orbit) {

@@ -12,10 +12,8 @@ function model(): Group {
   const brush = {
     createLinearGradient: () => ({ addColorStop: vi.fn() }),
     fillRect: vi.fn(),
-    fillText: vi.fn(),
     strokeRect: vi.fn(),
     scale: vi.fn(),
-    transform: vi.fn(),
   };
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => brush }) });
   return createTable();
@@ -89,7 +87,9 @@ test("shared table resources are released once across all cloned parts", () => {
   const material = vi.spyOn(net.material, "dispose");
   table.add(net.clone());
   disposeModel(table);
-  expect(texture).toHaveBeenCalledTimes(3);
+  // Only the playing lines and net use canvas textures.
+  expect(texture).toHaveBeenCalledTimes(2);
+  expect(new Set(texture.mock.contexts).size).toBe(2);
   expect(geometry).toHaveBeenCalledTimes(1);
   expect(material).toHaveBeenCalledTimes(1);
 });

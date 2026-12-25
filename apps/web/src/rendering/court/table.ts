@@ -35,10 +35,10 @@ function addTop(table: Group): void {
     blue.addColorStop(1, "#0e45a2");
     ctx.fillStyle = blue;
     ctx.fillRect(0, 0, width, length);
-    ctx.strokeStyle = "#fffdf1";
+    ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 0.02;
     ctx.strokeRect(0.01, 0.01, width - 0.02, length - 0.02);
-    ctx.fillStyle = "#fffdf1";
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(width / 2 - 0.0015, 0, 0.003, length);
     const shade = ctx.createLinearGradient(0, length / 2 - 0.07, 0, length / 2 + 0.04);
     shade.addColorStop(0, "transparent");
@@ -63,32 +63,6 @@ function apron(): Group {
   ).name = "Apron";
   box(frame, trim, [width - 0.012, 0.008, length - 0.012], [0, height - 0.036, 0], 0.003);
 
-  const map = paint(1024, 128, (ctx) => {
-    ctx.fillStyle = "#ff7738";
-    ctx.transform(1, 0, -0.35, 1, 40, 0);
-    for (let i = 0; i < 3; i++)
-      ctx.fillRect(i * 46, 22, 32, 84);
-    ctx.fillStyle = "#fffdf1";
-    ctx.font = "900 96px sans-serif";
-    ctx.fillText("RALLY", 170, 100);
-    ctx.font = "600 58px monospace";
-    ctx.fillText("T T – 0 1", 620, 92);
-  });
-  const badge = new MeshStandardMaterial({ map, transparent: true });
-  for (const side of [-1, 1]) {
-    const end = panel(frame, badge, 0.42, 0.0525, [0, height - 0.079, side * (length / 2 - 0.008)]);
-    end.rotation.y = side < 0 ? Math.PI : 0;
-    for (const half of [-1, 1]) {
-      const rail = panel(
-        frame,
-        badge,
-        0.42,
-        0.0525,
-        [side * (width / 2 - 0.008), height - 0.079, half * 0.71],
-      );
-      rail.rotation.y = side * Math.PI / 2;
-    }
-  }
   return frame;
 }
 
