@@ -35,6 +35,7 @@ import { createFixedStepClock } from "../../fixed-step";
 import type { Controls } from "../../input/controls";
 import type { DrawTeam } from "../partner/team";
 
+import { DuelDrill } from "./duel";
 import { PracticeLog } from "./practice-log";
 import { Stride, type StepListener } from "./steps";
 import { recordFlight, sampleFlight, type FlightPath } from "./trajectory";
@@ -62,6 +63,7 @@ export interface Practice {
   log: PracticeLog;
   doubles?: DoublesDrill;
   team?: TeamRally;
+  duel?: DuelDrill;
 }
 
 type Draw = (
@@ -85,6 +87,10 @@ export interface DrawPartner {
   body?: PartnerBody;
 }
 
+function initialTeam(match?: MatchOptions): TeamRally {
+  return match ? createTeamMatch(startMatch(match)) : createTeamRally();
+}
+
 function practicePlayer(): PlayerState {
   const seat = createGameState("singles").home[0];
   if (!seat)
@@ -101,35 +107,37 @@ export function createPractice(
   drawPartner?: DrawPartner,
   serve?: ServeMode,
   match?: MatchOptions,
-  extra?: DrawPaddle | { drawTeam: DrawTeam },
+  extra?: DrawPaddle | { drawTeam: DrawTeam } | DuelDrill,
 ): Practice {
   const log = new PracticeLog();
   let alternate = false;
   let link: (() => LatencyRally) | undefined;
   let network: LatencyRally | undefined;
   const drawMate = typeof extra === "function" ? extra : undefined;
-  const drawTeam = typeof extra === "object" ? extra.drawTeam : undefined;
-  const team = drawTeam
-    ? match ? createTeamMatch(startMatch(match)) : createTeamRally()
-    : undefined;
+  const drawTeam = typeof extra === "object" && "drawTeam" in extra ? extra.drawTeam : undefined;
+  const duel = extra instanceof DuelDrill ? extra : undefined;
+  const team = drawTeam && initialTeam(match);
   const doubles = drawMate ? createDoublesDrill() : undefined;
   let previousMate = doubles?.mate.hand.blade;
-  let player = team?.pair.local.player ?? doubles?.local.player ?? practicePlayer();
+  function localSeat(): DoublesDrill["local"] | undefined {
+    return duel?.probe.live.home ?? team?.pair.local ?? doubles?.local;
+  }
+  let player = localSeat()?.player ?? practicePlayer();
   const previousFeet = { ...player.position };
   let input: PracticeInput | undefined;
   let stride = new Stride();
   let mateStride = doubles ? new Stride() : undefined;
   let onStep: StepListener | undefined;
   let onImpact: ImpactListener | undefined;
-  let hand = team?.pair.local.hand ?? doubles?.local.hand ?? createRallyHand(player);
+  let hand = localSeat()?.hand ?? createRallyHand(player);
   const training = drawPartner ? createTraining(serve, 0, match && startMatch(match)) : undefined;
   let current = readyBlade();
   let previous = current;
 
   const gaze = { eyes: new Vector3(), head: new Vector3() };
   let previousPartner = training?.partner;
-  const continuous = !!(training || team);
-  const machine = training ?? team ?? doubles ?? createBallMachine();
+  const continuous = !!(training || team || duel);
+  let machine = duel?.probe.live ?? training ?? team ?? doubles ?? createBallMachine();
   const loadTicks = -machine.age;
   let track = recordFlight(machine.ball, machine.age / SIMULATION_HZ);
   let clock = createFixedStepClock(step, skip);
@@ -147,7 +155,8 @@ export function createPractice(
   }
 
   function skip(time: number): void {
-    cancelStroke(hand);
+    if (!duel)
+      cancelStroke(hand);
     input?.skipTo(time);
   }
 
@@ -177,6 +186,13 @@ export function createPractice(
   function step(endMs: number): void {
     if (training?.match?.winner || team?.match?.winner)
       return;
+    if (duel) {
+      rememberPose();
+      const sample = input?.step(endMs);
+      advanceBall(() => duel.step(controls.block, sample));
+      current = hand.blade;
+      return;
+    }
     move(endMs);
     const sweep = { from: previous, to: current };
     if (network && training) {
@@ -210,7 +226,7 @@ export function createPractice(
     previousPartner = training?.partner;
     const feed = machine.feed;
     const outgoing = machine.struck;
-    const live = !training?.outcome && !team?.outcome;
+    const live = !training?.outcome && !team?.outcome && !duel?.probe.live.outcome;
     const hits = simulate();
     if (feed !== machine.feed)
       beginFlight();
@@ -237,6 +253,8 @@ export function createPractice(
   }
 
   function updateLog(feed: number, outgoing: boolean): void {
+    if (duel)
+      return;
     if (training)
       log.result(training.outcome ?? (training.struck && training.bounced ? "In" : ""));
     if (feed !== machine.feed || outgoing && !machine.struck)
@@ -288,6 +306,7 @@ export function createPractice(
   }
 
   function displayPlayer(alpha: number): void {
+    duel?.draw(alpha);
     drawPaddle?.(previous, current, alpha);
     if (doubles && previousMate)
       drawMate?.(previousMate, doubles.mate.hand.blade, rehearsal ? 1 : alpha);
@@ -334,6 +353,7 @@ export function createPractice(
     log,
     doubles,
     team,
+    duel,
     setLink(factory) {
       link = factory;
       network = link();
@@ -348,6 +368,8 @@ export function createPractice(
       input = source;
     },
     advance(timestamp) {
+      if (duel?.probe.live.match.winner)
+        return;
       if (training?.match?.winner || team?.match?.winner) {
         if (finishTicks < 2.4 * SIMULATION_HZ) {
           const alpha = finish.advance(timestamp);
@@ -355,7 +377,7 @@ export function createPractice(
           if (training)
             drawPartner?.(training.partner, training.partner, 1, training, age, gaze);
           if (team)
-            drawTeam?.(team, age, 1, gaze);
+            drawTeam(team, age, 1, gaze);
         }
         return;
       }
@@ -370,7 +392,8 @@ export function createPractice(
       }
     },
     suspend() {
-      cancelStroke(hand);
+      if (!duel)
+        cancelStroke(hand);
       clock.pause();
       rehearsal?.pause();
       finish.pause();
@@ -379,7 +402,7 @@ export function createPractice(
     setAutomatic(automatic) {
       hand.paddle.manual = !automatic;
     },
-    setPaused(value, rehearse = !match && !team) {
+    setPaused(value, rehearse = !match && !team && !duel) {
       frozen = value && !rehearse;
       if (value && rehearse)
         cancelStroke(hand);
@@ -410,15 +433,19 @@ export function createPractice(
         mateStride = new Stride();
         previousMate = doubles.mate.hand.blade;
       }
-      player = team?.pair.local.player ?? doubles?.local.player ?? practicePlayer();
-      hand = team?.pair.local.hand ?? doubles?.local.hand ?? createRallyHand(player);
+      if (duel) {
+        duel.restart(match?.first === "player" ? "home" : "away");
+        machine = duel.probe.live;
+      }
+      player = localSeat()?.player ?? practicePlayer();
+      hand = localSeat()?.hand ?? createRallyHand(player);
       if (training)
         Object.assign(
           training,
           createTraining(serve, 0, match && startMatch(match)),
           { best: training.best },
         );
-      else if (!doubles && !team)
+      else if (!doubles && !team && !duel)
         Object.assign(machine, createBallMachine());
       current = readyBlade();
       beginFlight();

@@ -67,6 +67,18 @@ Choose **Pair drill** at `/lab#pair` for repeatable ball-machine practice.
 
 See the [Free Doubles plan](specs/plans/016-free-doubles.md) for the team rules and tests.
 
+## Replay two input streams
+
+Open **Input replay** at `/lab#duel`, select **Stress** and click **Start
+match**. Blue serves first. Use WASD and the mouse as in singles. On your
+serve, click to toss and swipe forward. Press Space to pause.
+
+The match responds immediately. A second simulation replays both players'
+inputs with independent delays and stalls. **Behind** can rise during a
+stall. **Mismatches** should stay at zero. Changing the profile starts a
+new match. See the [test plan](specs/plans/017-multiplayer.md) for what
+this local comparison measures.
+
 ## Simulate latency
 
 Open **Latency** at `/lab#latency` and click **Play rally**. Start at 0 ms,

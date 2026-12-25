@@ -17,13 +17,14 @@
   let { mode, latency = false }: { mode: ViewMode; latency?: boolean } = $props();
   const character = $derived(mode === "character");
   const serve = $derived(mode === "serve");
-  const match = $derived(mode === "match");
+  const match = $derived(mode === "match" || mode === "duel");
   const rally = $derived(mode === "rally" || mode === "doubles" || serve || match);
   let score = $state.raw<Match>();
   const pairDrill = $derived(mode === "pair");
   const machine = $derived(mode === "machine" || pairDrill || rally);
   const titles = {
     match: "Singles",
+    duel: "Input replay",
     doubles: "Free Doubles",
     pair: "Pair drill",
     serve: "Serve",
@@ -190,7 +191,15 @@
         <span>Ball machine</span>
       </a>
     {/if}
-    {#if mode === "court" || mode === "rally" && !latency}
+    {#if mode === "court" || latency}
+      <a class="glass" href="#duel" aria-label="Input replay">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4" />
+        </svg>
+        <span>Input replay</span>
+      </a>
+    {/if}
+    {#if mode === "court" || mode === "rally" && !latency || mode === "duel"}
       <a class="glass" href="#latency" aria-label="Latency" title="Latency">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M2 12h5l3-9 4 18 3-9h5" />
@@ -467,9 +476,6 @@
     .machine header, .home {
       gap: .28rem;
       justify-content: center;
-    }
-    .home a.glass, .home button.glass.expand {
-      max-width: 8.6vw;
     }
     .machine a.glass, .home a.glass, button.glass.expand {
       width: 2.25rem;
@@ -748,9 +754,19 @@
     }
   }
 
-  @media (max-width: 25rem) {
-    .home a.glass {
-      padding: 0 0.38rem;
+  @media (max-width: 52rem) {
+    .home a.glass, .home button.glass.expand {
+      flex-shrink: 1;
+      min-width: 0;
+      padding-inline: 0.3rem;
+    }
+  }
+
+  @media (max-width: 35rem) {
+    .home a.glass, .home button.glass.expand {
+      aspect-ratio: 1;
+      height: auto;
+      padding: 0;
     }
   }
 

@@ -12,6 +12,7 @@
   import { onMount } from "svelte";
 
   import { ContactSounds } from "./audio/contacts";
+  import DuelPanel from "./DuelPanel.svelte";
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import LatencyPanel from "./LatencyPanel.svelte";
   import MatchHud from "./MatchHud.svelte";
@@ -127,6 +128,10 @@
       void sounds.start();
     sounds.setMuted(muted);
     remember("mute", muted);
+  }
+
+  function syncDuel(match: Match): void {
+    score = match;
   }
 
   function toggle(): void {
@@ -256,7 +261,15 @@
     {/each}
   </div>
 {/if}
-{#if score && !settings}
+{#if practice.duel}
+  <DuelPanel
+    drill={practice.duel}
+    {restart}
+    playing={capture === "active"}
+    hidden={settings}
+    onscore={syncDuel}
+  />
+{:else if score && !settings}
   <MatchHud {score} {started} {result} {cue} {configure} active={capture === "active"} />
 {/if}
 <footer class={{ active: capture === "active" }}>
@@ -448,7 +461,9 @@
           adds more spin. <b>Shortcuts</b> Space pauses the ball. R restarts practice. Esc releases
           the mouse.
         </div>
-        <button class="trace" onclick={saveTrace}>Save last 10 attempts · JSON</button>
+        {#if !practice.duel}
+          <button class="trace" onclick={saveTrace}>Save last 10 attempts · JSON</button>
+        {/if}
       </section>
     {:else if capture === "denied"}
       <p role="status">Mouse capture blocked. Click to retry.</p>
@@ -458,6 +473,8 @@
           You start left. Blue is your partner. Either of you can take the next ball.
         {:else if practice.doubles}
           You start left. Blue covers open space. Cross the middle to swap sides.
+        {:else if practice.duel}
+          Blue uses mouse inputs too. Click to toss on your serve, then swipe forward.
         {:else if score}
           Click to toss, then swipe forward. The orange dot marks the server.
         {:else if serve}

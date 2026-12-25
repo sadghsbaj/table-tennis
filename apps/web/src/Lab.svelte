@@ -16,7 +16,8 @@
       latency={scene === "latency"}
       mode={scene === "latency"
         ? "rally"
-        : scene === "character" ||
+        : scene === "duel" ||
+          scene === "character" ||
           scene === "flight" ||
           scene === "machine" ||
           scene === "doubles" ||

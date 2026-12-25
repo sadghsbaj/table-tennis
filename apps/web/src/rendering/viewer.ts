@@ -13,6 +13,7 @@ import type { FrameMeter } from "../frame-rate";
 
 import { createStudio, type Studio } from "./character/studio";
 import { createCourtBall } from "./court/ball";
+import { DuelDrill } from "./court/duel";
 import { createEquipment } from "./court/equipment";
 import { createFlightPreview, type FlightPreview } from "./court/flight";
 import { createHall } from "./court/hall";
@@ -29,7 +30,7 @@ import { createTeamView } from "./partner/team";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
 
-type PracticeMode = "machine" | "pair" | "doubles" | "rally" | "serve" | "match";
+type PracticeMode = "duel" | "machine" | "pair" | "doubles" | "rally" | "serve" | "match";
 export type ViewMode = "court" | "character" | "flight" | PracticeMode;
 
 function isPractice(mode: ViewMode): mode is PracticeMode {
@@ -142,6 +143,11 @@ function practiceHit(contacts: readonly CourtContact[], time: number): PracticeH
   );
 }
 
+function visibleHit(hit: PracticeHit | undefined, pair: boolean, tracking: boolean): PracticeHit
+  | undefined {
+  return pair || tracking ? hit : undefined;
+}
+
 function teamMiss(height: number): string {
   return height < 0.3 ? "Miss" : "";
 }
@@ -168,8 +174,11 @@ function setupPractice(
   const signal = launcher ? createLauncher(scene) : undefined;
   const showBall = createCourtBall(scene);
   const showNet = createNetMotion(scene);
-  const partner = launcher || mode === "doubles" ? undefined : createPartner(scene);
+  const partner = launcher || mode === "duel" || mode === "doubles"
+    ? undefined
+    : createPartner(scene);
   const paired = mode === "pair";
+  const solo = mode === "duel";
   let currentFeed = 0;
   let last: PracticeHit | undefined;
   let result = "";
@@ -185,6 +194,8 @@ function setupPractice(
     signal?.(ready);
     const position = showBall(path, time);
     showNet(path, time);
+    if (solo)
+      return;
     if (game) {
       onFeed(feed, undefined, teamResult(game), undefined, game);
       return;
@@ -195,7 +206,7 @@ function setupPractice(
       return;
     }
     const contact = practiceHit(path.contacts, time);
-    const hit = paired || log.tracking ? contact : undefined;
+    const hit = visibleHit(contact, paired, log.tracking);
     const miss = paired ? teamMiss(position.y) : log.miss;
     const retain = !paired && feed > 1 && !miss;
     const next = hit ?? (retain ? last : undefined);
@@ -218,9 +229,11 @@ function setupPractice(
     mode === "match"
       ? { difficulty: "Easy", first: Math.random() < 0.5 ? "player" : "bot" }
       : undefined,
-    mode === "doubles"
-      ? { drawTeam: createTeamView(scene) }
-      : mode === "pair" ? createPracticePaddle(scene, true) : undefined,
+    mode === "duel"
+      ? new DuelDrill(createPracticePaddle(scene, true))
+      : mode === "doubles"
+        ? { drawTeam: createTeamView(scene) }
+        : mode === "pair" ? createPracticePaddle(scene, true) : undefined,
   );
 }
 

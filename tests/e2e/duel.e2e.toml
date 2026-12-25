@@ -1,0 +1,59 @@
+name = "Replay both paddles under independent stalls while playing locally"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/lab"
+
+[[steps]]
+action = "click"
+selector = "a[href='#duel']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Replay profile'] button:nth-child(3)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside')?.textContent.includes('40 / 100 ms')"
+
+[[steps]]
+action = "screenshot"
+out = "duel.png"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "parseInt(document.querySelector('aside.playing div:nth-of-type(2) b')?.textContent) > 250"
+timeout_ms = 25000
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside b')?.textContent === '0 mismatches'"
+
+[[steps]]
+action = "screenshot"
+out = "duel-live.png"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Replay profile'] button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside div:nth-last-child(2) b')?.textContent === '0 ticks'"
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
