@@ -67,27 +67,25 @@ expr = "clips.length > beforeMute"
 [[steps]]
 action = "eval"
 expr = """
-window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyD"}));
+window.beforeCut = clips.length;
+const startCut = performance.now() + 50;
+for (const [type, code, delay] of [["keydown","KeyD",0],["keyup","KeyD",290],["keydown","KeyA",290]]) {
+  const event = new KeyboardEvent(type, {code});
+  Object.defineProperty(event, "timeStamp", {value: startCut + delay});
+  window.dispatchEvent(event);
+}
 true
 """
 
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "clips.some(c => c.length > 2 && c.offset < 0.72)"
-
-[[steps]]
-action = "eval"
-expr = """
-window.dispatchEvent(new KeyboardEvent("keyup", {code: "KeyD"}));
-window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyA"}));
-true
-"""
+expr = "clips.slice(beforeCut).some(c => c.length > 2 && c.offset < 0.72)"
 
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "clips.some(c => c.length > 2 && (c.offset === 0.72 || c.offset === 0.96))"
+expr = "clips.slice(beforeCut).some(c => c.length > 2 && (c.offset === 0.72 || c.offset === 0.96))"
 
 [[steps]]
 action = "eval"

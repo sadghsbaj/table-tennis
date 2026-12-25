@@ -26,7 +26,7 @@ import { createFixedStepClock } from "../../fixed-step";
 import type { Controls } from "../../input/controls";
 
 import { PracticeLog } from "./practice-log";
-import { partnerStep, Stride, type StepListener } from "./steps";
+import { Stride, type StepListener } from "./steps";
 import { recordFlight, sampleFlight, type FlightPath } from "./trajectory";
 import type { DrawPaddle } from "./paddle";
 
@@ -157,14 +157,8 @@ export function createPractice(
     if (feed !== machine.feed)
       beginFlight();
     recordImpacts(hits, live);
-    if (onStep) {
-      const near = stride.step(player);
-      const far = training && partnerStep(training, player.position.x);
-      if (near)
-        onStep(near);
-      if (far)
-        onStep(far);
-    }
+    if (onStep)
+      stride.update(player, training, onStep);
     if (training?.age === 0 && !training.service)
       onImpact?.("feed", player.position.x);
     updateLog(feed, outgoing);

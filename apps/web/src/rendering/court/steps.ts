@@ -40,7 +40,9 @@ export function partnerStep(training: Training, listenerX: number): Footfall | u
     away: true,
     offset: READY_X + (returning ? 0 : dx) + side * (lead ? 0.22 : -0.22) - listenerX,
     effort: effort * (lead && !returning ? 1 : 0.55),
-    skid: lead && !returning ? Math.min(1, Math.max(0, (reach / wind - 0.7) * 0.8)) : 0,
+    skid: lead && !returning && reach > 0.48 && reach / wind > 1.25
+      ? Math.min(1, (reach / wind - 0.7) * 0.8)
+      : 0,
   };
 }
 
@@ -51,28 +53,51 @@ export class Stride {
   private side = 1;
   private previous = 0;
   private cooldown = 0;
-  private quiet = 0;
+  private brakeCooldown = 0;
+  private squeakCooldown = 0;
 
-  step({ velocity }: PlayerState): Footfall | undefined {
+  // Share one quiet interval across both players, including between points.
+  // Keep the underlying shoe plant audible even when the squeak is suppressed.
+  update(player: PlayerState, training: Training | undefined, emit: StepListener): void {
+    this.squeakCooldown--;
+    this.play(this.step(player), emit);
+    if (training)
+      this.play(partnerStep(training, player.position.x), emit);
+  }
+
+  private play(step: Footfall | undefined, emit: StepListener): void {
+    if (!step)
+      return;
+    if (this.squeakCooldown > 0)
+      step.skid = 0;
+    if (step.skid > 0)
+      this.squeakCooldown = 2.5 * SIMULATION_HZ;
+    emit(step);
+  }
+
+  private step({ velocity }: PlayerState): Footfall | undefined {
     const speed = Math.hypot(velocity.x, velocity.z);
+    const movingFast = Math.abs(this.previous) > FOOTWORK.sideSpeed * 0.75;
     const brake = Math.abs(this.previous) - Math.sign(this.previous) * velocity.x;
     this.previous = velocity.x;
     this.cooldown--;
-    this.quiet--;
+    this.brakeCooldown--;
     if (speed < 0.08) {
       this.travel = 0;
       return;
     }
     this.travel += speed / SIMULATION_HZ;
-    const skid = this.quiet <= 0 ? Math.min(1, Math.max(0, (brake - 0.31) * 3.8)) : 0;
-    if (skid === 0 && (this.cooldown > 0 || this.travel < 0.16))
+    const plant = this.brakeCooldown <= 0 ? Math.min(1, Math.max(0, (brake - 0.31) * 3.8)) : 0;
+    if (plant === 0 && (this.cooldown > 0 || this.travel < 0.16))
       return;
-    if (skid > 0)
-      this.quiet = SIMULATION_HZ * 0.36;
+    if (plant > 0)
+      this.brakeCooldown = SIMULATION_HZ * 0.36;
     this.travel = 0;
     this.cooldown = SIMULATION_HZ * 0.21;
     this.side *= -1;
     const offset = this.side * 0.16 + velocity.x * 0.055;
-    return { away: false, offset, effort: Math.max(skid, speed / FOOTWORK.sideSpeed), skid };
+    // Releasing a key also plants the foot. Only a hard cut squeaks.
+    const skid = movingFast && brake > 0.85 ? plant : 0;
+    return { away: false, offset, effort: Math.max(plant, speed / FOOTWORK.sideSpeed), skid };
   }
 }

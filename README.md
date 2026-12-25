@@ -52,7 +52,7 @@ remembers mute and mouse sensitivity across practice and singles. Sound
 starts with mouse capture. The [ball contacts](apps/web/src/audio/contacts.wav)
 and [shoe, net and jersey sounds](apps/web/src/audio/court.wav) are trimmed
 mono samples from Sound. A shared stereo reverb places both players in the
-hall. Quick stops and wide lunges bring out the squeak of rubber soles.
+hall. Sharp turns and fast, wide lunges bring out the squeak of rubber soles.
 
 ## Practice serves
 

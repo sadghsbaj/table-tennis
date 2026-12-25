@@ -1,9 +1,9 @@
-import { createTraining } from "@table-tennis/game";
+import { createGameState, createTraining, SIMULATION_HZ, stepFootwork } from "@table-tennis/game";
 import { expect, test } from "vitest";
 
 import { InputBuffer } from "../input/buffer";
 import { createPractice, type PracticeImpact } from "../rendering/court/practice";
-import { partnerStep, type Footfall } from "../rendering/court/steps";
+import { partnerStep, Stride, type Footfall } from "../rendering/court/steps";
 import { traceFlight } from "../rendering/court/trajectory";
 
 import { contactCue } from "./contacts";
@@ -147,4 +147,55 @@ test("a wide counter plants both shoes and recovers with a single squeak", () =>
   expect(events.filter((step) => step.skid > 0)).toHaveLength(1);
   expect(events[0]?.offset).toBeGreaterThan(0.7);
   expect(events.every((step) => step.away)).toBe(true);
+});
+
+test("stopping normally and covering a short ball keep the footfalls quiet", () => {
+  const seat = createGameState("singles").home.at(0);
+  if (!seat)
+    throw new Error("Missing player");
+  const stride = new Stride();
+  const events: Footfall[] = [];
+  const state = createTraining();
+  state.counter = {
+    start: state.partner,
+    contact: { ...state.partner, yaw: 0, position: { x: 0.37, y: 1, z: -1.42 } },
+    speed: { x: 0, y: 0, z: 0 },
+    at: 100.5,
+    duration: 35,
+  };
+  for (state.age = 0; state.age < 200; state.age++) {
+    stepFootwork(seat, { right: state.age < 40 ? 1 : 0, forward: 0 });
+    stride.update(seat, state, (step) => events.push(step));
+  }
+  expect(events.some((event) => event.away)).toBe(true);
+  expect(events.some((event) => !event.away)).toBe(true);
+  expect(events.every((event) => event.skid === 0)).toBe(true);
+});
+
+test("both ends share a quiet interval even during repeated hard cuts", () => {
+  const seat = createGameState("singles").home.at(0);
+  if (!seat)
+    throw new Error("Missing player");
+  const stride = new Stride();
+  const squeaks: number[] = [];
+  const state = createTraining();
+  state.counter = {
+    start: state.partner,
+    contact: { ...state.partner, yaw: 0, position: { x: 0.69, y: 1, z: -1.42 } },
+    speed: { x: 0, y: 0, z: 0 },
+    at: 100.5,
+    duration: 60,
+  };
+  let steps = 0;
+  for (state.age = 0; state.age < 6 * SIMULATION_HZ; state.age++) {
+    const right = Math.floor(state.age / 48) % 2 ? -1 : 1;
+    stepFootwork(seat, { right, forward: 0 });
+    stride.update(seat, state, (step) => {
+      steps++;
+      if (step.skid > 0)
+        squeaks.push(state.age);
+    });
+  }
+  expect(steps).toBeGreaterThan(20);
+  expect(squeaks).toEqual([48, 384]);
 });

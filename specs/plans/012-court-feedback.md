@@ -7,8 +7,9 @@ The change in normal velocity controls pitch and loudness. Keep the attack
 clear and send both sides to a shared stereo convolution reverb. The far
 side has less high end, a narrower stereo field and more room sound.
 
-Local steps follow distance travelled. A sudden lateral stop can add one
-rubber squeak. The partner plants the lead shoe first on approach and the
+Local steps follow distance travelled. Reserve rubber squeaks for sharp
+direction changes and fast, wide lunges. Leave at least 2.5 seconds of
+play between squeaks across both players. The partner plants the lead shoe first on approach and the
 trailing shoe first on recovery. Use the same timing as the ankle animation.
 Mute both the direct sound and the reverb with **M**.
 
