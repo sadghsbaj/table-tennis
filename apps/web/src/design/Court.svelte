@@ -35,6 +35,7 @@
 
   const labels = {
     match: "Singles match",
+    doubles: "Doubles match",
     machine: "Ball machine",
     serve: "Serve practice",
     rally: "Rally",
@@ -77,9 +78,9 @@
         },
       },
       session.view,
-      (_, _hit, _result, training) => {
+      (_, _hit, _result, training, team) => {
         if (viewer)
-          onscore(training?.match);
+          onscore(team?.match ?? training?.match);
       },
       () => {},
     );

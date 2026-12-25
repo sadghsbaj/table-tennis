@@ -17,7 +17,7 @@ selector = "nav button:first-child"
 [[steps]]
 action = "expect"
 assert = "visible"
-selector = "[aria-label='Format'] button:disabled"
+selector = "[aria-label='Format'] [aria-label='1v1'][aria-pressed='true']"
 
 [[steps]]
 action = "expect"

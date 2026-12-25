@@ -3,7 +3,7 @@ import type { MatchOptions, ServeMode } from "@table-tennis/game";
 import type { Weather } from "../rendering/court/weather";
 
 export interface Session {
-  view: "match" | "serve" | "rally" | "machine";
+  view: "match" | "doubles" | "serve" | "rally" | "machine";
   weather: Weather;
   block: boolean;
   alternate?: boolean;

@@ -87,10 +87,22 @@ Check the other seat perspectives when controls can be assigned per seat.
 
 ### 7.2.4 Local match
 
-Score by team and track the serving seat separately. Reuse the singles
-scoring logic and difficulty settings. Test the full serve cycle, lets,
-deuce, pause and rematch. Enable Singleplayer → 2v2 after the lab playtest.
-Keep online play disabled.
+Choose **Singleplayer → 2v2** at `/`. Blue is the human and a bot,
+Orange is the opposing pair. The HUD marks one of the four seats.
+The same difficulty applies to all three bots.
+
+- [Match scoring](../../packages/game/src/match.ts) awards points to
+  teams. Derive the serving seat from completed points and the serving
+  team. Each team starts with its first seat. Serving changes every two
+  points and every point from 10–10. A rematch reverses the opening team.
+- The [serve](../../packages/game/src/team-service.ts) uses the singles
+  toss and two-bounce rules. Either half of the opponent's court is a
+  legal target. A legal net serve repeats without advancing the rotation.
+  During a rally, either teammate can play the next legal return.
+- The [match tests](../../packages/game/src/team-match.test.ts) exercise
+  both opening teams, all four serving seats, deuce, faults, lets and the
+  final score. The [browser test](../../tests/e2e/team-match.e2e.toml) plays
+  through pause, result and rematch. The lab remains unscored.
 
 ## Multiplayer handoff
 

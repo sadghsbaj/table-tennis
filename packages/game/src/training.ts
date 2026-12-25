@@ -92,10 +92,15 @@ function finish(state: Training, outcome: Outcome): void {
   state.restartAt = state.age + Math.round((state.match ? 1.15 : 0.65) * SIMULATION_HZ);
 }
 
+type HandState = Pick<Training, "recovery" | "age" | "service" | "feed" | "ball" | "struck">
+& {
+  outcome?: string;
+};
+
 // Allow the follow-through, then bring an idle hand back to centre. A new
 // gesture takes priority on its own axis, even after the mouse stops.
 export function stepTrainingHand(
-  state: Training,
+  state: HandState,
   hand: RallyHand,
   player: PlayerState,
   controls: RallyControls,
@@ -117,7 +122,7 @@ export function stepTrainingHand(
   return hand.blade;
 }
 
-function recoverHand(state: Training, hand: RallyHand, input?: TickInput): void {
+function recoverHand(state: HandState, hand: RallyHand, input?: TickInput): void {
   const { recovery } = state;
   if (recovery && input && state.age >= recovery.at) {
     if (state.age - recovery.at > SIMULATION_HZ / 2)
@@ -161,12 +166,12 @@ function strike(state: Training, remote: boolean): void {
   }
 }
 
-// Only the far partner has a body collider. Before its first bounce a
+// Before the first bounce on the receiving side, a
 // ball over the deck (or still travelling in) cannot be caught for an out.
-function obstructed(hit: CourtContact): boolean {
+export function obstructed(hit: CourtContact): boolean {
   const { position, velocity } = hit.incoming;
   const withinWidth = Math.abs(position.x) <= TABLE.width / 2 || position.x * velocity.x < 0;
-  const withinLength = position.z >= -TABLE.length / 2 || velocity.z > 0;
+  const withinLength = Math.abs(position.z) <= TABLE.length / 2 || position.z * velocity.z < 0;
   return position.y >= TABLE.height && withinWidth && withinLength;
 }
 

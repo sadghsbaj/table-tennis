@@ -1,6 +1,7 @@
 import {
   createGameState,
   createRallyHand,
+  createTeamMatch,
   createTeamRally,
   createTraining,
   SIMULATION_HZ,
@@ -433,3 +434,37 @@ test("the near player yields the camera and the sightline to the ball", () => {
   team.mate.pose.x = x;
   expect(teammateVisibility(team, ball)).toBe(0);
 });
+
+test(
+  "the serving bot presents the toss in its palm and strikes it from each doubles seat",
+  async () => {
+    const rig = await player();
+    const view = createTraining();
+    for (const point of [2, 4, 6]) {
+      const score = startMatch({ difficulty: "Medium", first: "player" });
+      score.player = point;
+      score.server = point === 4 ? "player" : "bot";
+      const team = createTeamMatch(score);
+      const actor = [team.left, team.mate, team.right].find(
+        (slot) => slot.id === team.service?.seat,
+      );
+      if (!actor)
+        throw new Error("Missing doubles server");
+      expect(teamAnimation(view, actor, team)).toBe(0);
+      rig.draw(view);
+      const ball = new Vector3().copy(team.ball.position);
+      ball.x -= actor.origin;
+      if (actor.home)
+        ball.applyAxisAngle(new Vector3(0, 1, 0), Math.PI);
+      expect(rig.palm.getWorldPosition(new Vector3()).distanceTo(ball)).toBeCloseTo(0.051, 3);
+      const blade = team.localPose.blade;
+      const at = team.service?.at ?? 0;
+      while (team.age < at)
+        stepTeamRally(team, { from: blade, to: blade });
+      teamAnimation(view, actor, team);
+      const contact = rig.draw(view, actor.previous, 0.5);
+      expect(contact.distanceTo(ball)).toBeLessThan(0.036);
+      expect(team.service?.phase).toBe("first");
+    }
+  },
+);

@@ -1,6 +1,8 @@
 import {
   BLADE,
   createTraining,
+  opposite,
+  servingSeat,
   SIMULATION_HZ,
   type TeamActor,
   type TeamRally,
@@ -73,10 +75,31 @@ export function teammateVisibility(team: TeamRally, ball: Vector3): number {
   return MathUtils.smoothstep(clearance, 0.21, 0.53);
 }
 
+function animationServe(view: Training, actor: TeamActor, team: TeamRally, serves: boolean): void {
+  view.service = serves ? team.service : undefined;
+  const decision = team.decision;
+  view.match = team.match;
+  if (decision && team.match) {
+    // Each rig treats itself as the bot when preparing the next toss.
+    const next = servingSeat(team.match) === actor.id;
+    view.match = { ...team.match, server: next ? "bot" : "player" };
+    if (next && !serves && team.service)
+      view.service = { ...team.service, server: "player" };
+  }
+}
+
 export function teamAnimation(view: Training, actor: TeamActor, team: TeamRally): number {
   // Only the opening player uses the toss clip. Offset the other two
   // idle cycles while keeping all contact times on the same tick.
-  const offset = actor.opening ? 0 : actor.home ? 244 : 317;
+  const serves = team.service?.seat === actor.id;
+  const offset = actor.opening || serves ? 0 : actor.home ? 244 : 317;
+  animationServe(view, actor, team, serves);
+  const decision = team.decision;
+  view.decision = decision &&
+    {
+      at: decision.at + offset,
+      winner: actor.home && decision.winner ? opposite(decision.winner) : decision.winner,
+    };
   view.counter = actor.counter && { ...actor.counter, at: actor.counter.at + offset };
   view.age = team.age + offset;
   view.returns = team.returns;

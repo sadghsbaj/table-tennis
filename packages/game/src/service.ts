@@ -63,7 +63,8 @@ function servePace(forward: number): number {
   return Math.min(1.45, push / 210);
 }
 
-function prepare(service: Service, ball: BallState, start: PaddlePose): Counter | undefined {
+function prepare(service: Service, ball: BallState, start: PaddlePose, lateral = 0): Counter
+  | undefined {
   const home = service.server === "player";
   const direction = home ? -1 : 1;
   const { x, z } = ball.position;
@@ -75,7 +76,7 @@ function prepare(service: Service, ball: BallState, start: PaddlePose): Counter 
   // a soft block can lift the opening ball back over the net.
   const speed = 4.65 + 2.45 * pace + 2.4 * depth;
   const velocity = {
-    x: (0.76 * brush - x) * speed / (Math.abs(z) + 1.2),
+    x: (0.76 * brush - x + lateral) * speed / (Math.abs(z) + 1.2),
     y: (home ? -2.72 : -3.08) + 1.15 * pace - 1.5 * depth,
     z: direction * speed,
   };
@@ -105,7 +106,12 @@ function prepare(service: Service, ball: BallState, start: PaddlePose): Counter 
 // Same forward and sideways mouse travel as a local swipe.
 const BOT_SERVES = [[125, 0], [148, -29], [64, 34], [172, 14], [112, -44], [82, 22]] as const;
 
-export function createService(mode: ServeMode, turn: number, ball: BallState): Service {
+export function createService(
+  mode: ServeMode,
+  turn: number,
+  ball: BallState,
+  lateral = 0,
+): Service {
   const server = serverFor(mode, turn);
   const service: Service = {
     mode,
@@ -124,7 +130,7 @@ export function createService(mode: ServeMode, turn: number, ball: BallState): S
     const [forward, right] = BOT_SERVES[index % BOT_SERVES.length] ?? BOT_SERVES[0];
     service.forward = forward;
     service.right = right;
-    service.stroke = prepare(service, ball, READY);
+    service.stroke = prepare(service, ball, READY, lateral);
   } else {
     ball.position.z = -BOT_TOSS.z;
   }
@@ -198,7 +204,11 @@ export function servingHand(
   return wind;
 }
 
-export function judgeServe(service: Service, hit: CourtContact): ServeResult | undefined {
+export function judgeServe(
+  service: Service,
+  hit: CourtContact,
+  home = service.server === "player",
+): ServeResult | undefined {
   if (hit.kind === "paddle") {
     service.phase = "first";
     return;
@@ -211,7 +221,7 @@ export function judgeServe(service: Service, hit: CourtContact): ServeResult | u
     service.net = true;
     return;
   }
-  const serverSide = service.server === "player" ? hit.point.z > 0 : hit.point.z < 0;
+  const serverSide = home ? hit.point.z > 0 : hit.point.z < 0;
   if (serverSide !== (service.phase === "first"))
     return service.net ? "Serve into net" : "Wrong half";
   if (service.phase === "first")

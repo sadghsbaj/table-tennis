@@ -17,7 +17,13 @@
   import UserRoundPlus from "@lucide/svelte/icons/user-round-plus";
   import UsersRound from "@lucide/svelte/icons/users-round";
   import Volume2 from "@lucide/svelte/icons/volume-2";
-  import { opposite, type Difficulty, type Match, type Side } from "@table-tennis/game";
+  import {
+    opposite,
+    servingSeat,
+    type Difficulty,
+    type Match,
+    type Side,
+  } from "@table-tennis/game";
   import { tick } from "svelte";
   import { fade, fly } from "svelte/transition";
 
@@ -92,6 +98,7 @@
     return () => cancelAnimationFrame(frame);
   });
 
+  let format = $state("1v1");
   let difficulty = $state<Difficulty>("Medium");
   let first = $state<Side>(Math.random() < 0.5 ? "player" : "bot");
   let drill = $state("Ball machine");
@@ -107,6 +114,16 @@
   let failure = $state("");
   let main: HTMLElement;
   let menu = $state<ReturnType<typeof Menu>>();
+  const doubles = $derived(session?.view === "doubles");
+  const server = $derived(score && doubles ? servingSeat(score) : undefined);
+  const title = $derived(page === "Result" ? resultTitle(score?.winner) : page);
+
+  function resultTitle(winner?: Side): string {
+    if (doubles)
+      return winner === "player" ? "Blue wins" : "Orange wins";
+    return winner === "player" ? "You win" : "Bot wins";
+  }
+
   const home = $derived(page === "Play");
   const sky = $derived(home || weather === "Random" ? "Sunny" : weather);
   const Full = $derived(fullscreen ? Minimize : Maximize);
@@ -171,7 +188,12 @@
       ? list[Math.floor(Math.random() * list.length)] ?? "Sunny"
       : weather;
     if (page === "Singleplayer")
-      session = { view: "match", weather: light, match: { first, difficulty }, block: true };
+      session = {
+        view: format === "2v2" ? "doubles" : "match",
+        weather: light,
+        match: { first, difficulty },
+        block: true,
+      };
     else if (drill === "Serve")
       session = {
         view: "serve",
@@ -348,9 +370,23 @@
     {@render counter()}
     {#if score}
       <output class="score glass" aria-label="Match score">
-        <span class={{ serving: score.server === "player" }}>You</span>
+        {#if server}
+          <div class="team blue">
+            <span class={{ serving: server === "home:1" }}>You</span>
+            <span class={{ serving: server === "home:2" }}>Partner</span>
+          </div>
+        {:else}
+          <span class={{ serving: score.server === "player" }}>You</span>
+        {/if}
         <b>{score.player}</b><i aria-hidden="true"></i><b>{score.bot}</b>
-        <span class={{ serving: score.server === "bot" }}>Bot</span>
+        {#if server}
+          <div class="team orange">
+            <span class={{ serving: server === "away:1" }}>Bot 1</span>
+            <span class={{ serving: server === "away:2" }}>Bot 2</span>
+          </div>
+        {:else}
+          <span class={{ serving: score.server === "bot" }}>Bot</span>
+        {/if}
       </output>
     {/if}
     <div class="hint">
@@ -389,11 +425,7 @@
       {#key menuRevision}
         <section class={{ home }} aria-label={page} in:arrive={direction} out:depart={direction}>
           <div class="heading">
-            <h1>
-              {page === "Result" ? score?.winner === "player" ? "You win" : "Bot wins" : page}{#if home}<i
-                aria-hidden="true"
-              ></i>{/if}
-            </h1>
+            <h1>{title}{#if home}<i aria-hidden="true"></i>{/if}</h1>
             {#if page === "Settings" && modified}
               <Tooltip label="Reset settings">
                 {#snippet children(id)}
@@ -409,7 +441,9 @@
           {:else if page === "Paused" || page === "Result"}
             {#if score}
               <output class="summary" aria-label="Match score">
-                <span>You</span><b>{score.player} – {score.bot}</b><span>Bot</span>
+                <span>{doubles ? "Blue" : "You"}</span><b>{score.player} – {score.bot}</b><span
+                  >{doubles ? "Orange" : "Bot"}</span
+                >
                 <span class="difficulty">{score.difficulty}</span>
               </output>
             {/if}
@@ -511,7 +545,12 @@
                   </button>
                 {:else}
                   <div class="setup-pair">
-                    <Segments label="Format" items={["1v1", "2v2"]} value="1v1" disabled="2v2" />
+                    <Segments
+                      label="Format"
+                      items={["1v1", "2v2"]}
+                      value={format}
+                      change={(v) => format = v}
+                    />
                     <Segments
                       label="First serve"
                       items={["You", "Bot"]}

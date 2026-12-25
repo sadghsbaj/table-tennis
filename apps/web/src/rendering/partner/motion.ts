@@ -36,7 +36,7 @@ function openingMotion(training: Training, age: number, serve: AnimationAction):
   const nextBot = training.match
     ? training.match.server === "bot"
     : !service || serverFor(service.mode, service.turn + Number(outcome !== "Let")) === "bot";
-  const reset = outcome && nextBot && !training.match?.winner
+  const reset = training.decision && nextBot && !training.match?.winner
     ? smoothstep(age - training.restartAt, -55, -1)
     : 0;
   const opening = 1 - smoothstep(elapsed, 0.14, 0.59);

@@ -4,6 +4,7 @@ import {
   createDoublesDrill,
   createGameState,
   createRallyHand,
+  createTeamMatch,
   createTeamRally,
   createTraining,
   presentBall,
@@ -108,7 +109,9 @@ export function createPractice(
   let network: LatencyRally | undefined;
   const drawMate = typeof extra === "function" ? extra : undefined;
   const drawTeam = typeof extra === "object" ? extra.drawTeam : undefined;
-  const team = drawTeam ? createTeamRally() : undefined;
+  const team = drawTeam
+    ? match ? createTeamMatch(startMatch(match)) : createTeamRally()
+    : undefined;
   const doubles = drawMate ? createDoublesDrill() : undefined;
   let previousMate = doubles?.mate.hand.blade;
   let player = team?.pair.local.player ?? doubles?.local.player ?? practicePlayer();
@@ -134,6 +137,8 @@ export function createPractice(
   let rehearsal: ReturnType<typeof createFixedStepClock> | undefined;
 
   function readyBlade(): PaddlePose {
+    if (team?.service?.seat === "home:1")
+      return teamHand(team, controls);
     return (
       training?.service?.server === "player"
         ? stepTrainingHand(training, hand, player, controls)
@@ -170,7 +175,7 @@ export function createPractice(
   }
 
   function step(endMs: number): void {
-    if (training?.match?.winner)
+    if (training?.match?.winner || team?.match?.winner)
       return;
     move(endMs);
     const sweep = { from: previous, to: current };
@@ -226,7 +231,7 @@ export function createPractice(
           }),
       );
     }
-    if (team?.age === 0 || training?.age === 0 && !training.service)
+    if (machine.age === 0 && continuous && !team?.service && !training?.service)
       onImpact?.("feed", player.position.x);
     updateLog(feed, outgoing);
   }
@@ -248,7 +253,7 @@ export function createPractice(
   }
 
   function recordImpacts(hits: CourtContact[], live: boolean): void {
-    if (machine.age === 0 && !training?.service) {
+    if (machine.age === 0 && !team?.service && !training?.service) {
       // Spin starts at release. Retain the last unspun sample so the ball
       // and the partner's paddle meet on the same interpolated frame.
       const before = track.last;
@@ -343,11 +348,14 @@ export function createPractice(
       input = source;
     },
     advance(timestamp) {
-      if (training?.match?.winner) {
+      if (training?.match?.winner || team?.match?.winner) {
         if (finishTicks < 2.4 * SIMULATION_HZ) {
           const alpha = finish.advance(timestamp);
-          const age = training.age + finishTicks + alpha;
-          drawPartner?.(training.partner, training.partner, 1, training, age, gaze);
+          const age = machine.age + finishTicks + alpha;
+          if (training)
+            drawPartner?.(training.partner, training.partner, 1, training, age, gaze);
+          if (team)
+            drawTeam?.(team, age, 1, gaze);
         }
         return;
       }
@@ -393,7 +401,10 @@ export function createPractice(
       network = link?.();
       stride = new Stride();
       if (team)
-        Object.assign(team, createTeamRally(team.difficulty));
+        Object.assign(
+          team,
+          match ? createTeamMatch(startMatch(match)) : createTeamRally(team.difficulty),
+        );
       if (doubles) {
         Object.assign(doubles, createDoublesDrill(doubles.pattern));
         mateStride = new Stride();

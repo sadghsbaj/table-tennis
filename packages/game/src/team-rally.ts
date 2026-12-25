@@ -2,7 +2,7 @@ import { createBot, type Bot } from "./bot";
 import { missedTable, stepCourtFlight, type CourtContact, type TeamReceive } from "./bounce";
 import { createHomePair, type HomePair } from "./doubles";
 import { createBallMachine, FEED_TOPSPIN, FEED_VELOCITY, type BallMachine } from "./machine";
-import { recoverPaddle, type PaddlePose } from "./paddle";
+import { awardPoint, opposite, servingSeat, type Difficulty, type Match, type Side } from "./match";
 import {
   counterFor,
   intercept,
@@ -12,15 +12,18 @@ import {
   type Counter,
   type Intercept,
 } from "./partner";
-import { stepRallyHand, type RallyControls } from "./rally";
+import { judgeServe } from "./service";
 import { counterMotion, READY_X } from "./stroke";
 import { bodyPose, halfTurn, teamBody, type TeamPose } from "./team-body";
+import { releaseBot, serverSweep, serving, setupServe, type TeamService } from "./team-service";
 import { teammateInput } from "./teammate";
+import { obstructed, stepTrainingHand } from "./training";
 import { BALL, SIMULATION_HZ, TABLE } from "./world";
 import type { BodySweep } from "./body-contact";
 import type { TickInput } from "./input";
-import type { Difficulty } from "./match";
+import type { PaddlePose } from "./paddle";
 import type { PaddleSweep, SeatId, SeatSweep } from "./paddle-contact";
+import type { RallyControls } from "./rally";
 import type { BallState } from "./state";
 
 const WING = TABLE.width / 4;
@@ -52,6 +55,9 @@ interface Read {
 
 export interface TeamRally extends BallMachine {
   difficulty: Difficulty;
+  match?: Match;
+  service: TeamService | undefined;
+  decision?: { at: number; winner?: Side };
   pair: HomePair;
   mate: TeamActor;
   left: TeamActor;
@@ -59,7 +65,7 @@ export interface TeamRally extends BallMachine {
   localPose: TeamPose;
   phase: TeamReceive["phase"];
   read?: Read;
-  recovery?: { at: number; right: number; forward: number };
+  recovery: { at: number; right: number; forward: number } | undefined;
   lastHit?: SeatId;
   returns: number;
   best: number;
@@ -93,47 +99,84 @@ function actor(
   };
 }
 
-export function createTeamRally(difficulty: Difficulty = "Medium", feed = 1): TeamRally {
+const SERVE_X = 0.48;
+
+function startingMate(
+  pair: HomePair,
+  difficulty: Difficulty,
+  age: number,
+  previous?: TeamActor,
+  match?: Match,
+): TeamActor {
+  const prepare = match && servingSeat(match) === "home:2";
+  const x = prepare ? pair.bot.side * SERVE_X : previous?.origin ?? WING;
+  const mate = actor("home:2", x, difficulty, age);
+  if (previous && !prepare) {
+    mate.retreat = mate.lastRetreat = previous.retreat;
+    mate.pose.z += mate.retreat;
+    mate.pose.blade.position.z += mate.retreat;
+  }
+  return mate;
+}
+
+function beginRally(
+  difficulty: Difficulty,
+  feed: number,
+  previous?: TeamRally,
+  match?: Match,
+): TeamRally {
   const pair = createHomePair();
+  if (previous) {
+    pair.local = previous.pair.local;
+    pair.bot.side = previous.pair.bot.side;
+  }
   const { player, hand } = pair.local;
   const left = feed % 2 === 1;
-  const { age, ball } = createBallMachine();
-  ball.position.x = left ? -WING : WING;
-  tossBall(ball, age);
-  return {
+  const machine = createBallMachine();
+  const age = match ? 0 : machine.age;
+  const state: TeamRally = {
     difficulty,
+    match,
+    service: undefined,
+    decision: undefined,
     feed,
     pair,
     age,
-    ball,
-    struck: false,
-    mate: actor("home:2", WING, difficulty, age),
-    left: actor("away:1", -WING, difficulty, age, left),
-    right: actor("away:2", WING, difficulty, age, !left),
+    ball: machine.ball,
+    struck: match?.server === "player",
+    mate: startingMate(pair, difficulty, age, previous?.mate, match),
+    left: actor("away:1", -WING, difficulty, age, !match && left),
+    right: actor("away:2", WING, difficulty, age, !match && !left),
     localPose: { ...player.position, blade: hand.blade },
     phase: "waiting",
     read: undefined,
     recovery: undefined,
     lastHit: undefined,
     returns: 0,
-    best: 0,
+    best: previous?.best ?? 0,
     outcome: undefined,
     restartAt: 0,
   };
+  if (match)
+    state.service = setupServe(state, match);
+  else {
+    state.ball.position.x = left ? -WING : WING;
+    tossBall(state.ball, age);
+  }
+  return state;
+}
+
+export function createTeamRally(difficulty: Difficulty = "Medium", feed = 1): TeamRally {
+  return beginRally(difficulty, feed);
+}
+
+export function createTeamMatch(match: Match): TeamRally {
+  return beginRally(match.difficulty, 1, undefined, match);
 }
 
 export function teamHand(state: TeamRally, controls: RallyControls, input?: TickInput): PaddlePose {
   const { player, hand } = state.pair.local;
-  const recovery = state.recovery;
-  if (input && recovery && state.age >= recovery.at) {
-    const elapsed = state.age - recovery.at;
-    if (elapsed < HZ / 2)
-      recoverPaddle(hand.paddle, recovery, input.paddle, elapsed);
-    else
-      state.recovery = undefined;
-  }
-  const live = state.age >= 0 && !state.struck && !state.outcome;
-  return stepRallyHand(hand, player, controls, input, live ? state.ball : undefined);
+  return stepTrainingHand(state, hand, player, controls, input);
 }
 
 function turn(ball: BallState): BallState {
@@ -225,9 +268,20 @@ function withdraw(mate: TeamActor, age: number, yieldLane: boolean): boolean {
   return true;
 }
 
+function preparingServe(state: TeamRally): boolean {
+  return !!state.outcome && !!state.match && servingSeat(state.match) === state.mate.id;
+}
+
 function support(state: TeamRally): void {
   const { pair, mate, read } = state;
-  const ball = state.age >= 0 && !state.struck && !state.outcome ? state.ball : undefined;
+  if (serving(state, mate))
+    return;
+  const incoming = !state.service ||
+    state.service.phase === "live" ||
+    state.service.phase === "second";
+  const ball = incoming && state.age >= 0 && !state.struck && !state.outcome
+    ? state.ball
+    : undefined;
   pair.mate.player.position.x = mate.origin;
   pair.mate.hand.blade = mate.pose.blade;
   const input = teammateInput(pair.bot, pair.mate, pair.local, ball, state.phase === "open");
@@ -244,6 +298,8 @@ function support(state: TeamRally): void {
     schedule(state, mate, read, target);
     return;
   }
+  if (preparingServe(state))
+    return shift(mate, side * SERVE_X);
   const space = Math.max(0.39, Math.min(0.78, side * x + 0.76));
   const guard = mate.origin + input.movement.right * 0.17;
   shift(mate, side * Math.max(space, side * guard));
@@ -252,7 +308,7 @@ function support(state: TeamRally): void {
 function positionOpponents(state: TeamRally): void {
   const { left, right, age } = state;
   for (const bot of [left, right]) {
-    if (bot.counter && age < bot.counter.at + 48 || bot.opening && age < 60)
+    if (serving(state, bot) || age < (bot.counter?.at ?? -Infinity) + 48 || bot.opening && age < 60)
       continue;
     const other = bot === left ? right : left;
     const side = bot === left ? -1 : 1;
@@ -269,7 +325,9 @@ function sidestep(state: TeamRally): void {
   const local = pair.local.player.position;
   const dx = Math.abs(mate.origin - READY_X - local.x);
   const close = Math.max(0, Math.min(1, (0.62 - dx) / 0.34));
-  const striking = !mate.withdrawing && mate.counter && state.age < mate.counter.at + 36;
+  const striking = preparingServe(state) ||
+    serving(state, mate) ||
+    !mate.withdrawing && mate.counter && state.age < mate.counter.at + 36;
   const target = striking ? 0 : close * Math.min(0.68, Math.max(0, local.z - 1.37));
   const rate = striking ? 1.9 : 1.15;
   mate.lastRetreat = mate.retreat;
@@ -287,16 +345,30 @@ function moveActors(state: TeamRally): void {
   for (const bot of actors) {
     bot.previous = bot.blade;
     bot.lastPose = bot.pose;
-    bot.blade = bot.counter || bot.opening ? partnerPose(bot.counter, state.age) : READY;
+    const stroke = bot.counter ?? (serving(state, bot) ? state.service?.stroke : undefined);
+    bot.blade = stroke || bot.opening ? partnerPose(stroke, state.age) : READY;
     bot.pose = bodyPose(bot.blade, bot.origin, bot.home, bot.counter, state.age);
     bot.pose.z += bot.retreat;
     bot.pose.blade.position.z += bot.retreat;
   }
 }
 
+function pointWinner(state: TeamRally, outcome: string): Side | undefined {
+  if (outcome === "Let")
+    return;
+  const striker = state.struck ? "player" : "bot";
+  return state.phase === "open" || outcome === "Obstruction" ? striker : opposite(striker);
+}
+
 function finish(state: TeamRally, outcome: string): void {
   state.outcome = outcome;
-  state.restartAt = state.age + HZ;
+  state.restartAt = state.age + Math.round((state.match ? 1.15 : 1) * HZ);
+  if (state.match) {
+    const winner = pointWinner(state, outcome);
+    state.decision = { at: state.age, winner };
+    if (winner)
+      state.match = awardPoint(state.match, winner);
+  }
   state.recovery = { at: state.age + 10, right: 0, forward: 0 };
 }
 
@@ -310,7 +382,7 @@ function observe(state: TeamRally, hit: CourtContact): void {
     return;
   }
   if (hit.kind === "body")
-    return finish(state, "Body");
+    return finish(state, state.phase === "waiting" && obstructed(hit) ? "Obstruction" : "Body");
   if (hit.kind === "side")
     return finish(state, "Side");
   if (hit.kind !== "table" && hit.kind !== "edge")
@@ -343,42 +415,86 @@ function bodies(state: TeamRally, local: TeamPose): BodySweep[] | undefined {
   );
 }
 
-function play(state: TeamRally, player: PaddleSweep, local: TeamPose): CourtContact[] {
-  const receive: TeamReceive = {
+function receivers(state: TeamRally, player: PaddleSweep): TeamReceive {
+  return {
     team: state.struck ? "away" : "home",
     phase: state.phase,
     paddles: state.struck
       ? [sweep(state.left), sweep(state.right)]
       : [{ ...player, seat: "home:1" }, sweep(state.mate)],
   };
-  const hits = stepCourtFlight(state.ball, "air", receive, bodies(state, local));
-  for (const hit of hits) {
-    if (state.outcome)
-      break;
-    observe(state, hit);
+}
+
+function observeServe(state: TeamRally, service: TeamService, hit: CourtContact): void {
+  if (hit.kind === "body" && service.phase === "second" && obstructed(hit))
+    return finish(state, service.net ? "Let" : "Obstruction");
+  const result = judgeServe(service, hit, state.struck);
+  if (result)
+    return finish(state, result);
+  if (hit.kind === "paddle") {
+    hit.seat = service.seat;
+    if (service.seat === "home:1")
+      state.recovery = { at: state.age + 8, right: 0, forward: 0 };
   }
-  if (!state.outcome && hits.some((hit) => hit.kind === "paddle"))
+  if (service.phase === "second" && !service.net)
     arrival(state);
-  const p = state.ball.position;
-  if (!state.outcome && (Math.abs(p.z) > 2.48 || p.y <= BALL.radius || missedTable(p)))
+  if (service.phase === "live")
+    state.phase = "open";
+}
+
+function checkEnd(state: TeamRally): void {
+  const { service, age, ball } = state;
+  if (service && service.phase !== "live") {
+    if (service.phase === "toss" && age > service.at)
+      finish(state, "Missed serve");
+    else if (missedTable(ball.position) || age > service.at + 2 * HZ)
+      finish(state, service.net ? "Serve into net" : "Serve out");
+    return;
+  }
+  const p = ball.position;
+  if (Math.abs(p.z) > 2.48 || p.y <= BALL.radius || missedTable(p))
     finish(state, state.phase === "open" ? "Miss" : "Out");
+}
+
+function flight(state: TeamRally, player: PaddleSweep, local: TeamPose): CourtContact[] {
+  const service = state.service;
+  if (service?.phase === "ready")
+    return [];
+  // A low receive can coincide with the second bounce inside one tick.
+  const serving = service && service.phase !== "live";
+  const opening = serving && (service.phase !== "second" || service.net);
+  const sweep = opening ? serverSweep(state, service, player) : receivers(state, player);
+  const parts = !serving || service.phase === "second" ? bodies(state, local) : undefined;
+  return stepCourtFlight(state.ball, "air", sweep, parts);
+}
+
+function play(state: TeamRally, player: PaddleSweep, local: TeamPose): CourtContact[] {
+  const service = state.service;
+  const hits = flight(state, player, local);
+  for (const hit of hits) {
+    if (service && service.phase !== "live")
+      observeServe(state, service, hit);
+    else
+      observe(state, hit);
+    if (state.outcome)
+      return hits;
+  }
+  if (state.lastHit && hits.some((hit) => hit.kind === "paddle"))
+    arrival(state);
+  checkEnd(state);
   return hits;
 }
 
 export function stepTeamRally(state: TeamRally, player: PaddleSweep): CourtContact[] {
+  if (state.match?.winner)
+    return [];
   if (state.outcome && state.age >= state.restartAt) {
-    const next = createTeamRally(state.difficulty, state.feed + 1);
-    next.mate = actor("home:2", state.mate.origin, state.difficulty, next.age);
-    next.mate.retreat = next.mate.lastRetreat = state.mate.retreat;
-    next.pair.local = state.pair.local;
-    next.pair.bot.side = state.pair.bot.side;
-    next.localPose = state.localPose;
-    next.best = state.best;
-    Object.assign(state, next);
+    Object.assign(state, beginRally(state.difficulty, state.feed + 1, state, state.match));
     return [];
   }
   const local = state.localPose;
   state.localPose = { ...state.pair.local.player.position, blade: player.to };
+  releaseBot(state);
   moveActors(state);
   if (state.age <= 0) {
     tossBall(state.ball, state.age);

@@ -1,0 +1,215 @@
+name = "Play a full doubles match, rotate four serves and reverse the opening team"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav"
+
+[[steps]]
+action = "click"
+selector = "nav button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "[aria-label='Format'] [aria-label='1v1'][aria-pressed='true']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Format'] [aria-label='2v2']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "[aria-label='Format'] [aria-label='2v2'][aria-pressed='true']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Difficulty'] button:last-child"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Rain']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='First serve'] button[aria-label='You']"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "doubles-match.png"
+
+[[steps]]
+action = "click"
+selector = ".panel .primary"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Doubles match']"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".score span.serving"
+text = "You"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "doubles-serve.png"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.pointerLockElement"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector(\".summary\").textContent.includes(\"Hard\")"
+
+[[steps]]
+action = "press"
+key = "Enter"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "eval"
+expr = """
+const raf = requestAnimationFrame.bind(window);
+const court = document.querySelector("canvas");
+const score = document.querySelector(".score");
+window.keptScore = !!score;
+window.servers = [];
+let frame, time = performance.now() + 500;
+window.finishTime = 0;
+window.requestAnimationFrame = fn => raf(now => {
+  if (frame !== now && document.pointerLockElement) {
+    frame = now;
+    window.keptScore &&= score.isConnected && score.querySelectorAll("b").length === 2;
+    window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD"}));
+    const server = document.querySelector(".score span.serving")?.textContent.trim();
+    if (server && server !== servers.at(-1)) servers.push(server);
+    if (server === "You") {
+      for (const type of ["mousedown","mouseup"])
+        court.dispatchEvent(new MouseEvent(type,{button:0}));
+    }
+    time += 96;
+  } else if (frame !== now && window.finishTime < 900 && document.querySelector("section h1")) {
+    frame = now;
+    window.finishTime += 75;
+    time += 75;
+  }
+  fn(time);
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Result']"
+timeout_ms = 55000
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.pointerLockElement"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+(() => {
+const [blue, orange] = document.querySelector(".summary b").textContent.split("–").map(Number);
+return Math.max(blue,orange) >= 11 && Math.abs(blue-orange) >= 2 &&
+  document.querySelector("section h1").textContent.trim() === (blue>orange ? "Blue wins" : "Orange wins") &&
+  servers.slice(0,4).join("/") === "You/Bot 1/Partner/Bot 2";
+})()
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.keptScore"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "doubles-end.png"
+
+[[steps]]
+action = "click"
+selector = "nav button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".score span.serving"
+text = "Bot 1"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.summary').textContent.includes(\"0 – 0\")"
+
+[[steps]]
+action = "click"
+selector = "nav button:last-child"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav[aria-label=\"Play\"]"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

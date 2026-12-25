@@ -1,5 +1,6 @@
 export {
   createTeamRally,
+  createTeamMatch,
   stepTeamRally,
   teamHand,
   type TeamRally,
@@ -16,6 +17,7 @@ export {
 export {
   opposite,
   startMatch,
+  servingSeat,
   type Match,
   type MatchOptions,
   type Side,

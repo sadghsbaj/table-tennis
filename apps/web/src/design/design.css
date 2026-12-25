@@ -665,7 +665,7 @@
   opacity: .8;
 }
 
-.design .score span:last-child {
+.design .score > span:last-child, .design .score .orange span {
   flex-direction: row-reverse;
 }
 
@@ -681,6 +681,21 @@
 
 .design .score .serving, .design .score .serving::before {
   opacity: 1;
+}
+
+.design .score .team {
+  display: grid;
+  gap: .28em;
+  font-size: .88em;
+  line-height: 1;
+}
+
+.design .score .blue .serving::before {
+  background: #79daff;
+}
+
+.design .score .orange .serving::before {
+  background: #ffab73;
 }
 
 .design .summary {

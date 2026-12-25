@@ -1,8 +1,9 @@
 # Table Tennis
 
 Play at `/` in a desktop browser with WebGL 2. Choose **Singleplayer** for
-a game to 11 or **Training** for the ball machine, rallies and serves.
-Free Doubles is available in the lab. Online play and invitations are still disabled.
+**1v1** or **2v2**, or **Training** for the ball machine, rallies and serves.
+The first side to 11 with a two-point lead wins. Online play and invitations
+are still disabled.
 
 - Move with **WASD** or the arrow keys. Swipe the mouse to strike.
   Right-click to switch to manual flipping. Turn **Auto flip paddle** back
@@ -12,7 +13,7 @@ Free Doubles is available in the lab. Online play and invitations are still disa
   If the browser blocks mouse capture after **Esc**, click **Resume** or
   press **Space**. Use **F** to switch fullscreen and **M** to mute.
 - Choose weather in match or training setup. The default is **Random**.
-  In singles, a dot beside the score marks the server.
+  A dot beside the score marks the server.
 - The [menus](specs/plans/014-menu-preview.md) remember sensitivity,
   automatic flipping, sound, volume and the optional **Show FPS** setting in
   this browser. The top-right counter shows rendered frames during play and
@@ -31,7 +32,16 @@ Ball physics stay the same.
 
 ## Try Free Doubles
 
-Open **Doubles** at `/lab#doubles` and choose **Play doubles**. You start
+Choose **Singleplayer → 2v2 → Start match** at `/`. You and your partner
+play for Blue against two Orange bots. The difficulty applies to all three
+bots. **You** or **Bot** picks the first server. With **You** selected,
+service rotates through You → Bot 1 → Partner → Bot 2. Everyone serves two
+points in a row, then one each from 10–10. A legal net serve repeats.
+Serve anywhere on the receiving half. Either teammate may return any ball
+after it bounces. **Rematch** swaps the opening team.
+
+For unscored practice, open **Doubles** at `/lab#doubles` and choose
+**Play doubles**. You start
 on the left. Your teammate wears blue and the opposing pair wears orange.
 Either teammate can take consecutive returns. Cross the middle and hold
 your new side to let your partner adjust between shots.
@@ -42,8 +52,7 @@ your new side to let your partner adjust between shots.
   let your partner attack the next ball. Their body fades when it obscures
   play. The blue paddle stays visible and collisions stay active.
 - **Space** pauses. The counter tracks legal returns and your best rally.
-  The two opponents alternate opening feeds after a miss. Scored doubles
-  and the full service rotation are planned for the next step.
+  The two opponents alternate opening feeds after a miss.
 
 Choose **Pair drill** at `/lab#pair` for repeatable ball-machine practice.
 
