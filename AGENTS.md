@@ -15,6 +15,12 @@ binary freshness and review the local reproduction before running
 `mimir report verify <id> --run-repro`. Remove obsolete workarounds after
 verification. Use `mimir report reopen <id> --note "..."` for regressions.
 
+# Test files
+
+Keep reusable browser scenarios in `tests/e2e/` and one-off probes in a
+temporary directory under `/tmp`. Reserve `.mimir/cache/` for Mimir output.
+An alternate config inside the cache creates a nested workspace cache.
+
 # Art reviews
 
 Follow the [local review workflow](README.md#review-artwork). Keep drafts in
