@@ -3,7 +3,9 @@
 .design {
   --mint: #78f3d2;
   --ink: #0c2940;
-  --pad: clamp(24px, 3.6vw, 72px);
+  --frame: min(100vw, max(1280px, 180vh), 1920px);
+  --pad: calc((100vw - var(--frame)) / 2 + max(24px, var(--frame) * .036));
+  --vertical: clamp(20px, 4.7vh, 58px);
   --layer: rgb(12 30 55 / 58%);
   --ease: cubic-bezier(.22,1,.36,1);
   position: relative;
@@ -12,13 +14,13 @@
   gap: 20px;
   height: 100dvh;
   min-height: 460px;
-  padding: clamp(20px, 4.7vh, 58px) var(--pad);
+  padding: var(--vertical) var(--pad);
   overflow: auto;
   outline: none;
   color: #fff;
   background: #102744;
   isolation: isolate;
-  font: 500 clamp(16px, 1.3vw, 20px)/1.2 "Outfit Variable", sans-serif;
+  font: 500 clamp(16px, calc(var(--frame) * .013), 20px)/1.2 "Outfit Variable", sans-serif;
   user-select: none;
 }
 
@@ -36,16 +38,7 @@
   stroke-width: 2.5;
 }
 
-.design :is(kbd, .shortcuts) svg {
-  stroke-width: 2;
-}
-
-.design header,
-.design section,
-.design footer,
-.design .expand,
-.design .hint,
-.design [role=status] {
+.design header, .design section, .design footer, .design .hint, .design [role=status] {
   position: relative;
   z-index: 2;
 }
@@ -53,7 +46,6 @@
 .design header,
 .design footer,
 .design .tools,
-.design .shortcuts,
 .design .row,
 .design strong,
 .design .toggle,
@@ -63,7 +55,11 @@
   align-items: center;
 }
 
-.design header, .design footer, .design strong, .design .toggle {
+.design footer {
+  justify-content: end;
+}
+
+.design header, .design strong, .design .toggle {
   justify-content: space-between;
 }
 
@@ -158,6 +154,7 @@
 
 .design .tools {
   gap: 12px;
+  margin-left: auto;
 }
 
 .design .square {
@@ -171,16 +168,15 @@
 
 .design section {
   align-self: center;
-  width: clamp(365px, 31vw, 550px);
-  margin-left: 4vw;
+  width: clamp(365px, calc(var(--frame) * .31), 550px);
+  margin-left: calc(var(--frame) * .04);
   margin-block: 2.4vh;
-  animation: arrive .46s var(--ease);
 }
 
 .design h1 {
   width: fit-content;
   margin: 0 0 .45em;
-  font-size: clamp(42px, min(5.1vw, 8.4vh), 90px);
+  font-size: clamp(42px, min(var(--frame) * .051, 8.4vh), 90px);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -.034em;
@@ -190,7 +186,7 @@
 
 .design .home h1 {
   margin: 0 0 .38em;
-  font-size: clamp(74px, min(8.5vw, 13.2vh), 164px);
+  font-size: clamp(74px, min(var(--frame) * .085, 13.2vh), 164px);
   font-weight: 900;
   line-height: .97;
   letter-spacing: -.028em;
@@ -219,7 +215,7 @@
   padding: 0 1.2em;
   border-radius: 1.6em;
   corner-shape: squircle;
-  font-size: clamp(21px, min(1.85vw, 3.5vh), 32px);
+  font-size: clamp(21px, min(var(--frame) * .0185, 3.5vh), 32px);
   font-weight: 600;
   letter-spacing: -.015em;
 }
@@ -232,7 +228,33 @@
   opacity: .78;
 }
 
-.design button.primary, .design button.primary:hover {
+.design button.primary {
+  color: var(--ink);
+}
+
+.design .panel, .design nav .row {
+  position: relative;
+  isolation: isolate;
+}
+
+.design .surface {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  corner-shape: inherit;
+  transition: background-color .18s, box-shadow .22s;
+  pointer-events: none;
+}
+
+.design nav .row:not(.primary):hover .surface {
+  background-color: rgb(24 52 82 / 80%);
+}
+
+.design button.glass.primary, .design button.glass.primary:hover, .design .primary .surface {
   box-shadow: inset 0 2px 1px #ffffff63, 0 9px 28px #081e381c, 0 0 25px #4cede621;
   color: var(--ink);
   background-color: var(--mint);
@@ -246,7 +268,7 @@
   opacity: 1;
 }
 
-.design .shortcuts, .design .hint {
+.design .hint {
   gap: 7px;
   font-size: .91em;
   font-weight: 400;
@@ -266,14 +288,6 @@
   font: inherit;
 }
 
-.design .shortcuts kbd:nth-child(2) {
-  margin-right: 4px;
-}
-
-.design .shortcuts kbd:last-child {
-  margin: 0 4px 0 18px;
-}
-
 .design .row kbd {
   background: #ffffff47;
   font-size: .72em;
@@ -291,6 +305,14 @@
 
 .design .venue svg:first-child {
   color: #ffdc91;
+}
+
+.design header > button, .design .tools > button, .design .location {
+  animation: arrive .32s var(--ease);
+}
+
+.design .venue svg:last-child {
+  transition: rotate .3s var(--ease);
 }
 
 .design .venue[aria-expanded=true] svg:last-child {
@@ -347,15 +369,30 @@
 }
 
 .design .segments {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--count), 1fr);
   padding: 5px;
   border-radius: 1.5em;
   corner-shape: superellipse(1.6);
   background: #05183169;
+  isolation: isolate;
+}
+
+.design .segments::before {
+  content: "";
+  position: absolute;
+  inset: 5px auto 5px 5px;
+  z-index: -1;
+  width: calc((100% - 10px) / var(--count));
+  border-radius: 1.14em;
+  corner-shape: superellipse(1.6);
+  background: #ebfff9;
+  translate: calc(var(--index) * 100%) 0;
+  transition: translate .32s var(--ease);
 }
 
 .design .segments button {
-  flex: auto;
   min-height: 2.8em;
   border-radius: 1.23em;
   font-size: .92em;
@@ -363,7 +400,7 @@
 
 .design .segments [aria-pressed=true], .design .segments [aria-pressed=true]:hover {
   color: var(--ink);
-  background: #ebfff9;
+  background: transparent;
 }
 
 .design .segments svg {
@@ -451,15 +488,14 @@
 
 .design .hint {
   position: absolute;
-  bottom: var(--pad);
+  bottom: var(--vertical);
   left: var(--pad);
   animation: vanish 3s both;
+  pointer-events: none;
 }
 
-.design .expand {
-  position: absolute;
-  top: var(--pad);
-  right: var(--pad);
+.design .hint kbd + kbd {
+  margin-left: .8em;
 }
 
 .design [role=status] {
@@ -489,8 +525,8 @@
 
 @media (max-height: 700px) {
   .design {
+    --vertical: 16px;
     gap: 12px;
-    padding-block: 16px;
   }
   .design section {
     margin-block: 0;
@@ -532,11 +568,8 @@
     width: min(100%, 390px);
     margin-inline: auto;
   }
-  .design .shortcuts, .design .profile svg {
+  .design .profile svg {
     display: none;
-  }
-  .design footer {
-    justify-content: end;
   }
   .design .tools {
     gap: 6px;
@@ -547,7 +580,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .design * {
+  .design *, .design *::before, .design *::after {
     transition: none !important;
     animation-duration: 0s !important;
   }

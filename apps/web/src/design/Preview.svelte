@@ -3,60 +3,26 @@
 
   import { ContactSounds } from "../audio/contacts";
   import { createFrameMeter } from "../frame-rate";
-  import { InputBuffer, movementKeys } from "../input/buffer";
+  import { bindControls, type Controls } from "../input/controls";
   import { mountViewer, type SceneViewer } from "../rendering/viewer";
   import type { Weather } from "../rendering/court/weather";
 
-  let { weather, view, paused, sensitivity, automatic, onmanual, volume }: {
+  let { weather, view, paused, sensitivity, automatic, onmanual, onpause, volume }: {
     weather: Weather;
     view: "machine" | "serve" | "rally";
     paused: boolean;
     sensitivity: number;
     automatic: boolean;
     onmanual: () => void;
+    onpause: (denied: boolean) => void;
     volume: number;
   } = $props();
 
   let canvas: HTMLCanvasElement;
   let viewer = $state.raw<SceneViewer | null>();
-  const input = new InputBuffer();
+  let controls: Controls | undefined;
   const sounds = new ContactSounds();
   let manual = false;
-
-  // Keep the normal cursor usable for fullscreen and the pause menu.
-  function move(event: PointerEvent): void {
-    if (!paused && event.target === canvas)
-      input.push({
-        kind: "motion",
-        time: event.timeStamp,
-        dx: event.movementX * sensitivity,
-        dy: event.movementY * sensitivity,
-      });
-  }
-
-  function key(event: KeyboardEvent): void {
-    if (paused || !movementKeys.has(event.code))
-      return;
-    event.preventDefault();
-    if (!event.repeat)
-      input.push({
-        kind: "key",
-        time: event.timeStamp,
-        code: event.code,
-        down: event.type === "keydown",
-      });
-  }
-
-  function button(event: MouseEvent): void {
-    if (paused || event.target !== canvas)
-      return;
-    if (event.button === 0)
-      input.push({ kind: "primary", time: event.timeStamp, down: event.type === "mousedown" });
-    if (event.button === 2 && event.type === "mousedown") {
-      onmanual();
-      input.push({ kind: "flip", time: event.timeStamp });
-    }
-  }
 
   onMount(() => {
     viewer = mountViewer(canvas, createFrameMeter(() => {}), view, () => {}, () => {});
@@ -74,51 +40,49 @@
       if (volume && !paused)
         sounds.footfall(step);
     });
-    practice.setInput({
-      step(time) {
-        if (paused)
-          return;
-        const sample = input.consume(time);
-        if (!automatic && !manual)
-          sample.paddle.flip = true;
-        manual ||= !!sample.paddle.flip;
-        return sample;
+    practice.setPaused(true);
+    controls = bindControls(
+      canvas,
+      {
+        sensitivity: () => sensitivity,
+        status(state) {
+          practice.setPaused(state !== "active");
+          if (state === "idle" || state === "denied")
+            onpause(state === "denied");
+        },
+        tick(sample) {
+          if (sample.paddle.flip)
+            onmanual();
+          if (!automatic && !manual)
+            sample.paddle.flip = true;
+          manual ||= !!sample.paddle.flip;
+        },
       },
-      reset: () => input.clear(),
-      skipTo: (time) => input.skipTo(time),
-    });
+    );
+    practice.setInput(controls);
     return () => {
+      practice.setInput(undefined);
+      controls?.dispose();
       sounds.dispose();
       viewer?.dispose();
     };
   });
 
-  $effect(() => {
-    input.clear();
-    viewer?.practice?.setPaused(paused);
-  });
-
   $effect(() => sounds.setVolume(volume / 100));
 
   $effect(() => {
-    if (!paused && automatic && manual) {
+    if (paused) {
+      controls?.reset();
+      return;
+    }
+    if (automatic && manual) {
       viewer?.practice?.restart();
       manual = false;
     }
+    controls?.activate();
   });
 </script>
 
-<svelte:window
-  onpointermove={move}
-  onmousedown={button}
-  onmouseup={button}
-  onkeydown={key}
-  onkeyup={key}
-  oncontextmenu={(event) => {
-    if (!paused)
-      event.preventDefault();
-  }}
-/>
 <canvas bind:this={canvas} class={{ paused }} aria-label="Court preview"></canvas>
 {#if viewer === null}
   <p>WebGL 2 unavailable</p>

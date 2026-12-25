@@ -1,14 +1,11 @@
 <script lang="ts">
-  import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import Check from "@lucide/svelte/icons/check";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudRain from "@lucide/svelte/icons/cloud-rain";
-  import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
   import Maximize from "@lucide/svelte/icons/maximize";
   import Minimize from "@lucide/svelte/icons/minimize";
   import Play from "@lucide/svelte/icons/play";
@@ -28,6 +25,7 @@
 
   import avatar from "./avatar.svg";
   import Backdrop from "./Backdrop.svelte";
+  import { captureMenu, revealMenu } from "./motion";
   import Preview from "./Preview.svelte";
   import "./design.css";
 
@@ -49,6 +47,11 @@
   let weather = $state<Weather | "Random">("Random");
   let weatherOpen = $state(false);
   let fullscreen = $state(!!document.fullscreenElement);
+  let escapeLocked = $state(false);
+  const keyboard = (navigator as Navigator
+  & {
+    keyboard?: { lock(keys: string[]): Promise<void>; unlock(): void };
+  }).keyboard;
   let muted = $state(false);
   let volume = $state(65);
   let sensitivity = $state(1);
@@ -68,6 +71,9 @@
   const Sound = $derived(muted || volume === 0 ? VolumeX : Volume2);
 
   function show(next: Page, remember = true): void {
+    if (page === next)
+      return;
+    const origin = captureMenu(main);
     if (remember && (next === "Settings" || next === "Friends"))
       history.push(page);
     if (next === "Play" || next === "Multiplayer")
@@ -75,7 +81,12 @@
     weatherOpen = false;
     page = next;
     failure = "";
-    void tick().then(() => main.focus({ preventScroll: true }));
+    void tick().then(() => {
+      if (next !== page)
+        return;
+      main.focus({ preventScroll: true });
+      revealMenu(main, origin);
+    });
   }
 
   function back(): void {
@@ -134,17 +145,62 @@
     buttons[(active + direction + buttons.length) % buttons.length]?.focus();
   }
 
+  function pause(denied = false): void {
+    if (page !== "Preview")
+      return;
+    show("Paused");
+    if (denied)
+      failure = "Allow mouse control and select Resume to retry";
+  }
+
+  async function fullscreenChanged(): Promise<void> {
+    fullscreen = !!document.fullscreenElement;
+    escapeLocked = false;
+    if (!fullscreen) {
+      keyboard?.unlock();
+      pause();
+      return;
+    }
+    if (!keyboard?.lock)
+      return;
+    try {
+      await keyboard.lock(["Escape"]);
+      escapeLocked = !!document.fullscreenElement;
+    } catch {
+      // The browser keeps Escape. Space still pauses inside fullscreen.
+    }
+  }
+
+  function playKey(event: KeyboardEvent): void {
+    if (event.code === "KeyF" && !event.repeat)
+      void toggleFullscreen();
+    if (event.code === "Space" && !(event.target instanceof HTMLButtonElement)) {
+      event.preventDefault();
+      if (!event.repeat)
+        back();
+    }
+  }
+
   function keys(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey)
       return;
     if (event.key === "Escape") {
       event.preventDefault();
-      if (!event.repeat)
+      if (event.repeat)
+        return;
+      if (home && fullscreen && !weatherOpen)
+        void toggleFullscreen();
+      else if (page !== "Paused")
         back();
       return;
     }
-    if (!home)
-      return;
+    if (page === "Preview" || page === "Paused")
+      return playKey(event);
+    if (home)
+      homeKey(event);
+  }
+
+  function homeKey(event: KeyboardEvent): void {
     const direction = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
     if (direction) {
       event.preventDefault();
@@ -180,12 +236,9 @@
     if (weatherOpen && event.target instanceof Element && !event.target.closest(".location"))
       weatherOpen = false;
   }}
-  onblur={() => {
-    if (page === "Preview")
-      show("Paused");
-  }}
+  onblur={() => pause()}
 />
-<svelte:document onfullscreenchange={() => fullscreen = !!document.fullscreenElement} />
+<svelte:document onfullscreenchange={fullscreenChanged} />
 
 {#snippet fullButton()}
   <button
@@ -200,7 +253,13 @@
 {#snippet choices(label: string, items: string[], value: string, change: (next: string) => void)}
   <div class="setting">
     <strong>{label}</strong>
-    <div class="segments" role="group" aria-label={label}>
+    <div
+      class="segments"
+      role="group"
+      aria-label={label}
+      style:--count={items.length}
+      style:--index={items.indexOf(value)}
+    >
       {#each items as item (item)}
         <button aria-pressed={value === item} onclick={() => change(item)}>
           <span>{item}</span>
@@ -219,6 +278,7 @@
       {sensitivity}
       {automatic}
       onmanual={() => automatic = false}
+      onpause={pause}
       volume={muted ? 0 : volume}
     />
   {:else}
@@ -226,18 +286,22 @@
   {/if}
 
   {#if page === "Preview"}
-    <div class="hint"><kbd>Esc</kbd> Pause</div>
-    {#if !fullscreen}
-      <div class="expand">{@render fullButton()}</div>
-    {/if}
+    <div class="hint">
+      <kbd>{fullscreen && !escapeLocked ? "Space" : "Esc"}</kbd> Pause
+      {#if !fullscreen}<kbd>F</kbd> Fullscreen{/if}
+    </div>
   {:else}
-    {#if home}
-      <header>
+    <header>
+      {#if home}
         <button class="profile glass" aria-label="Friends" onclick={() => show("Friends")}>
           <div class="portrait"><img src={avatar} alt="" /></div>
           <span>Alex</span> <UserRoundPlus size={21} />
         </button>
-        <div class="tools">
+      {:else if page !== "Paused"}
+        <button class="back glass" onclick={back}><ArrowLeft size={21} /><span>Back</span></button>
+      {/if}
+      <div class="tools">
+        {#if home}
           <button
             class="glass square"
             aria-label={muted || !volume ? "Unmute" : "Mute"}
@@ -245,31 +309,15 @@
           >
             <Sound />
           </button>
+        {/if}
+        {#if page !== "Settings" && page !== "Paused"}
           <button class="glass square" aria-label="Settings" onclick={() => show("Settings")}>
             <Settings />
           </button>
-          {@render fullButton()}
-        </div>
-      </header>
-    {:else}
-      <header>
-        {#if page !== "Paused"}
-          <button class="back glass" onclick={back}>
-            <ArrowLeft size={21} /><span>Back</span>
-          </button>
         {/if}
-        <div class="tools" style:margin-left="auto">
-          {#if page !== "Settings" && page !== "Paused"}<button
-            class="glass square"
-            aria-label="Settings"
-            onclick={() => show("Settings")}
-          >
-            <Settings />
-          </button>{/if}
-          {@render fullButton()}
-        </div>
-      </header>
-    {/if}
+        {@render fullButton()}
+      </div>
+    </header>
 
     {#key page}
       <section class={{ home }} aria-label={page}>
@@ -278,12 +326,12 @@
           <nav aria-label="Play">
             {#each modes as item, i (item.name)}
               <button
-                class={["glass row", { primary: choice === i }]}
+                class={["row", { primary: choice === i }]}
                 onpointermove={() => choice = i}
                 onfocus={() => choice = i}
                 onclick={() => select(i)}
               >
-                <item.icon size={28} /><span>{item.name}</span>
+                <i class="glass surface"></i> <item.icon size={28} /><span>{item.name}</span>
                 {#if choice === i}
                   <ArrowRight size={25} />
                 {:else}
@@ -295,10 +343,10 @@
         {:else if page === "Paused"}
           <nav aria-label="Pause">
             <button class="glass row primary" onclick={back}>
-              <Play /><span>Resume</span><kbd>Esc</kbd>
+              <Play /><span>Resume</span><kbd>Space</kbd>
             </button>
-            <button class="glass row" onclick={() => show("Settings")}>
-              <Settings /><span>Settings</span><ChevronRight />
+            <button class="row" onclick={() => show("Settings")}>
+              <i class="glass surface"></i> <Settings /><span>Settings</span><ChevronRight />
             </button>
             <button
               class="glass row"
@@ -311,7 +359,8 @@
             </button>
           </nav>
         {:else}
-          <div class="glass panel">
+          <div class="panel">
+            <i class="glass surface"></i>
             {#if page === "Settings"}
               <label class="setting">
                 <strong>Mouse sensitivity <output>{sensitivity.toFixed(2)}×</output></strong>
@@ -408,7 +457,13 @@
               {/if}
               <div class="setting">
                 <strong>Weather <output>{weather}</output></strong>
-                <div class="segments" role="group" aria-label="Weather">
+                <div
+                  class="segments"
+                  role="group"
+                  aria-label="Weather"
+                  style:--count={Object.keys(weatherOptions).length}
+                  style:--index={Object.keys(weatherOptions).indexOf(weather)}
+                >
                   {#each Object.entries(weatherOptions) as [name,Icon] (name)}
                     <button
                       aria-pressed={name === weather}
@@ -431,10 +486,6 @@
     {/key}
     {#if home}
       <footer>
-        <div class="shortcuts">
-          <kbd><ArrowUp size={16} /></kbd><kbd><ArrowDown size={16} /></kbd> Navigate
-          <kbd><CornerDownLeft size={16} /></kbd> Select
-        </div>
         <div class="location">
           {#if weatherOpen}
             <div class="glass forecast">

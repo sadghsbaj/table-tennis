@@ -143,7 +143,9 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
     renderer.setSize(size.width, size.height, false);
     camera.aspect = size.aspect;
     camera.fov = MathUtils.radToDeg(2 * Math.atan(0.36));
-    camera.setViewOffset(size.width, size.height, -0.178 * size.width, 0, size.width, size.height);
+    // Wide windows reveal more of the hall on both sides of the still life.
+    const inset = Math.min(size.width, 1.8 * size.height) * 0.178;
+    camera.setViewOffset(size.width, size.height, -inset, 0, size.width, size.height);
     renderer.shadowMap.needsUpdate = true;
     frame = requestAnimationFrame(draw);
   }
