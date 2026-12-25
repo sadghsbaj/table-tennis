@@ -21,8 +21,9 @@ footing and audio for every preset.
 ## Lake and shoreline
 
 Vary the height and spacing of individual firs along the far bank. Build the
-near trees from branching trunks and clusters of leaves. Reuse the same
-geometry for snow and switch the vertex colors on the upper branches.
+near trees from branching trunks and clusters of leaves. Use smaller leaf clusters
+for shrubs across the lake. Switch vertex colors in place to cover leaves,
+dry sand and rock tops with snow. Keep the wet edge of the bank dark.
 
 The lake reflects the shore, sailboat and sky through a second camera
 mirrored across the water. Wind breaks up the reflection and creates small

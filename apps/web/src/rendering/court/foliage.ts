@@ -6,10 +6,10 @@ import {
   Float32BufferAttribute,
   IcosahedronGeometry,
   Matrix4,
+  Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
-  SphereGeometry,
   Vector3,
   type Group,
 } from "three";
@@ -21,15 +21,15 @@ import { water } from "./lake";
 const turn = Math.PI * 2;
 
 // Keep both palettes on the same vertices so the snow follows every branch.
-class Foliage extends BufferGeometry {
+class SeasonalGeometry extends BufferGeometry {
   private positions: number[] = [];
   private summer: number[] = [];
   private winter: number[] = [];
   private faces: number[] = [];
 
-  vertex(point: Vector3, green: Color, snow: Color): number {
+  vertex(point: Vector3, summer: Color, snow: Color): number {
     this.positions.push(point.x, point.y, point.z);
-    this.summer.push(green.r, green.g, green.b);
+    this.summer.push(summer.r, summer.g, summer.b);
     this.winter.push(snow.r, snow.g, snow.b);
     return this.positions.length / 3 - 1;
   }
@@ -53,8 +53,8 @@ class Foliage extends BufferGeometry {
 }
 
 // Overlapping skirts with uneven, drooping tips give the firs a broken silhouette.
-function fir(): Foliage {
-  const tree = new Foliage();
+function fir(): SeasonalGeometry {
+  const tree = new SeasonalGeometry();
   const random = randomSource(58);
   for (let tier = 0; tier < 8; tier++) {
     const t = tier / 8;
@@ -80,16 +80,17 @@ function fir(): Foliage {
   return tree.finish();
 }
 
-function forest(scene: Group, material: MeshBasicMaterial): Foliage {
+function shoreRadius(angle: number): number {
+  return 30.8 + 1.4 * Math.sin(angle * 7) + 0.56 * Math.cos(angle * 13);
+}
+
+function forest(scene: Group, material: MeshBasicMaterial): SeasonalGeometry {
   const random = randomSource(501);
   const pines = new Batch();
-  const bank = new Batch();
-  const stones = randomSource(63);
-  const bushes = new Batch();
   const tree = fir();
   for (let i = 0; i < 610; i++) {
     const a = turn * i / 610;
-    const shore = 30.8 + 1.4 * Math.sin(a * 7) + 0.56 * Math.cos(a * 13);
+    const shore = shoreRadius(a);
     const r = shore + random() * 3.5;
     const h = (0.65 + random() * 2.16) * (0.92 + Math.cos(a * 15) * 0.21 + Math.sin(a * 29) * 0.12);
     const width = h * (0.7 + random() * 0.65);
@@ -97,36 +98,116 @@ function forest(scene: Group, material: MeshBasicMaterial): Foliage {
       .makeRotationY(a * 59)
       .setPosition(r * Math.cos(a), water + 0.12, r * Math.sin(a));
     pines.add(random() < 0.5 ? 0xc1dbdf : 0xffffff, [width, h, width], [0, 0, 0], rotation);
-    const d = shore - 1.12 - stones() * 0.32;
-    const spread = 0.25 + stones() * 0.42;
-    const boulder = 0.13 + 0.44 * Math.pow(stones(), 3);
-    const rotationY = new Matrix4()
-      .makeRotationY(-a)
-      .setPosition(d * Math.cos(a), water - 0.09, d * Math.sin(a));
-    bank.add(
-      stones() > 0.4 ? 0x546765 : 0x9b9976,
-      [spread, boulder, spread * 1.1],
-      [0, 0, 0],
-      rotationY,
-    );
-    bank.add(0x295449, [1.95, 0.42, 1.26], [1.75, -0.05, 0], rotationY);
-    const growth = 0.23 + stones() * 0.45 + 0.12 * Math.sin(a * 24);
-    bushes.add(
-      stones() > 0.4 ? 0x65a55f : 0x347957,
-      [growth, growth * 0.76, growth],
-      [0.63, 0.31, 0],
-      rotationY,
-    );
   }
-  scene.add(
-    bushes.mesh(new IcosahedronGeometry(1, 0), new MeshLambertMaterial()),
-    bank.mesh(new SphereGeometry(1, 7, 4), new MeshLambertMaterial()),
-    pines.mesh(tree, material),
-  );
+  scene.add(pines.mesh(tree, material));
   return tree;
 }
 
-function leafVertex(shape: Foliage, p: Vector3, variation: number): number {
+// A continuous beach slopes up behind the waterline. Snow sits on the dry
+// shelf while the lowest strip stays darker where it meets the lake.
+function beach(): SeasonalGeometry {
+  const shape = new SeasonalGeometry();
+  const segments = 512;
+  const wet = new Color(0x484742);
+  const sand = new Color(0xb69b70);
+  const ice = new Color(0xa6bdcc);
+  const moss = new Color(0x326050);
+  const frost = new Color(0xe4f0f8);
+  for (let i = 0; i <= segments; i++) {
+    const a = turn * i / segments;
+    const d = shoreRadius(a);
+    const edge = 1.33 + 0.29 * Math.sin(a * 41) + 0.14 * Math.sin(a * 113);
+    const rise = 0.24 + 0.08 * Math.sin(a * 33);
+    const point = (r: number, h: number): Vector3 =>
+      new Vector3(Math.cos(a) * r, water + h, Math.sin(a) * r);
+    const start = shape.vertex(point(d - edge - 0.18, -0.09), wet, wet);
+    shape.vertex(point(d - edge + 0.16, 0.07), sand, ice);
+    shape.vertex(point(d - 0.56, rise), moss, frost);
+    shape.vertex(point(d + 3.6, 0.15), moss, frost);
+    if (i === 0)
+      continue;
+    for (let j = start; j < start + 3; j++) {
+      shape.triangle(j - 4, j, j + 1);
+      shape.triangle(j - 4, j + 1, j - 3);
+    }
+  }
+  return shape.finish();
+}
+
+// Flatten the pebbles towards the water and leave the wet sides exposed in snow.
+function pebble(): SeasonalGeometry {
+  const rock = new SeasonalGeometry();
+  const rings = 4;
+  const segments = 10;
+  const dark = new Color(0x37484e);
+  const light = new Color(0xb7af98);
+  const snow = new Color(0xeeffff);
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings;
+    for (let j = 0; j < segments; j++) {
+      const a = turn * j / segments;
+      const r = Math.sqrt(1 - t * t) * (1 + 0.12 * Math.cos(3 * a));
+      const p = new Vector3(
+        r * Math.cos(a),
+        t - 0.1 + 0.19 * t * r * Math.sin(a),
+        r * Math.sin(a) + t * 0.23,
+      );
+      const tint = dark.clone().lerp(light, t * t);
+      const v = rock.vertex(p, tint, tint.clone().lerp(snow, Math.max(0, 2 * t - 1)));
+      if (i === 0)
+        continue;
+      const next = j + 1 === segments ? v - j : v + 1;
+      rock.triangle(v - segments, next - segments, v);
+      if (i < rings)
+        rock.triangle(v, next, next - segments);
+    }
+  }
+  return rock.finish();
+}
+
+function shoreline(scene: Group, material: MeshBasicMaterial): SeasonalGeometry[] {
+  const random = randomSource(63);
+  const brush = canopy(38, 0.044);
+  const sand = beach();
+  const rock = pebble();
+  const stones = new Batch();
+  // Cull the far shore in sections and share one leaf mesh across them.
+  for (let sector = 0; sector < 8; sector++) {
+    const bushes = new Batch();
+    for (let i = 0; i < 60; i++) {
+      const a = turn * (sector + (i + random()) / 60) / 8;
+      const d = shoreRadius(a);
+      const anchor = new Matrix4()
+        .makeRotationY(-a)
+        .setPosition(d * Math.cos(a), water, d * Math.sin(a));
+      const size = 0.12 + 0.35 * Math.pow(random(), 2);
+      stones.add(
+        random() < 0.5 ? 0xdee7f5 : 0xffffff,
+        [size, size * 0.73, size * 1.35],
+        [-0.89 - random() * 0.72, 0, 0],
+        anchor,
+      );
+      const growth = 0.36 + 0.2 * Math.sin(a * 24) + 0.12 * Math.sin(a * 55) + random() * 0.22;
+      bushes.add(
+        i % 3 === 0 ? 0xcad3e6 : 0xe3f0f5,
+        [growth, growth * 0.81, growth * 1.16],
+        [-0.09, 0.24, 0],
+        anchor,
+      );
+      if (random() < 0.7) {
+        const small = growth * (0.39 + 0.42 * random());
+        bushes.add(0xffffff, [small, small * 0.77, small * 1.14], [-0.52, 0.21, 0.2], anchor);
+      }
+    }
+    const patch = bushes.mesh(brush, material);
+    patch.name = "Shore shrubs";
+    scene.add(patch);
+  }
+  scene.add(new Mesh(sand, material), stones.mesh(rock, material));
+  return [sand, brush, rock];
+}
+
+function leafVertex(shape: SeasonalGeometry, p: Vector3, variation: number): number {
   const t = Math.min(1, Math.max(0, 0.31 + 0.52 * p.y - 0.16 * p.x + variation));
   const color = new Color(0x165553).lerp(new Color(0x53a15b), Math.pow(t, 1.9));
   color.lerp(new Color(0xd3ee72), Math.pow(t, 4));
@@ -136,8 +217,8 @@ function leafVertex(shape: Foliage, p: Vector3, variation: number): number {
 
 // Break up the edge of each clump with overlapping sprays of leaves. Shade
 // whole sprays together so the silhouette stays readable from across the room.
-function canopy(): Foliage {
-  const shape = new Foliage();
+function canopy(sprays = 94, verticalStep = 0.018): SeasonalGeometry {
+  const shape = new SeasonalGeometry();
   const random = randomSource(763);
   const hull = new IcosahedronGeometry(0.93, 1);
   const position = hull.getAttribute("position");
@@ -150,9 +231,9 @@ function canopy(): Foliage {
       shape.triangle(i - 2, i - 1, i);
   }
   hull.dispose();
-  for (let i = 0; i < 94; i++) {
+  for (let i = 0; i < sprays; i++) {
     const a = i * 2.4;
-    const y = 1.0 - i * 0.018;
+    const y = 1 - i * verticalStep;
     const r = Math.sqrt(1 - y * y) * (0.84 + 0.14 * random());
     const centre = new Vector3(Math.sin(a) * r, y, Math.cos(a) * r);
     const width = 0.072 + 0.097 * random();
@@ -198,8 +279,8 @@ function fillCanopy(
 
 export function plantValley(scene: Group): (sky: number, snow: boolean) => void {
   const leaves = new MeshBasicMaterial({ side: DoubleSide, vertexColors: true });
-  const firs = forest(scene, leaves);
   const shape = canopy();
+  const seasonal = [shape, forest(scene, leaves), ...shoreline(scene, leaves)];
   const random = randomSource(512);
   const stone = new Batch();
   const bark = new Batch();
@@ -231,8 +312,8 @@ export function plantValley(scene: Group): (sky: number, snow: boolean) => void 
   );
   return (sky, snow) => {
     leaves.color.setHex(sky);
-    shape.freeze(snow);
-    firs.freeze(snow);
+    for (const geometry of seasonal)
+      geometry.freeze(snow);
   };
 }
 
