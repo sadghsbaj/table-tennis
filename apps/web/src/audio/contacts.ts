@@ -110,8 +110,12 @@ export class ContactSounds {
   }
 
   setMuted(muted: boolean): void {
+    this.setVolume(muted ? 0 : 1);
+  }
+
+  setVolume(level: number): void {
     if (this.context && this.hall)
-      this.hall.master.gain.setTargetAtTime(muted ? 0 : 1, this.context.currentTime, 0.005);
+      this.hall.master.gain.setTargetAtTime(level, this.context.currentTime, 0.005);
   }
 
   play(hit: PracticeImpact, listenerX: number): void {

@@ -10,6 +10,13 @@ to switch between **Sunny**, **Cloudy**, **Rain** and **Snow**. The browser
 remembers the choice across views. On larger screens you can also switch
 weather before play or from the pause menu. Ball physics stay the same.
 
+## Preview the game menus
+
+Open `/design` for the [interactive menu concept](specs/plans/014-menu-preview.md).
+Use **Lakeside Hall** to preview weather, choose a mode and select **Preview
+court**. Press **Esc** to pause or go back. The profile and invitations are
+local examples. Reloading clears all preview choices.
+
 ## Play singles
 
 Open **Singles** or go to `/#match`. Select **Easy**, **Medium** or **Hard**.

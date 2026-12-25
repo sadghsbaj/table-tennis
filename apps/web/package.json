@@ -3,7 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
-  "dependencies": { "@table-tennis/game": "workspace:*", "three": "0.188.0" },
+  "dependencies": {
+    "@fontsource-variable/outfit": "5.3.1",
+    "@lucide/svelte": "1.96.0",
+    "@table-tennis/game": "workspace:*",
+    "three": "0.188.0"
+  },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/three": "0.188.0",

@@ -1,0 +1,182 @@
+name = "Preview game menus, settings and a paused court"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/design"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav[aria-label='Play']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Fullscreen']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "[aria-label='Exit fullscreen']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Exit fullscreen']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "[aria-label='Fullscreen']"
+
+[[steps]]
+action = "press"
+key = "ArrowDown"
+
+[[steps]]
+action = "press"
+key = "Enter"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Multiplayer']"
+
+[[steps]]
+action = "click"
+selector = ".friend"
+
+[[steps]]
+action = "click"
+selector = ".friend:first-of-type"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".friend[aria-pressed='true']"
+
+[[steps]]
+action = "click"
+selector = ".panel .primary"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Settings']"
+
+[[steps]]
+action = "click"
+selector = ".toggle:first-of-type"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".toggle[aria-checked='false']"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "design-settings.png"
+
+[[steps]]
+action = "click"
+selector = ".panel .primary"
+
+[[steps]]
+action = "click"
+selector = ".venue"
+
+[[steps]]
+action = "click"
+selector = ".forecast button:nth-child(4)"
+
+[[steps]]
+action = "click"
+selector = "nav button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "[aria-label='Random'][aria-pressed='true']"
+
+[[steps]]
+action = "click"
+selector = ".segments [aria-label='Rain']"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('main').scrollHeight <= innerHeight && !document.querySelector('.controls')"
+
+[[steps]]
+action = "screenshot"
+out = "design-rain.png"
+
+[[steps]]
+action = "click"
+selector = ".panel .primary"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Court preview']"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "design-court.png"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
+
+[[steps]]
+action = "click"
+selector = "nav button:nth-child(2)"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "design-pause.png"
+
+[[steps]]
+action = "click"
+selector = "nav button:last-child"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav[aria-label='Play']"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"
