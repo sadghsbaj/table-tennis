@@ -29,6 +29,10 @@ action = "screenshot"
 out = "game-home.png"
 
 [[steps]]
+action = "eval"
+expr = "window.hall = document.querySelector('.scenery canvas'); true"
+
+[[steps]]
 action = "hover"
 selector = "nav button:last-child"
 
@@ -119,12 +123,12 @@ key = "Space"
 
 [[steps]]
 action = "click"
-selector = ".toggle:first-of-type"
+selector = "section[aria-label='Settings'] .toggle:first-of-type"
 
 [[steps]]
 action = "expect"
 assert = "visible"
-selector = ".toggle[aria-checked='false']"
+selector = "section[aria-label='Settings'] .toggle[aria-checked='false']"
 
 [[steps]]
 action = "wait"
@@ -133,6 +137,15 @@ ms = 500
 [[steps]]
 action = "screenshot"
 out = "game-settings.png"
+
+[[steps]]
+action = "click"
+selector = "button.reset"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelectorAll('.toggle[aria-checked=true]').length === 2 && !document.querySelector('.reset')"
 
 [[steps]]
 action = "press"
@@ -244,7 +257,7 @@ assert = "eval"
 expr = """
 document.querySelector("header").getBoundingClientRect().left > 600 &&
   document.querySelector("header").getBoundingClientRect().right < innerWidth - 600 &&
-  document.querySelector("canvas").clientWidth === innerWidth
+  window.hall === document.querySelector(".scenery canvas") && window.hall.clientWidth === innerWidth
 """
 
 [[steps]]

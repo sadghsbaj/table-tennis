@@ -32,6 +32,11 @@
   const sounds = new ContactSounds();
   const volume = $derived(settings.muted ? 0 : settings.volume / 100);
 
+  // Hold the final image during the fade without rendering two halls.
+  export function freeze(): void {
+    viewer?.suspend();
+  }
+
   function configure(next: Session): void {
     viewer?.weather(next.weather);
     const practice = viewer?.practice;
@@ -74,11 +79,14 @@
       if (volume && !paused)
         sounds.footfall(step);
     });
+    let disposed = false;
     controls = bindControls(
       canvas,
       {
         sensitivity: () => settings.sensitivity,
         status(state) {
+          if (disposed)
+            return;
           practice.setPaused(state !== "active", false);
           if (state === "idle" && !paused)
             releasedAt = performance.now();
@@ -93,6 +101,7 @@
     );
     practice.setInput(controls);
     return () => {
+      disposed = true;
       practice.setInput(undefined);
       controls?.dispose();
       sounds.dispose();

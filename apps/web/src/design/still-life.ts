@@ -81,6 +81,7 @@ function equipment(): Group {
 // A separate camera and still life keep the menu out of the game renderer.
 interface BackdropScene {
   change(weather: Weather): void;
+  setActive(active: boolean): void;
   dispose(): void;
 }
 
@@ -107,11 +108,14 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
   sun.position.set(-9, 7.3, -1.7);
   const observer = new ResizeObserver(resize);
   let frame = 0;
+  let active = true;
   let previous = 0;
   let orbit = 0;
   let aim = 0;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   function pointer(event: PointerEvent): void {
+    if (!active)
+      return;
     aim = (event.clientX / window.innerWidth - 0.5) * 0.048;
   }
   function compose(): void {
@@ -139,10 +143,14 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
   }
   function resize(): void {
     cancelAnimationFrame(frame);
-    const size = viewport(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio);
-    if (!size || document.hidden || context?.isContextLost())
+    if (!active || document.hidden || context?.isContextLost())
       return;
-    renderer.setSize(size.width, size.height, false);
+    const size = viewport(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio);
+    if (!size)
+      return;
+    // Reassigning even the same canvas size clears the last frame.
+    if (canvas.width !== size.width || canvas.height !== size.height)
+      renderer.setSize(size.width, size.height, false);
     camera.aspect = size.aspect;
     camera.fov = MathUtils.radToDeg(2 * Math.atan(0.36));
     // Wide windows reveal more of the hall on both sides of the still life.
@@ -157,6 +165,12 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
   canvas.addEventListener("webglcontextrestored", resize);
   canvas.addEventListener("webglcontextlost", resize);
   return {
+    setActive(next) {
+      if (active === next)
+        return;
+      active = next;
+      resize();
+    },
     change(weather: Weather) {
       environment.change(weather);
       renderer.shadowMap.needsUpdate = true;

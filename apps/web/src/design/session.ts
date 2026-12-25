@@ -19,7 +19,12 @@ export interface Preferences {
 }
 
 const storageKey = "table-tennis.preferences";
-const defaults: Preferences = { volume: 65, muted: false, sensitivity: 1, automatic: true };
+export const defaults: Readonly<Preferences> = {
+  volume: 65,
+  muted: false,
+  sensitivity: 1,
+  automatic: true,
+};
 
 export function readPreferences(): Preferences {
   try {

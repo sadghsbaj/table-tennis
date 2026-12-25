@@ -1,0 +1,256 @@
+name = "Reset preferences and tab between groups with one focus stop per selection"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelectorAll('.tools button').length === 2"
+
+[[steps]]
+action = "click"
+selector = "header [aria-label=Settings]"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label=Settings]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('.reset')"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"input[aria-label='Mouse sensitivity']\")"
+
+[[steps]]
+action = "press"
+key = "ArrowRight"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\".toggle:first-of-type\")"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "getComputedStyle(document.activeElement).outlineStyle === 'none' && getComputedStyle(document.activeElement.querySelector('i')).outlineStyle === 'solid'"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-switch-focus.png"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "press"
+key = "End"
+
+[[steps]]
+action = "hover"
+selector = ".reset"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+((reset, tip) => !reset.title && reset.getAttribute("aria-labelledby") === tip.id &&
+  getComputedStyle(tip).opacity === "1" && getComputedStyle(reset.querySelector("svg")).transform === "none"
+)(document.querySelector(".reset"), document.querySelector("[role=tooltip]"))
+"""
+
+[[steps]]
+action = "screenshot"
+out = "game-tooltip.png"
+
+[[steps]]
+action = "click"
+selector = ".reset"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('.reset') && document.querySelectorAll('.toggle[aria-checked=true]').length === 2 && document.querySelector('[aria-label=\"Volume\"]').value === '65' && document.activeElement.value === '1'"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav[aria-label='Play']"
+
+[[steps]]
+action = "click"
+selector = "nav button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label=Singleplayer]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Array.from(document.querySelectorAll(\".segments\")).every(group => group.querySelectorAll('button[tabindex=\"0\"][aria-pressed=\"true\"]').length === 1 && group.querySelectorAll('button[tabindex=\"0\"]').length === 1)"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"[aria-label='Format'] button[aria-pressed=true]\") && getComputedStyle(document.activeElement).outlineStyle === 'solid'"
+
+[[steps]]
+action = "press"
+key = "ArrowRight"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"[aria-label='Format'] button[aria-pressed=true]\") && getComputedStyle(document.activeElement).outlineStyle === 'none'"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"[aria-label='First serve'] button[aria-pressed=true]\") && getComputedStyle(document.activeElement).outlineStyle === 'solid'"
+
+[[steps]]
+action = "press"
+key = "Home"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"[aria-label=You]\")"
+
+[[steps]]
+action = "press"
+key = "ArrowLeft"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"[aria-label=Bot][aria-pressed=true]\") && getComputedStyle(document.activeElement).outlineStyle === 'none'"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"[aria-label='Difficulty'] button[aria-pressed=true]\") && getComputedStyle(document.activeElement).outlineStyle === 'solid'"
+
+[[steps]]
+action = "press"
+key = "ArrowRight"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"[aria-label=Hard][aria-pressed=true]\") && getComputedStyle(document.activeElement).outlineStyle === 'none'"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"[aria-label='Weather'] button[aria-pressed=true]\") && getComputedStyle(document.activeElement).outlineStyle === 'solid'"
+
+[[steps]]
+action = "press"
+key = "ArrowUp"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\"[aria-label=Snow][aria-pressed=true]\") && getComputedStyle(document.activeElement).outlineStyle === 'none'"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-segments-focus.png"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches(\".panel .primary\")"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

@@ -3,6 +3,7 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudRain from "@lucide/svelte/icons/cloud-rain";
+  import House from "@lucide/svelte/icons/house";
   import Maximize from "@lucide/svelte/icons/maximize";
   import Minimize from "@lucide/svelte/icons/minimize";
   import Play from "@lucide/svelte/icons/play";
@@ -15,10 +16,8 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import UserRoundPlus from "@lucide/svelte/icons/user-round-plus";
   import UsersRound from "@lucide/svelte/icons/users-round";
-  import Volume2 from "@lucide/svelte/icons/volume-2";
-  import VolumeX from "@lucide/svelte/icons/volume-x";
   import { opposite, type Difficulty, type Match, type Side } from "@table-tennis/game";
-  import { onMount, tick } from "svelte";
+  import { tick } from "svelte";
   import { fade, fly } from "svelte/transition";
 
   import type { Weather } from "../rendering/court/weather";
@@ -27,9 +26,10 @@
   import Backdrop from "./Backdrop.svelte";
   import Court from "./Court.svelte";
   import Menu from "./Menu.svelte";
-  import { captureMenu, reducedMotion, revealMenu } from "./motion";
+  import { arrive, depart, reducedMotion, type Direction } from "./motion";
   import Segments from "./Segments.svelte";
-  import { readPreferences, savePreferences, type Session } from "./session";
+  import { defaults, readPreferences, savePreferences, type Session } from "./session";
+  import Tooltip from "./Tooltip.svelte";
   import "./design.css";
 
   const modes = [
@@ -37,7 +37,7 @@
     { name: "Multiplayer", icon: UsersRound },
     { name: "Training", icon: Target, action: () => show("Training") },
   ];
-  const exit = { name: "Main menu", icon: ArrowLeft, action: leave };
+  const exit = { name: "Main menu", icon: House, action: leave };
   const again = [{ name: "Rematch", icon: RotateCcw, action: restart }, exit];
   let score = $state.raw<Match>();
   const pauseOptions = $derived([
@@ -51,6 +51,8 @@
   type Mode = "Singleplayer" | "Training";
   type Page = "Play" | Mode | "Settings" | "Paused" | "Playing" | "Result";
   let page = $state<Page>("Play");
+  let menuRevision = $state(0);
+  let direction = $state<Direction>(0);
   let previous: Page = "Play";
   let choice = $state(0);
   let weather = $state<Weather | "Random">("Random");
@@ -61,7 +63,14 @@
     keyboard?: { lock(keys: string[]): Promise<void>; unlock(): void };
   }).keyboard;
   const settings = $state(readPreferences());
+  const modified = $derived(
+    settings.sensitivity !== defaults.sensitivity ||
+      settings.automatic !== defaults.automatic ||
+      settings.volume !== defaults.volume ||
+      settings.muted !== defaults.muted,
+  );
   $effect(() => savePreferences(settings));
+
   let difficulty = $state<Difficulty>("Medium");
   let first = $state<Side>(Math.random() < 0.5 ? "player" : "bot");
   let drill = $state("Ball machine");
@@ -69,6 +78,8 @@
   let serve = $state("Two each");
   let block = $state(true);
   let session = $state.raw<Session>();
+  let court = $state<ReturnType<typeof Court>>();
+  let gameId = $state(0);
   let entering = $state(false);
   let escapeResume = false;
   let playable = $state(true);
@@ -78,29 +89,35 @@
   const home = $derived(page === "Play");
   const sky = $derived(home || weather === "Random" ? "Sunny" : weather);
   const Full = $derived(fullscreen ? Minimize : Maximize);
-  const Sound = $derived(settings.muted || settings.volume === 0 ? VolumeX : Volume2);
 
-  onMount(() => revealMenu(main, undefined));
+  function resetSettings(): void {
+    Object.assign(settings, defaults);
+    main.querySelector<HTMLInputElement>("section:not([inert]) input")?.focus({
+      preventScroll: true,
+    });
+  }
 
   function show(next: Page): void {
     if (page === next)
       return;
-    const origin = captureMenu(main);
-    const returning = page === "Settings";
+    direction = page === "Playing" || next === "Playing"
+      ? 0
+      : page === "Settings" || next === "Play" ? -1 : 1;
     if (next === "Settings")
       previous = page;
     if (home && next !== "Settings")
       choice = next === "Training" ? 2 : 0;
-    if (next !== "Playing")
+    if (next !== "Playing") {
+      // A quick return can reverse the previous outro. Start with a fresh selection.
+      menuRevision++;
       escapeResume = false;
+    }
     page = next;
     failure = "";
     void tick().then(() => {
       if (next !== page)
         return;
       main.focus({ preventScroll: true });
-      if (page !== "Playing")
-        revealMenu(main, origin, returning);
     });
   }
 
@@ -118,7 +135,7 @@
   function mute(): void {
     settings.muted = !(settings.muted || settings.volume === 0);
     if (!settings.volume)
-      settings.volume = 65;
+      settings.volume = defaults.volume;
   }
 
   function dismissSetup(node: HTMLElement): ReturnType<typeof fly> {
@@ -126,6 +143,7 @@
   }
 
   function start(): void {
+    gameId++;
     entering = true;
     const list = Object.keys(skies) as Weather[];
     const light = weather === "Random"
@@ -161,6 +179,7 @@
   }
 
   function leave(): void {
+    court?.freeze();
     entering = false;
     session = undefined;
     score = undefined;
@@ -268,25 +287,28 @@
 
 <main bind:this={main} class="design" tabindex="-1">
   {#if session}
-    <Court
-      {session}
-      {settings}
-      paused={page !== "Playing"}
-      onready={() => entering = false}
-      onpause={pause}
-      onscore={updateScore}
-      onmanual={() => settings.automatic = false}
-      unavailable={() => {
-        leave();
-        failure = "WebGL 2 unavailable";
-      }}
-    />
-  {/if}
-  {#if !session || entering}
-    <div class="scenery" out:fade={{ duration: reducedMotion() ? 0 : 375 }}>
-      <Backdrop weather={sky} unavailable={() => playable = false} />
+    <div class={["court", { entering }]} out:fade={{ duration: reducedMotion() ? 0 : 320 }}>
+      {#key gameId}
+        <Court
+          bind:this={court}
+          {session}
+          {settings}
+          paused={page !== "Playing"}
+          onready={() => entering = false}
+          onpause={pause}
+          onscore={updateScore}
+          onmanual={() => settings.automatic = false}
+          unavailable={() => {
+            leave();
+            failure = "WebGL 2 unavailable";
+          }}
+        />
+      {/key}
     </div>
   {/if}
+  <div class={["scenery", { covered: !!session && !entering }]}>
+    <Backdrop active={!session} weather={sky} unavailable={() => playable = false} />
+  </div>
 
   {#if page === "Playing"}
     {#if score}
@@ -319,15 +341,6 @@
           </button>
         {/if}
         <div class="tools">
-          {#if home}
-            <button
-              class="glass square"
-              aria-label={settings.muted || !settings.volume ? "Unmute" : "Mute"}
-              onclick={mute}
-            >
-              <Sound />
-            </button>
-          {/if}
           {#if page !== "Settings" && page !== "Paused" && page !== "Result"}
             <button class="glass square" aria-label="Settings" onclick={() => show("Settings")}>
               <Settings />
@@ -337,20 +350,32 @@
         </div>
       </header>
 
-      {#key page}
-        <section class={{ home }} aria-label={page}>
-          <h1>
-            {page === "Result" ? score?.winner === "player" ? "You win" : "Bot wins" : page}{#if home}<i
-              aria-hidden="true"
-            ></i>{/if}
-          </h1>
+      {#key menuRevision}
+        <section class={{ home }} aria-label={page} in:arrive={direction} out:depart={direction}>
+          <div class="heading">
+            <h1>
+              {page === "Result" ? score?.winner === "player" ? "You win" : "Bot wins" : page}{#if home}<i
+                aria-hidden="true"
+              ></i>{/if}
+            </h1>
+            {#if page === "Settings" && modified}
+              <Tooltip label="Reset settings">
+                {#snippet children(id)}
+                  <button class="glass reset" aria-labelledby={id} onclick={resetSettings}>
+                    <RotateCcw size={19} />
+                  </button>
+                {/snippet}
+              </Tooltip>
+            {/if}
+          </div>
           {#if home}
             <Menu bind:this={menu} label="Play" items={modes} initial={choice} />
           {:else if page === "Paused" || page === "Result"}
             {#if score}
-              <output class="summary" aria-label="Match score"
-                >You <b>{score.player} – {score.bot}</b> Bot · {score.difficulty}</output
-              >
+              <output class="summary" aria-label="Match score">
+                <span>You</span><b>{score.player} – {score.bot}</b><span>Bot</span>
+                <span class="difficulty">{score.difficulty}</span>
+              </output>
             {/if}
             {#if page === "Result"}
               <Menu bind:this={menu} label="Result" items={again} />

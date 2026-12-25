@@ -21,6 +21,11 @@ same screen. Use `/lab` for the inspection tools and test HUD.
 - In the home, pause and result menus, use Up and Down to move the highlight.
   Enter, Space or N activates the selected row. Tab keeps a visible focus ring.
   Escape goes back from settings and resumes from pause.
+- Give each segmented control one Tab stop on its current choice. Use arrows to
+  change selection and skip disabled options. Show a focus ring on entry, then
+  let the selected surface carry the highlight until focus leaves the group.
+- Keep the entire switch row clickable and focus the switch visually. Show
+  Reset settings only when preferences differ from their defaults.
 - Weather selection lives in setup. Random resolves when entering the court.
 - Keep the singles score visible at the top left throughout play. Mark the
   server with a dot. Rematches switch the first server.
@@ -30,6 +35,7 @@ same screen. Use `/lab` for the inspection tools and test HUD.
 - Capture the mouse during play and release it on pause or game end. Request
   only Escape in fullscreen. Use Space to pause or resume even when the
   browser reserves Escape. Remember mouse and audio preferences locally.
-- Animate the selected surface separately from its contents. Keep text sharp,
-  crossfade the backdrop after the court renders its first frame and respect
-  reduced motion.
+- Let the outgoing menu move away as the next one arrives in the same space.
+  Skip the transition for reduced motion. Keep the menu hall mounted with its
+  render loop stopped during play. Crossfade after the first court frame and
+  freeze the court on the way back so only one scene renders at a time.

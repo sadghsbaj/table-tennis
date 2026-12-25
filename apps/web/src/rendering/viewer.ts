@@ -39,6 +39,7 @@ export interface SceneViewer {
   focus(): void;
   overhead(): void;
   reset(): void;
+  suspend(): void;
   dispose(): void;
 }
 
@@ -351,6 +352,7 @@ export function mountViewer(
         focused = false;
         orbit?.reset();
       },
+      suspend: pause,
       dispose,
     };
   } catch (error) {
