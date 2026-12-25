@@ -29,8 +29,31 @@ action = "screenshot"
 out = "game-home.png"
 
 [[steps]]
+action = "hover"
+selector = "nav button:last-child"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav button.primary:last-child"
+
+[[steps]]
+action = "hover"
+selector = "nav button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav button.primary:first-child"
+
+[[steps]]
 action = "press"
 key = "ArrowDown"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches('nav button.primary:last-child') && getComputedStyle(document.activeElement).outlineStyle === 'none'"
 
 [[steps]]
 action = "press"
@@ -87,8 +110,12 @@ assert = "eval"
 expr = "!document.pointerLockElement"
 
 [[steps]]
-action = "click"
-selector = "nav button:nth-child(2)"
+action = "press"
+key = "ArrowDown"
+
+[[steps]]
+action = "press"
+key = "Space"
 
 [[steps]]
 action = "click"
@@ -108,8 +135,8 @@ action = "screenshot"
 out = "game-settings.png"
 
 [[steps]]
-action = "click"
-selector = ".panel .primary"
+action = "press"
+key = "Escape"
 
 [[steps]]
 action = "expect"
@@ -172,8 +199,34 @@ assert = "visible"
 selector = "section[aria-label='Paused']"
 
 [[steps]]
-action = "click"
-selector = "nav button:last-child"
+action = "press"
+key = "ArrowDown"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!document.fullscreenElement && document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
+
+[[steps]]
+action = "press"
+key = "ArrowUp"
+
+[[steps]]
+action = "press"
+key = "n"
 
 [[steps]]
 action = "expect"

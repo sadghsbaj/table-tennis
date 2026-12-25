@@ -3,18 +3,18 @@
   import type { Match } from "@table-tennis/game";
 
   import { ContactSounds } from "../audio/contacts";
-  import { createFrameMeter } from "../frame-rate";
   import { bindControls, type Controls } from "../input/controls";
   import { mountViewer, type SceneViewer } from "../rendering/viewer";
 
-  import { promptFor, type Preferences, type Session } from "./session";
+  import { type Preferences, type Session } from "./session";
 
-  let { session, paused, settings, onpause, onscore, onmanual, unavailable }: {
+  let { session, paused, settings, onready, onpause, onscore, onmanual, unavailable }: {
     session: Session;
     paused: boolean;
     settings: Preferences;
+    onready: () => void;
     onpause: (denied: boolean) => void;
-    onscore: (score: Match | undefined, cue: string) => void;
+    onscore: (score: Match | undefined) => void;
     onmanual: () => void;
     unavailable: () => void;
   } = $props();
@@ -28,6 +28,7 @@
   let canvas: HTMLCanvasElement;
   let viewer: SceneViewer | null;
   let controls: Controls | undefined;
+  let releasedAt = -Infinity;
   const sounds = new ContactSounds();
   const volume = $derived(settings.muted ? 0 : settings.volume / 100);
 
@@ -40,13 +41,22 @@
   }
 
   onMount(() => {
+    let firstFrame = true;
     viewer = mountViewer(
       canvas,
-      createFrameMeter(() => {}),
+      {
+        frame() {
+          if (firstFrame) {
+            firstFrame = false;
+            onready();
+          }
+        },
+        reset() {},
+      },
       session.view,
       (_, _hit, _result, training) => {
         if (viewer)
-          onscore(training?.match, promptFor(training));
+          onscore(training?.match);
       },
       () => {},
     );
@@ -70,6 +80,8 @@
         sensitivity: () => settings.sensitivity,
         status(state) {
           practice.setPaused(state !== "active", false);
+          if (state === "idle" && !paused)
+            releasedAt = performance.now();
           if (state === "idle" || state === "denied")
             onpause(state === "denied");
         },
@@ -96,10 +108,18 @@
   $effect(() => sounds.setVolume(volume));
   $effect(() => viewer?.practice?.setAutomatic(settings.automatic));
   $effect(() => {
-    if (paused)
+    if (paused) {
       controls?.reset();
-    else
-      controls?.activate();
+      return;
+    }
+    // Browser Escape releases capture independently of our pause button. Chrome
+    // refuses an immediate new request. Only wait after that external release.
+    const wait = releasedAt + 1350 - performance.now();
+    if (wait > 0) {
+      const timer = window.setTimeout(() => controls?.activate(), wait);
+      return () => clearTimeout(timer);
+    }
+    controls?.activate();
   });
 </script>
 
@@ -112,13 +132,6 @@
     width: 100%;
     height: 100%;
     transition: filter .25s;
-    animation: court-in .32s ease-out;
-  }
-
-  @keyframes court-in {
-    from {
-      opacity: 0;
-    }
   }
 
   .paused {

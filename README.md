@@ -7,11 +7,12 @@ Doubles, multiplayer and invitations are unavailable.
 - Move with **WASD** or the arrow keys. Swipe the mouse to strike.
   Right-click to switch to manual flipping. Turn **Auto flip paddle** back
   on in settings. Click to toss and swipe forward on your serve.
-- **Space** pauses or resumes. **Esc** pauses and releases the mouse.
-  Use **F** to switch fullscreen and **M** to mute. If the browser reserves
-  **Esc**, use **Space** to stay in fullscreen.
-- **Lakeside Hall** changes the menu weather. Match weather starts on
-  **Random**. Choose a specific sky before starting to keep it fixed.
+- **Esc** pauses or resumes. In menus, move with **↑** and **↓** and choose
+  with **Enter**, **Space** or **N**. **Space** also pauses during play.
+  If the browser blocks mouse capture after **Esc**, click **Resume** or
+  press **Space**. Use **F** to switch fullscreen and **M** to mute.
+- Choose weather in match or training setup. The default is **Random**.
+  In singles, a dot beside the score marks the server.
 - The [menus](specs/plans/014-menu-preview.md) remember sensitivity,
   automatic flipping, sound and volume in this browser.
 

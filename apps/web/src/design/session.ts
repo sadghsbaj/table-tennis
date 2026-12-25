@@ -1,4 +1,4 @@
-import type { MatchOptions, ServeMode, Training } from "@table-tennis/game";
+import type { MatchOptions, ServeMode } from "@table-tennis/game";
 
 import type { Weather } from "../rendering/court/weather";
 
@@ -9,23 +9,6 @@ export interface Session {
   alternate?: boolean;
   serve?: ServeMode;
   match?: MatchOptions;
-}
-
-export function promptFor(training?: Training): string {
-  if (!training)
-    return "";
-  const { match, service, outcome } = training;
-  if (outcome === "Let")
-    return "Let · Replay serve";
-  if (outcome)
-    return match ? match.point === "player" ? "Your point" : "Bot point" : "";
-  if (!service || service.phase === "live")
-    return "";
-  if (service.server === "bot")
-    return "Bot serves";
-  if (service.phase === "ready")
-    return "Click to toss";
-  return service.phase === "toss" && !service.forward ? "Swipe forward" : "";
 }
 
 export interface Preferences {

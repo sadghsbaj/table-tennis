@@ -10,7 +10,7 @@ same screen. Use `/lab` for the inspection tools and test HUD.
   centered desktop frame while the hall fills ultrawide windows.
 - Use Outfit with a slanted heavy heading, large one-line labels and Lucide
   strokes of 2, 2.25 and 2.5 for weights 400, 500 and 600.
-- Reserve mint for the selected mode and primary actions. Use translucent
+- Invert selected controls and primary actions to white with dark ink. Use translucent
   navy over the court, soft inset highlights, squircle corners and a standard
   radius fallback. Keep the default cursor and visible keyboard focus.
 - Let the court fill the window during play. Fade the pause hint and
@@ -18,12 +18,12 @@ same screen. Use `/lab` for the inspection tools and test HUD.
 
 ## Behavior
 
-- Navigate with mouse, arrow keys and Enter on the home screen. Use Tab
-  throughout the menus. Escape goes back or pauses play.
-- The home weather picker changes the backdrop. Setup starts on Random and
-  resolves the weather when entering the court.
-- Singleplayer runs the existing singles simulation. Show scores at service,
-  between points, on pause and at the end. Rematches switch the first server.
+- In the home, pause and result menus, use Up and Down to move the highlight.
+  Enter, Space or N activates the selected row. Tab keeps a visible focus ring.
+  Escape goes back from settings and resumes from pause.
+- Weather selection lives in setup. Random resolves when entering the court.
+- Keep the singles score visible at the top left throughout play. Mark the
+  server with a dot. Rematches switch the first server.
   Training supports centre or alternating feeds, rallies and serve practice.
 - Keep multiplayer, invitations and doubles visibly disabled until playable.
   Skip unavailable modes in keyboard navigation.
@@ -31,4 +31,5 @@ same screen. Use `/lab` for the inspection tools and test HUD.
   only Escape in fullscreen. Use Space to pause or resume even when the
   browser reserves Escape. Remember mouse and audio preferences locally.
 - Animate the selected surface separately from its contents. Keep text sharp,
-  leave the backdrop live and skip motion when reduced motion is requested.
+  crossfade the backdrop after the court renders its first frame and respect
+  reduced motion.

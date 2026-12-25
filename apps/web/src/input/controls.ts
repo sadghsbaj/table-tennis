@@ -19,23 +19,6 @@ interface InputView {
   tick?(input: TickInput): void;
 }
 
-async function requestLock(canvas: HTMLCanvasElement, legacyError: () => void): Promise<void> {
-  try {
-    const request: Promise<void> | undefined = canvas.requestPointerLock({
-      unadjustedMovement: true,
-    });
-    // Only legacy browsers need the error event. A failed raw request can
-    // dispatch it after a successful ordinary lock in promise-based browsers.
-    if (request === undefined)
-      document.addEventListener("pointerlockerror", legacyError, { once: true });
-    await request;
-  } catch (error) {
-    if (!(error instanceof DOMException && error.name === "NotSupportedError"))
-      throw error;
-    await canvas.requestPointerLock();
-  }
-}
-
 function listenForSamples(
   canvas: HTMLCanvasElement,
   buffer: InputBuffer,
@@ -93,6 +76,27 @@ export function bindControls(canvas: HTMLCanvasElement, view: InputView): Contro
   const { signal } = lifetime;
   let session: AbortController | undefined;
   let pending = false;
+  let rawMovement = true;
+
+  async function requestLock(): Promise<void> {
+    try {
+      const request: Promise<void> | undefined = rawMovement
+        ? canvas.requestPointerLock({ unadjustedMovement: true })
+        : canvas.requestPointerLock();
+      // Legacy browsers report failure only through the error event.
+      if (request === undefined)
+        document.addEventListener("pointerlockerror", denied, { once: true });
+      await request;
+    } catch (error) {
+      if (!rawMovement || !(error instanceof DOMException && error.name === "NotSupportedError"))
+        throw error;
+      // Retrying unsupported options consumes the browser's opportunity to
+      // resume a lock released by the app without a fresh click.
+      rawMovement = false;
+      if (pending)
+        await requestLock();
+    }
+  }
 
   function reset(): void {
     document.removeEventListener("pointerlockerror", denied);
@@ -111,6 +115,9 @@ export function bindControls(canvas: HTMLCanvasElement, view: InputView): Contro
         reset();
       return;
     }
+    // A queued release event and the new capture can both report the same lock.
+    if (session && !document.hidden)
+      return;
     if (!pending || document.hidden) {
       reset();
       return;
@@ -141,7 +148,7 @@ export function bindControls(canvas: HTMLCanvasElement, view: InputView): Contro
         return;
       pending = true;
       view.status("pending");
-      requestLock(canvas, denied).then(
+      requestLock().then(
         () => {
           if (signal.aborted && document.pointerLockElement === canvas)
             document.exitPointerLock();

@@ -33,8 +33,8 @@ action = "click"
 selector = "[aria-label='Rain']"
 
 [[steps]]
-action = "eval"
-expr = "const button=document.querySelector(\".server\"); if(button.textContent.includes(\"Bot\"))button.click(); true"
+action = "click"
+selector = "[aria-label='First serve'] button[aria-label='You']"
 
 [[steps]]
 action = "wait"
@@ -61,8 +61,8 @@ selector = "canvas[aria-label='Singles match']"
 [[steps]]
 action = "expect"
 assert = "text"
-selector = ".score span"
-text = "Click to toss"
+selector = ".score span.serving"
+text = "You"
 
 [[steps]]
 action = "wait"
@@ -92,8 +92,8 @@ assert = "eval"
 expr = "document.querySelector(\".summary\").textContent.includes(\"Hard\")"
 
 [[steps]]
-action = "click"
-selector = "nav button:first-child"
+action = "press"
+key = "Enter"
 
 [[steps]]
 action = "expect"
@@ -105,13 +105,16 @@ action = "eval"
 expr = """
 const raf = requestAnimationFrame.bind(window);
 const court = document.querySelector("canvas");
+const score = document.querySelector(".score");
+window.keptScore = !!score;
 let frame, time = performance.now() + 500;
 window.finishTime = 0;
 window.requestAnimationFrame = fn => raf(now => {
   if (frame !== now && document.pointerLockElement) {
     frame = now;
+    window.keptScore &&= score.isConnected && score.querySelectorAll("b").length === 2;
     window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD"}));
-    if (document.querySelector(".score span")?.textContent.includes("Click to toss")) {
+    if (document.querySelector(".score span.serving")?.textContent.includes("You")) {
       for (const type of ["mousedown","mouseup"])
         court.dispatchEvent(new MouseEvent(type,{button:0}));
     }
@@ -145,6 +148,11 @@ selector = ".summary b"
 text = "0 – 11"
 
 [[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.keptScore"
+
+[[steps]]
 action = "wait"
 ms = 500
 
@@ -164,8 +172,8 @@ expr = "document.pointerLockElement?.matches('canvas')"
 [[steps]]
 action = "expect"
 assert = "text"
-selector = ".score span"
-text = "Bot serves"
+selector = ".score span.serving"
+text = "Bot"
 
 [[steps]]
 action = "press"
