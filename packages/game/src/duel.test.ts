@@ -141,6 +141,21 @@ function contactLabel(hit: CourtContact): string {
   return hit.kind === "paddle" ? hit.seat ?? "unknown" : hit.kind;
 }
 
+test.each([20, 300])("blue returns a %i-count serve cleanly across the net", (travel) => {
+  const state = createDuel("home");
+  const blue = new DuelOpponent();
+  const sequence: string[] = [];
+  for (let tick = 0; tick < 400 && !state.outcome && !state.returns; tick++) {
+    const home = idle();
+    home.primary.pressed = tick === 45;
+    if (tick >= 65 && tick < 73)
+      home.paddle.forward = travel / 8;
+    const hits = stepDuel(state, { home, away: blue.sample(state, "away") });
+    sequence.push(...hits.map(contactLabel));
+  }
+  expect(sequence).toEqual(["home:1", "home", "away", "away:1", "home"]);
+});
+
 function receive(ball: BallState): string[] {
   const state = createDuel("home");
   state.age = 300;
@@ -156,6 +171,16 @@ function receive(ball: BallState): string[] {
   }
   return sequence;
 }
+
+test("blue meets a flat return before it drops below the blade", () => {
+  expect(
+    receive({
+      position: { x: -0.037, y: 0.928, z: 1.263 },
+      velocity: { x: -0.513, y: 1.404, z: -5.398 },
+      angularVelocity: { x: 43, y: -11, z: 9 },
+    }),
+  ).toEqual(["away", "away:1", "home"]);
+});
 
 test("blue steps in for a low block but a fast angle can still beat the reach", () => {
   expect(

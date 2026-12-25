@@ -2,9 +2,10 @@ import { createDuel, stepDuel, type Duel, type DuelInputs, type SeatInput } from
 import { intercept } from "./partner";
 import { READY_DEPTH } from "./state";
 import { turnBall } from "./team-body";
-import { SIMULATION_HZ } from "./world";
+import { SIMULATION_HZ, TABLE, type Vector3 } from "./world";
 import type { CourtContact } from "./bounce";
 import type { Team } from "./paddle-contact";
+import type { BallState } from "./state";
 
 const MS = 1000 / SIMULATION_HZ;
 // Aim near the end line, stepping in for a short bounce. The feet stay
@@ -13,6 +14,20 @@ const REACTION = Math.round(0.125 * SIMULATION_HZ);
 const CONTACT = 1.35;
 const STANCE_GAP = 0.42;
 const SWING_LEAD = 0.2;
+
+function contactPoint(ball: BallState, serve: boolean): Vector3 | undefined {
+  // Read serve pace after the first bounce. Give a deep, fast serve room
+  // to rise off the second bounce. Step into a soft one before it drops.
+  const depth = serve
+    ? Math.max(1.25, Math.min(1.55, CONTACT + 0.3 * (-ball.velocity.z - 4.5)))
+    : CONTACT;
+  const shot = intercept(ball, 0.88, depth)?.ball;
+  // The grip limits how low the hand can reach over the table. If the
+  // ball is already falling below that height, meet it nearer its peak.
+  if (!shot || shot.position.y < TABLE.height + 0.16 && shot.velocity.y < 0)
+    return intercept(ball, 0.84, 1.18)?.ball.position ?? shot?.position;
+  return shot.position;
+}
 
 // Scripted mouse and footwork for a solo test. No stroke plan enters the
 // simulation. The same driver can sit at either end of the table.
@@ -28,8 +43,8 @@ export class DuelOpponent {
       return;
     }
     if (!this.target && phase === "waiting") {
-      const shot = intercept(side === "away" ? ball : turnBall(ball), 0.88, CONTACT);
-      const point = shot?.ball.position;
+      const incomingBall = side === "away" ? ball : turnBall(ball);
+      const point = contactPoint(incomingBall, service.phase === "second");
       this.target = {
         reactAt: game.tick + REACTION,
         x: point ? -point.x : 0,
