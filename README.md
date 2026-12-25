@@ -28,7 +28,9 @@ lasts until you leave the view.
 
 Rally uses a first-person view. Your hand follows the simulated paddle.
 Move with **WASD** or the arrow keys and tap **Q** or **E** to turn.
-The ball machine keeps the higher camera for comparing shots.
+Press **V** or toggle **Show arm** in practice settings to switch between
+the hand and the paddle alone. The browser remembers the choice. Both
+views use the same camera and keep the current rally running.
 **Space** pauses for rehearsal, **R** restarts, and **Esc** releases the
 mouse and pauses the rally. Click **Resume rally** to continue.
 

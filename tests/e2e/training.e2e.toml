@@ -71,7 +71,7 @@ patch.height = 30;
 const context = patch.getContext("2d", {willReadFrequently:true});
 requestAnimationFrame(function checkPartner() {
   if (elapsed < 2228) return requestAnimationFrame(checkPartner);
-  context.drawImage(court, -722, -115, 1280, 720);
+  context.drawImage(court, -725, -122, 1280, 720);
   const pixels = context.getImageData(0,0,64,30).data;
   let navy = 0;
   for (let i=0; i<pixels.length; i+=4) {
@@ -80,13 +80,16 @@ requestAnimationFrame(function checkPartner() {
   if (navy < 850) return requestAnimationFrame(checkPartner);
   // The home paddle has recovered to centre. Its teal cuff sits directly
   // below the grip, in front of the near table apron.
-  context.drawImage(court, -665, -505, 1280, 720);
-  const hand = context.getImageData(0,0,64,30).data;
-  let teal = 0;
-  for (let i=0; i<hand.length; i+=4) {
-    if (hand[i]<85 && hand[i+1]>130 && hand[i+2]>125) teal++;
-  }
-  if (teal < 350) return requestAnimationFrame(checkPartner);
+  window.cuffVisible = () => {
+    context.drawImage(court, -680, -503, 1280, 720);
+    const hand = context.getImageData(0,0,64,30).data;
+    let teal = 0;
+    for (let i=0; i<hand.length; i+=4) {
+      if (hand[i]<85 && hand[i+1]>130 && hand[i+2]>125) teal++;
+    }
+    return teal > 270;
+  };
+  if (!cuffVisible()) return requestAnimationFrame(checkPartner);
   window.partnerVisible = true;
 });
 true
@@ -100,6 +103,34 @@ expr = "window.partnerVisible === true"
 [[steps]]
 action = "screenshot"
 out = "partner-return.png"
+
+# Hide the near arm while the clock is frozen. The blade stays at the
+# original screen position and the run continues without restarting.
+[[steps]]
+action = "press"
+key = "v"
+
+[[steps]]
+action = "eval"
+expr = """
+requestAnimationFrame(function check() {
+  const tile = document.createElement('canvas').getContext('2d');
+  tile.drawImage(document.querySelector('canvas'), -640, -477, 1280, 720);
+  const [red, green] = tile.getImageData(0,0,1,1).data;
+  if (cuffVisible() || red < 160 || green > 100) return requestAnimationFrame(check);
+  window.onlyPaddle = true;
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.onlyPaddle === true && document.querySelector('.score strong').textContent === 'Returns 1'"
+
+[[steps]]
+action = "press"
+key = "v"
 
 [[steps]]
 action = "eval"

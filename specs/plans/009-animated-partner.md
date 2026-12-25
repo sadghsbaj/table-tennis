@@ -32,17 +32,16 @@ during the opening toss and when the model is unavailable.
 
 ## 5.3.1 First-person view
 
-A camera behind the player hid part of the near rubber behind the shoulder.
-Use a steady first-person view with enough room to see the handle during a
-pullback. Follow footwork and explicit turns around the ready hand. Keep
-the higher ball-machine view as a reference.
+Keep the original rally camera. The lower viewpoint changed the perceived
+distance to contact. Follow footwork and explicit turns around the ready
+hand. Keep the mouse independent of the camera.
 
-The local arm has an independent copy of the skeleton. Show only the
-playing arm and wristband. Place the hand from the interpolated paddle and
-the same shakehand grip as the partner. Extend the upper arm out of frame
-and compensate at the elbow to preserve the forearm and hand proportions.
-This is a visual effect only. It never writes to the paddle or supplies
-collision geometry. The opponent still uses the full animated body.
+The near player uses an independent copy of the hand and wristband. The
+home rubber colours are reversed relative to the partner. Turn the grip
+half a turn around the handle, leaving the blade centre and face intact.
+Limit wrist flexion and fit the sleeve from the cuff towards the camera.
+The arm is visual only. It never writes to the paddle or supplies collision
+geometry. Press **V** during a rally to compare against the bare paddle.
 
 ## Asset
 

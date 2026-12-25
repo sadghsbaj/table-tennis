@@ -35,6 +35,7 @@ export type ViewMode = "court" | "character" | "flight" | "machine" | "rally";
 export interface SceneViewer {
   flight?: FlightPreview;
   practice?: Practice;
+  setArmVisible(visible: boolean): void;
   pose(stance: Stance): void;
   skeleton(visible: boolean): void;
   focus(): void;
@@ -100,13 +101,11 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 }
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
-  if (mode === "rally") {
-    // Keep a full pullback above the controls, including at a turned stance.
-    const available = Math.max(0.5, 1 - 124 / height);
-    return Math.max(0.542, 0.90 / camera.aspect, 0.435 / available);
-  }
-  if (mode === "machine") {
-    const lift = 20;
+  if (mode === "machine" || mode === "rally") {
+    // At full reach the rubber extends 0.37 units down per unit of depth.
+    // Leave a little extra for the grip and a strip for the control bar.
+    // Give the partner headroom while keeping the near grip above the HUD.
+    const lift = mode === "rally" ? 20 - 0.037 * height : 20;
     const controls = 62;
     camera.setViewOffset(width, height, 0, lift, width, height);
     const available = Math.max(0.5, 1 - 2 * (controls - lift) / height);
@@ -194,18 +193,12 @@ function setupPractice(
 }
 
 // Orbit around the ready hand when turning. Mouse movement never moves
-// the camera. The machine retains its elevated calibration view.
+// the camera. Keep the original framing and sight line for each drill.
 function followPlayer(camera: PerspectiveCamera, onMove: DrawPlayer, home?: HomeView): DrawPlayer {
-  const radius = home ? 1.14 : 1.51;
-  const height = home ? 1.81 : 2.28;
-  const pitch = home ? -0.472 : -0.522;
+  const radius = 1.51;
   return (x, z, manual, facing) => {
-    camera.rotation.set(pitch, facing, 0, "YXZ");
-    camera.position.set(
-      x + radius * Math.sin(facing),
-      height,
-      z - 0.33 + radius * Math.cos(facing),
-    );
+    camera.rotation.set(-0.522, facing, 0, "YXZ");
+    camera.position.set(x + radius * Math.sin(facing), 2.28, z - 0.33 + radius * Math.cos(facing));
     home?.draw(x, z, camera);
     onMove(x, z, manual, facing);
   };
@@ -325,6 +318,10 @@ export function mountViewer(
     return {
       flight,
       practice,
+      setArmVisible(visible) {
+        if (home)
+          home.arm.visible = visible;
+      },
       pose(stance) {
         studio?.pose(stance);
         if (studio && focused && orbit) {

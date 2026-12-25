@@ -234,7 +234,8 @@ test(
     const { scene, animations } = await player();
     const world = new Group();
     const home = createHome(world);
-    const camera = new PerspectiveCamera(55, 16 / 9);
+    const camera = new PerspectiveCamera(50, 16 / 9);
+    camera.position.set(0, 2.28, 3.05);
     const partnerHand = joint(scene, "hand_r");
     const original = partnerHand.getWorldPosition(new Vector3());
     const source = joint(scene, "Player");
@@ -250,6 +251,9 @@ test(
     expect(arm.skeleton).not.toBe(source.skeleton);
     expect(joint(world, "Hair_SimpleParted").visible).toBe(false);
     const { blade } = home;
+    const wrist = joint(world, "hand_r");
+    const forearm = joint(world, "lowerarm_r");
+    const opposite = new Quaternion(0, 1, 0, 0);
     for (let i = 0; i <= 18; i++) {
       const t = i / 18;
       blade.position.set(-0.45 + 1.15 * t, 1.04, 1.47 - 0.3 * Math.sin(Math.PI * t));
@@ -261,9 +265,16 @@ test(
       expect(blade.quaternion.equals(orientation)).toBe(true);
       const centre = socket.localToWorld(new Vector3(0, 0.047, 0));
       expect(centre.distanceTo(position)).toBeLessThan(0.0001);
-      expect(
-        socket.getWorldQuaternion(new Quaternion()).normalize().angleTo(orientation),
-      ).toBeLessThan(0.001);
+      const frame = socket.getWorldQuaternion(new Quaternion()).normalize();
+      expect(frame.multiply(opposite).angleTo(orientation)).toBeLessThan(0.001);
+      const handAxis = new Vector3(0, 1, 0).applyQuaternion(
+        wrist.getWorldQuaternion(new Quaternion()),
+      );
+      const armAxis = new Vector3(0, 1, 0).applyQuaternion(
+        forearm.getWorldQuaternion(new Quaternion()),
+      );
+      expect(handAxis.angleTo(armAxis)).toBeLessThan(0.45);
+      expect(forearm.getWorldScale(new Vector3()).y).toBeCloseTo(1);
     }
     expect(partnerHand.getWorldPosition(new Vector3())).toEqual(original);
     expect(source.geometry.index?.count).toBe(count);
