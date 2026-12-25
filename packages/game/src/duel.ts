@@ -93,7 +93,7 @@ function move(state: Duel, side: Team, input: SeatInput): TeamPose {
     recovery: home ? state.recovery : state.awayRecovery,
   };
   self.hand.paddle.manual = input.manual;
-  stepTrainingHand(view, self.hand, self.player, { block: input.block, flatReturns: true }, input);
+  stepTrainingHand(view, self.hand, self.player, { block: input.block, duel: true }, input);
   if (home)
     state.recovery = view.recovery;
   else {

@@ -21,8 +21,8 @@ const SETTLE_TICKS = Math.round(0.1 * SIMULATION_HZ);
 
 export interface RallyControls {
   block: boolean;
-  /** Enable low-spin support for the two-input lab. */
-  flatReturns?: boolean;
+  /** Shared low-spin wrist and over-table reach for the two-input lab. */
+  duel?: boolean;
 }
 
 export interface RallyHand {
@@ -252,6 +252,22 @@ function angleWrist(hand: RallyHand, blade: PaddlePose, depth: number): void {
   blade.pitch += Math.max(0, Math.abs(yaw) - 0.24) * 0.49;
 }
 
+// Lean from the hips on a deliberate reach at the table. Both the
+// visible paddle and the collision sweep use this same lowered pose.
+function leanOverTable(
+  blade: PaddlePose,
+  feet: number,
+  arm: number,
+  controls: RallyControls,
+): void {
+  if (!controls.duel)
+    return;
+  const near = fraction((FOOTWORK.near + 0.18 - feet) / 0.18);
+  const lean = near * fraction((arm - 0.36) / 0.28);
+  blade.position.z -= lean * 0.18;
+  blade.position.y -= lean * 0.06;
+}
+
 /** Advance the home player's body and blade one fixed tick. */
 export function stepRallyHand(
   hand: RallyHand,
@@ -278,7 +294,7 @@ export function stepRallyHand(
   stepPaddle(paddle, swing, player, receiving);
   const incoming = active && receiving ? ball : undefined;
   prepareWrist(hand, time < 0.16 ? incoming : undefined);
-  openFace(hand, controls.flatReturns ? incoming : undefined);
+  openFace(hand, controls.duel ? incoming : undefined);
   updateTouch(hand, controls.block && motion && paddle.turnSpeed === 0 ? ball : undefined, time);
   const { x, z } = paddle.pose.position;
   const room = Math.max(0, forwardReach(x) + z);
@@ -288,6 +304,7 @@ export function stepRallyHand(
   hand.extensionStep = hand.extension - previousExtension;
   const blade = placePaddle(paddle.pose, player.position);
   blade.position.z -= hand.extension;
+  leanOverTable(blade, player.position.z, -z, controls);
   angleWrist(hand, blade, player.position.z - READY_DEPTH);
   stepReach(
     paddle.assist,

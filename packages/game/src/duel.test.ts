@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import { createDuel, duelPose, stepDuel, type SeatInput } from "./duel";
-import { DuelOpponent, DuelProbe } from "./duel-probe";
+import { DuelOpponent } from "./duel-opponent";
+import { DuelProbe } from "./duel-probe";
 import { SIMULATION_HZ } from "./world";
 import type { CourtContact } from "./bounce";
 import type { BallState } from "./state";
@@ -86,6 +87,9 @@ test.each(["Direct", "Mixed", "Stress"] as const)("complete game over %s links",
   }
   expect(servers.size).toBe(2);
   expect(live.match).toMatchObject({ winner: "bot", player: 10, bot: 12 });
+  expect(probe.blue.landed).toBeGreaterThanOrEqual(22);
+  expect(probe.blue.missed).toBe(10);
+  expect(probe.blue.out + probe.blue.short).toBe(0);
   expect(probe.lag).toBe(0);
   expect(probe.mismatches).toBe(0);
   expect(replay).toEqual(live);
@@ -178,6 +182,41 @@ test("blue meets a flat return before it drops below the blade", () => {
       position: { x: -0.037, y: 0.928, z: 1.263 },
       velocity: { x: -0.513, y: 1.404, z: -5.398 },
       angularVelocity: { x: 43, y: -11, z: 9 },
+    }),
+  ).toEqual(["away", "away:1", "home"]);
+});
+
+// Each of these once went long with the same fixed forward swipe.
+test.each([
+  [3.5, 2.3, 45],
+  [4, 2, 0],
+  [5, 2.4, -50],
+  [8.5, 1.5, -110],
+  [9, 1.4, -180],
+  [10, 1.1, -110],
+])("blue keeps a %i m/s return on the table (rise %f, spin %i)", (speed, rise, spin) => {
+  expect(
+    receive({
+      position: { x: 0, y: 1.04, z: 1.45 },
+      velocity: { x: 0, y: rise, z: -speed },
+      angularVelocity: { x: spin, y: 0, z: 0 },
+    }),
+  ).toEqual(["away", "away:1", "home"]);
+});
+
+test("blue can lift a short backspin block and steer a wide shot inwards", () => {
+  expect(
+    receive({
+      position: { x: -0.004, y: 0.994, z: 1.451 },
+      velocity: { x: -0.045, y: 2.363, z: -3.404 },
+      angularVelocity: { x: 85.74, y: 11.846, z: 0.566 },
+    }),
+  ).toEqual(["away", "away:1", "home"]);
+  expect(
+    receive({
+      position: { x: 0.046, y: 0.968, z: 1.487 },
+      velocity: { x: -1.313, y: 2.201, z: -5.094 },
+      angularVelocity: { x: 55, y: -30.65, z: 9.876 },
     }),
   ).toEqual(["away", "away:1", "home"]);
 });

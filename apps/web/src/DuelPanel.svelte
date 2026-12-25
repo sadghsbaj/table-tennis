@@ -20,6 +20,7 @@
     peak: number;
     mismatches: number;
     ticks: number;
+    blue: typeof drill.probe.blue;
     match: Match;
     status: string;
   } {
@@ -36,6 +37,7 @@
       peak,
       mismatches,
       ticks: replay.tick,
+      blue: { ...drill.probe.blue },
       match,
       status: match.winner ? winner : outcome || (stage ? cue : "Live"),
     };
@@ -43,6 +45,8 @@
 
   let stats = $state.raw(snapshot());
   const link = $derived(DUEL_PROFILES[stats.profile]);
+  const blue = $derived(stats.blue);
+  const attempts = $derived(blue.landed + blue.out + blue.short + blue.missed);
 
   function refresh(): void {
     stats = snapshot();
@@ -89,6 +93,10 @@
     </div>
     <div>Checked <b>{stats.ticks} ticks</b></div>
     <div>Behind <b>{stats.lag} ms · Peak {stats.peak} ms</b></div>
+    {#if !playing && attempts}
+      <div>Blue returns <b>{blue.landed} / {attempts} in</b></div>
+      <div>{blue.out} out · {blue.short} short · {blue.missed} missed</div>
+    {/if}
   </aside>
 {/if}
 

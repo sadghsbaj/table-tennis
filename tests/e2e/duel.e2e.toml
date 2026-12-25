@@ -29,7 +29,7 @@ selector = "button.control"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "parseInt(document.querySelector('aside.playing div:nth-of-type(2) b')?.textContent) > 250"
+expr = "parseInt(document.querySelector('aside.playing div:nth-of-type(2) b')?.textContent) > 400"
 timeout_ms = 25000
 
 [[steps]]
@@ -44,6 +44,15 @@ out = "duel-live.png"
 [[steps]]
 action = "press"
 key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Array.from(document.querySelectorAll('aside:not(.playing) div')).some(row => row.textContent.includes('Blue returns') && parseInt(row.querySelector('b').textContent) > 0)"
+
+[[steps]]
+action = "screenshot"
+out = "duel-returns.png"
 
 [[steps]]
 action = "click"

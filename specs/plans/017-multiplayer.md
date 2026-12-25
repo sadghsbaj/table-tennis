@@ -30,6 +30,9 @@ assumes reliable delivery. Both seats share a clock and the same runtime.
   timelines. Check the ball including spin, paddle and foot positions,
   contacts including hitter and impact time, service, outcome and score.
   Expect zero even through a stall.
+- **Blue returns** counts legal replies while paused. The breakdown separates
+  shots out of bounds, short replies and missed contacts. Serves by Blue and
+  attempts still in flight are excluded.
 
 ## Simulation boundary
 
@@ -39,14 +42,15 @@ serve. Rotate the far player's ball, spin and paddle into the court frame.
 The shared [point rules](../../packages/game/src/point.ts) handle the two
 bounces of a serve, lets, obstruction and scoring. The existing score fields
 `player` and `bot` denote home and away. Use the seat ID to identify a hitter.
-The controller stays outside the simulation. The [test opponent](../../packages/game/src/duel-probe.ts)
+The controller stays outside the simulation. The [test opponent](../../packages/game/src/duel-opponent.ts)
 only supplies inputs and has access to the immediate reference game.
 
-The blue paddle waits 125 ms before moving toward the predicted contact
-and steps in for short returns. In this lab, Soft block opens the visible
-face on either seat for slow balls with little topspin. Check for a legal
-bounce after each block separately from replay agreement. Two simulations
-can agree on every tick while both send the ball into the net.
+During its 125 ms reaction delay, Blue previews at most one candidate per
+tick on a copy of the game. It varies footwork, timing, power and lateral
+brush to find a landing clear of the net and edges. Only mouse and movement
+inputs enter the live game and replay. Both seats can lean over the table
+by stepping up and extending the arm. Soft block also opens the visible
+face for slow balls with little topspin.
 
 ## Next checks
 
