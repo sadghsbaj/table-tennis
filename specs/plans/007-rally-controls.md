@@ -38,6 +38,12 @@ blade travels further. Let the player reverse immediately. Avoid a cooldown.
   path of an easy ball. Pull back to soften the return. A push takes over
   immediately. Never add the block's speed on top of a drive.
   A stretched block should return a weaker ball. A rushed drive can go long.
+  Against fast topspin, close the face and reduce the forward block. Give
+  the player control over depth as they add a forward push.
+- **Short angles.** Settle in the incoming lane and brush sideways near
+  contact. Use more wrist and less lateral travel in the final 105 ms.
+  Account for the incoming sideways drift when turning the blade. Keep
+  full reach for a late save. See the [placement checks](../reviews/2026-12-25-placement.md).
   Keep the current short-to-deep range and avoid random misses.
 - **Spin.** A diagonal drive brushes the ball automatically. The contact
   solver uses relative surface velocity and rubber friction. A slower

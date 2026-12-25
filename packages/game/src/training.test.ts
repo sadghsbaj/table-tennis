@@ -312,6 +312,67 @@ function smoothPush(tick: number, start: number, ticks: number, distance: number
   return ramp(tick + 1) - ramp(tick);
 }
 
+test.each([-1, 1])("a short brush reaches the sideline on side %i across several timings", (
+  side: number,
+) => {
+  for (const start of [162, 165, 168]) {
+    const { step, hits } = session();
+    for (let tick = 0; tick < 270 && hits.length < 3; tick++)
+      step(side * smoothPush(tick, start, 12, 90));
+    const landing = hits.at(2);
+    expect(landing?.kind).toBe("table");
+    expect((landing?.point.x ?? 0) * side).toBeGreaterThan(0.56);
+    expect(landing?.point.z).toBeGreaterThan(-0.28);
+    expect(landing?.point.z).toBeLessThan(0);
+  }
+});
+
+test("a fast topspin drive can be blocked, pushed deep or overhit", () => {
+  function receive(push: number): number {
+    const { match, step, hits } = session();
+    match.age = 0;
+    match.ball.position = { x: 0, y: 1.04, z: -1.4 };
+    match.ball.velocity = { x: 0, y: 1.17, z: 8.8 };
+    match.ball.angularVelocity.x = 280;
+    for (let tick = 0; tick < 160 && !match.outcome && !match.returns; tick++)
+      step(0, smoothPush(tick, 40, 12, push));
+    expect(hits.at(1)?.kind).toBe("paddle");
+    if (match.outcome === "Long")
+      return Infinity;
+    const bounce = hits.at(2);
+    if (bounce?.kind !== "table" || bounce.point.z >= 0)
+      throw new Error("Missing clean return against topspin");
+    return -bounce.point.z;
+  }
+
+  expect(receive(0)).toBeLessThan(1);
+  expect(receive(24)).toBeLessThan(0.9);
+  const firm = receive(480);
+  expect(firm).toBeGreaterThan(1.1);
+  expect(firm).toBeLessThan(1.37);
+  expect(receive(750)).toBe(Infinity);
+});
+
+test.each([-1, 1])("a wide topspin ball from side %i can go down the line or cross-court", (
+  side: number,
+) => {
+  for (const direction of [-1, 1]) {
+    const { player, match, step, hits } = session();
+    player.position.x = side * 0.33;
+    match.age = 0;
+    match.ball.position = { x: 0, y: 1.04, z: -1.4 };
+    match.ball.velocity = { x: side * 0.9, y: 1.415, z: 7.83 };
+    match.ball.angularVelocity.x = 248;
+    for (let tick = 0; tick < 150 && hits.length < 3; tick++)
+      step(direction * smoothPush(tick, 47, 12, 90));
+    const landing = hits.at(2);
+    expect(landing?.kind).toBe("table");
+    expect((landing?.point.x ?? 0) * direction).toBeGreaterThan(0.55);
+    expect(landing?.point.z).toBeGreaterThan(-0.5);
+    expect(landing?.point.z).toBeLessThan(0);
+  }
+});
+
 test("a 100 ms flick can force a return, beat the partner or go long", () => {
   for (const [push, outcome] of [[960, undefined], [1120, "Winner"], [1280, "Long"]] as const) {
     const { match, step, hits } = session();

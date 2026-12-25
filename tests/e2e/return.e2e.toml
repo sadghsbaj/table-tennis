@@ -147,7 +147,7 @@ expr = "play(0, 2010, false, 8); true"
 action = "expect"
 assert = "text"
 selector = "output .result"
-text = "22 cm past net"
+text = "23 cm past net"
 
 [[steps]]
 action = "screenshot"
