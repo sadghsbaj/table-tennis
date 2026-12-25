@@ -14,6 +14,8 @@ action = "expect"
 assert = "visible"
 selector = "footer.active"
 
+# Wait for each replay to finish before checking its label and starting the
+# next stroke on the same clock. Both short shots display the same 23 cm.
 # Drive the actual frame loop in bounded steps. Timestamps on pointer samples
 # match the strokes in return.test.ts regardless of Chrome's GPU speed.
 [[steps]]
@@ -130,6 +132,11 @@ expr = "play(8, 2170); true"
 
 [[steps]]
 action = "expect"
+assert = "eval"
+expr = "window.sampled"
+
+[[steps]]
+action = "expect"
 assert = "text"
 selector = "output .result"
 text = "23 cm past net"
@@ -142,6 +149,11 @@ out = "short.png"
 [[steps]]
 action = "eval"
 expr = "play(0, 2010, false, 8); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.sampled"
 
 [[steps]]
 action = "expect"
@@ -159,6 +171,11 @@ expr = "play(24, 2450, true); true"
 
 [[steps]]
 action = "expect"
+assert = "eval"
+expr = "window.sampled"
+
+[[steps]]
+action = "expect"
 assert = "text"
 selector = "output .result"
 text = "35 cm past net"
@@ -171,6 +188,11 @@ out = "deep-stance.png"
 [[steps]]
 action = "eval"
 expr = "play(140, 2010); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.sampled"
 
 [[steps]]
 action = "expect"
@@ -222,6 +244,11 @@ expr = "play(32, 2170, false, 16); true"
 
 [[steps]]
 action = "expect"
+assert = "eval"
+expr = "window.sampled"
+
+[[steps]]
+action = "expect"
 assert = "text"
 selector = "output .result"
 text = "64 cm past net · Curved 6 cm left"
@@ -243,6 +270,11 @@ expr = "!document.querySelector('output .result')"
 [[steps]]
 action = "eval"
 expr = "play(32, 2170, false, 16, true); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.sampled"
 
 [[steps]]
 action = "expect"
