@@ -105,3 +105,33 @@ test("crossing behind a teammate and replaying the same inputs gives the same ra
   expect(state.mate.origin).toBeLessThan(0);
   expect(state).toEqual(copy);
 });
+
+// Replay a straight feed at the same distance from centre on either wing.
+// Walk across before release so the partner must actually switch sides.
+function wingFeed(side: number, distance: number, movement = 0): TeamRally {
+  const state = createTeamRally();
+  for (let t = 0; state.age < -1; t++)
+    tick(state, side > 0 && t < 52 ? 1 : 0);
+  expect(state.pair.bot.side).toBe(-side);
+  state.ball.position.x = side * distance;
+  while (state.age < 100 && !state.struck && !state.outcome)
+    tick(state, state.age >= 28 && state.age < 42 ? movement : 0);
+  return state;
+}
+
+test("a reachable block on the player's wing comes before the partner's backup", () => {
+  for (const side of [-1, 1]) {
+    expect(wingFeed(side, 0.21).lastHit).toBe("home:1");
+    expect(wingFeed(side, 0.21, side).lastHit).toBe("home:2");
+  }
+});
+
+test("stepping into a ball just off centre makes the partner pull out of the swing", () => {
+  for (const side of [-1, 1]) {
+    const state = wingFeed(side, 0.13, -side);
+    expect(state.lastHit).toBe("home:1");
+    expect(state.mate.counter).toBeUndefined();
+    expect((state.localPose.x - state.mate.pose.x) * side).toBeGreaterThan(0.5);
+    expect(wingFeed(side, 0.13).lastHit).toBe("home:2");
+  }
+});

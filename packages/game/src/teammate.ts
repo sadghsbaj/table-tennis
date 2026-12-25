@@ -158,13 +158,16 @@ function choose(bot: Teammate, self: Seat, other: Seat): void {
 function shareLane(bot: Teammate, self: Seat, other: Seat, front: Chance): void {
   const theirs = linedUp(bot, other);
   const blade = other.hand.blade.position;
-  const seam = Math.abs(front.x) < 0.2;
+  // Mirror the priority zone when the pair swaps wings. On the human
+  // side, back up a marginal reach instead of taking it in front of them.
+  const across = front.x * bot.side;
+  const seam = across > -0.28 && across < 0.2;
   const behind = blade.z + 0.19;
   // Leave the entire lane to a deep player or a partner on the far wing.
   // Across the seam a staggered second contact is still possible.
   if (seam && bot.role === "yield" && behind > 1.9 && Math.abs(blade.x - front.x) < 0.21)
     return;
-  if (theirs && (!seam || behind > 1.9))
+  if (theirs && (!seam || across < -0.06 || behind > 1.9))
     return leaveRoom(bot);
   const backup = seam && (theirs || bot.role === "cover" || Math.abs(blade.x - front.x) < 0.5);
   const late = backup ? intercept(bot, self, Math.max(1.73, behind)) : undefined;
