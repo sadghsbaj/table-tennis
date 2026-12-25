@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 
+import { intercept } from "./partner";
+import { halfTurn } from "./team-body";
 import { createTeamRally, stepTeamRally, teamHand, type TeamRally } from "./team-rally";
 import type { CourtContact } from "./bounce";
 import type { Difficulty } from "./match";
@@ -135,3 +137,49 @@ test("stepping into a ball just off centre makes the partner pull out of the swi
     expect(wingFeed(side, 0.13).lastHit).toBe("home:2");
   }
 });
+
+// Replay the same drive on the partner's wing at two levels of fatigue.
+// The player keeps the first read window in both cases.
+function pressuredBlock(load: number): TeamRally {
+  const state = createTeamRally("Hard", 2);
+  const bot = state.mate.bot;
+  if (!bot)
+    throw new Error("Missing Hard partner");
+  state.age = 300;
+  state.returns = 4;
+  Object.assign(bot, { load, last: 220, speed: 7 });
+  const ball = {
+    position: { x: 0.4, y: 1.04, z: -1.45 },
+    velocity: { x: 0, y: 1.08, z: 8.5 },
+    angularVelocity: { x: 220, y: 0, z: 0 },
+  };
+  state.ball = ball;
+  const front = intercept(
+    {
+      position: halfTurn(ball.position),
+      velocity: halfTurn(ball.velocity),
+      angularVelocity: halfTurn(ball.angularVelocity),
+    },
+    bot.floor,
+  );
+  state.read = { age: state.age, pace: ball.velocity.z, front };
+  for (let t = 0; t < 15; t++)
+    tick(state);
+  expect(state.mate.counter).toBeUndefined();
+  for (let t = 0; t < 150 && !state.outcome && state.returns === 4; t++)
+    tick(state);
+  expect(state.lastHit).toBe("home:2");
+  return state;
+}
+
+test(
+  "reading the drive while yielding time to the player saves a block but leaves fatigue in play",
+  () => {
+    const balanced = pressuredBlock(1.2);
+    expect(balanced.returns).toBe(5);
+    expect(balanced.outcome).toBeUndefined();
+    const tired = pressuredBlock(1.8);
+    expect(tired.returns).toBe(4);
+    expect(tired.outcome).toBeDefined();
+  },
+);

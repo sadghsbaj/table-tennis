@@ -41,6 +41,7 @@ export function readShot(
   ticks: number,
   run: number,
   returns: number,
+  observedTicks = 0,
 ): Response {
   const hard = bot.difficulty === "Hard";
   const { x, y } = position;
@@ -50,7 +51,10 @@ export function readShot(
   const change = x - bot.x;
   const reach = Math.abs(x) + 0.55 * Math.abs(change) * Math.exp(-since / 1.2);
   const surprise = bot.last ? Math.max(0, incoming - bot.speed) * 0.006 : 0;
-  const reaction = (hard ? 0.085 : 0.115) + surprise + fatigue * 0.14;
+  // The initial read can overlap watching a teammate. Choosing a stroke,
+  // moving into place and recovering still cost real time after that.
+  const overlap = Math.min(0.025, observedTicks / SIMULATION_HZ);
+  const reaction = (hard ? 0.085 : 0.115) - overlap + surprise + fatigue * 0.14;
   const needed = reaction + (hard ? 0.12 : 0.13) + reach * (hard ? 0.21 : 0.26);
   const reserve = seconds - needed;
   const pressure = Math.max(0, 0.63 - seconds) * 2.4 + reach * 0.38;

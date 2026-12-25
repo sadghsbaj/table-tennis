@@ -104,6 +104,15 @@ The same difficulty applies to all three bots.
   final score. The [browser test](../../tests/e2e/team-match.e2e.toml) plays
   through pause, result and rematch. The lab remains unscored.
 
+### 7.2.5 Partner timing
+
+Keep the human's first chance at shared balls. The partner can read the
+incoming shot while watching the human, so up to 25 ms of that observation
+counts toward reaction time. The remaining flight time still limits the
+swing and determines pressure. Waiting longer for a lane to clear gives
+no further credit. The [pressure replay](../../packages/game/src/team-rally.test.ts)
+checks a recovered block and a miss under heavier fatigue on the same drive.
+
 ## Multiplayer handoff
 
 The local simulation owns the ball, scoring and service. Later the Pi runs

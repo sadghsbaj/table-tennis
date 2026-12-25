@@ -198,7 +198,8 @@ function placement(state: TeamRally, actor: TeamActor): number {
 }
 
 function schedule(state: TeamRally, bot: TeamActor, shot: Read, target: Intercept): void {
-  const ticks = target.ticks - (state.age - shot.age);
+  const observedTicks = state.age - shot.age;
+  const ticks = target.ticks - observedTicks;
   if (ticks < 14 || ticks < bot.retreat * HZ / 1.9 + 2)
     return;
   const origin = bot.home ? -bot.origin : bot.origin;
@@ -210,7 +211,7 @@ function schedule(state: TeamRally, bot: TeamActor, shot: Read, target: Intercep
     state.feed,
     shot.pace,
     bot.bot,
-    { origin, lane: placement(state, bot) },
+    { origin, lane: placement(state, bot), observedTicks },
   );
   if (!plan)
     return;

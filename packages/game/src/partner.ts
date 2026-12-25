@@ -159,12 +159,13 @@ export function counterFor(
   run: number,
   incoming: number,
   bot?: Bot,
-  doubles?: { origin: number; lane: number },
+  doubles?: { origin: number; lane: number; observedTicks: number },
 ): Counter | undefined {
   const { ball, ticks } = target;
   const { x, y, z } = ball.position;
   const relative = doubles ? { ...ball.position, x: x - doubles.origin } : ball.position;
-  const response = bot && readShot(bot, relative, incoming, age, ticks, run, returns);
+  const response = bot &&
+    readShot(bot, relative, incoming, age, ticks, run, returns, doubles?.observedTicks);
   const aim = response?.lane ?? placement(returns, run, x);
   const lane = doubles ? doubles.lane + aim * 0.34 : aim;
   const drive = response?.drive ?? 0;
