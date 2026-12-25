@@ -19,7 +19,8 @@ small steps and review the feel of each change before adding another mechanic.
 4. **One return.** Repeat a [slow central feed](006-one-return.md). Try the [mouse controls](../design/gameplay.md)
    before adding wide feeds and footwork. Check whether players understand misses.
 5. **Rally.** Keep one ball in play against a [training partner](008-training-rally.md).
-   Then add serves, scoring and a complete singles game before doubles positioning.
+   Practice [serves and receiving](010-service.md), then add scoring and
+   a complete singles game before doubles positioning.
 
 ## Later networking experiment
 

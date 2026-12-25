@@ -1,4 +1,4 @@
-import { SIMULATION_HZ, type Training } from "@table-tennis/game";
+import { serverFor, SIMULATION_HZ, TOSS_TICKS, type Training } from "@table-tennis/game";
 import {
   AnimationMixer,
   MathUtils,
@@ -36,6 +36,7 @@ export interface Motion {
   hold: number;
   lift: number;
   feed: number;
+  serving: boolean;
   lean: number;
 }
 
@@ -72,6 +73,26 @@ function counterMotion(counter: Counter, age: number): Stroke | undefined {
   };
 }
 
+function openingMotion(training: Training, age: number, serve: AnimationAction): {
+  elapsed: number;
+  feed: number;
+} {
+  const { service, outcome } = training;
+  const openingAt = service?.server === "bot" ? service.at : 0;
+  const elapsed = (age - openingAt) / SIMULATION_HZ + (service?.server === "player" ? 1 : 0);
+  const nextBot = !service ||
+    serverFor(service.mode, service.turn + Number(outcome !== "Let")) === "bot";
+  const reset = outcome && nextBot ? smoothstep(age - training.restartAt, -55, -1) : 0;
+  const opening = 1 - smoothstep(elapsed, 0.14, 0.59);
+  const feed = Math.max(opening, reset);
+  // Clip markers for release (1.10 s) and contact (1.65 s).
+  const flight = service ? TOSS_TICKS / SIMULATION_HZ : 0.4;
+  const toss = elapsed < -flight ? 1.1 + elapsed + flight : 1.65 + 0.55 * elapsed / flight;
+  serve.time = reset ? 0.75 : clamp(toss, 0.75, 2.6);
+  serve.weight = feed;
+  return { elapsed, feed };
+}
+
 // Sample absolute simulation time. A pause, a repeated frame or a new
 // display refresh rate must never let a clip run ahead of the live ball.
 export function createMotion(model: Object3D, clips: AnimationClip[]): (
@@ -96,15 +117,7 @@ export function createMotion(model: Object3D, clips: AnimationClip[]): (
   const backShort = action("08 Backhand push");
 
   return (training: Training, age: number) => {
-    const elapsed = age / SIMULATION_HZ;
-    const reset = training.outcome ? smoothstep(age - training.restartAt, -55, -1) : 0;
-    const opening = 1 - smoothstep(elapsed, 0.14, 0.59);
-    const feed = Math.max(opening, reset);
-    // Present the next ball on the palm. Release at -0.4 s, hit at 0.
-    const toss = elapsed < -0.4 ? 1.1 + (elapsed + 0.4) : 1.65 + 1.375 * elapsed;
-    serve.time = reset ? 0.75 : clamp(toss, 0.75, 2.6);
-    serve.weight = feed;
-
+    const { elapsed, feed } = openingMotion(training, age, serve);
     const stroke = training.counter && counterMotion(training.counter, age);
     const phase = stroke?.phase ?? 0;
     const swing = smoothstep(phase, 0, 0.25) * (1 - smoothstep(phase, 1.22, 1.6)) * (1 - feed);
@@ -135,6 +148,7 @@ export function createMotion(model: Object3D, clips: AnimationClip[]): (
         (1 - contact),
       hold,
       feed,
+      serving: !!training.service,
       lean,
     };
   };

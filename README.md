@@ -38,6 +38,19 @@ rubber samples from Sound are trimmed into
 [one mono recording](apps/web/src/audio/contacts.wav). The simulation
 drives their timing, loudness, pitch and stereo position.
 
+## Practice serves
+
+Open **Serve** or go to `/#serve` and select **Practice serves**. On your
+turn, left-click once to toss. Swipe forward while the ball is in the air.
+A longer push adds pace. Angle the swipe to place the ball and add sidespin.
+The swing finishes automatically. Once the ball lands on both halves,
+continue the rally with the usual controls.
+
+Each side serves twice. A **Let** repeats the serve. Press **Esc** and open
+**Practice settings** to cycle **Server** between **Two each**, **You** and
+**Bot**. Changing the server starts a fresh drill. **Returns** counts your
+successful returns after service. See the [serve plan](specs/plans/010-service.md).
+
 ## Try the ball machine
 
 Open **Ball machine** or go to `/#machine`. Click **Control paddle** and

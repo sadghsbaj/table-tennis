@@ -29,7 +29,7 @@ import { createPartner } from "./partner/partner";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
 
-export type ViewMode = "court" | "character" | "flight" | "machine" | "rally";
+export type ViewMode = "court" | "character" | "flight" | "machine" | "rally" | "serve";
 
 export interface SceneViewer {
   flight?: FlightPreview;
@@ -59,7 +59,7 @@ function setupCamera(
   canvas: HTMLCanvasElement,
   mode: ViewMode,
 ): OrbitControls | undefined {
-  if (mode === "machine" || mode === "rally")
+  if (mode === "machine" || mode === "rally" || mode === "serve")
     return;
   const orbit = new OrbitControls(camera, canvas);
   const character = mode === "character";
@@ -99,11 +99,11 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 }
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
-  if (mode === "machine" || mode === "rally") {
+  if (mode === "machine" || mode === "rally" || mode === "serve") {
     // At full reach the rubber extends 0.37 units down per unit of depth.
     // Leave a little extra for the grip and a strip for the control bar.
     // Give the partner headroom while keeping the near grip above the HUD.
-    const lift = mode === "rally" ? 20 - 0.037 * height : 20;
+    const lift = mode !== "machine" ? 20 - 0.037 * height : 20;
     const controls = 62;
     camera.setViewOffset(width, height, 0, lift, width, height);
     const available = Math.max(0.5, 1 - 2 * (controls - lift) / height);
@@ -148,9 +148,10 @@ function rallyResult(training: Training, previous: string, miss: string): string
 function setupPractice(
   scene: Scene,
   onFeed: OnFeed,
-  rally: boolean,
+  mode: "machine" | "rally" | "serve",
   drawPlayer: DrawPlayer,
 ): Practice {
+  const rally = mode !== "machine";
   const signal = rally ? undefined : createLauncher(scene);
   const showBall = createCourtBall(scene);
   const showNet = createNetMotion(scene);
@@ -181,7 +182,14 @@ function setupPractice(
       onFeed(feed, last, result);
     }
   };
-  return createPractice(draw, createPracticePaddle(scene), drawPlayer, { block: true }, partner);
+  return createPractice(
+    draw,
+    createPracticePaddle(scene),
+    drawPlayer,
+    { block: true },
+    partner,
+    mode === "serve" ? "alternate" : undefined,
+  );
 }
 
 export function mountViewer(
@@ -281,24 +289,19 @@ export function mountViewer(
       scene.add(new HemisphereLight(0xe5f2ff, 0xffdebc, 1.94));
       scene.add(createHall());
       scene.add(createTable());
-      if (mode === "machine" || mode === "rally")
-        practice = setupPractice(
-          scene,
-          onFeed,
-          mode === "rally",
-          (x, z, manual, facing) => {
-            // Orbit with the shoulders around the ready hand. Looking down
-            // separates the bounce from the rubber without chasing the mouse.
-            const radius = 1.51;
-            camera.rotation.set(-0.522, facing, 0, "YXZ");
-            camera.position.set(
-              x + radius * Math.sin(facing),
-              2.28,
-              z - 0.33 + radius * Math.cos(facing),
-            );
-            onMove(x, z, manual, facing);
-          },
-        );
+      if (mode === "machine" || mode === "rally" || mode === "serve")
+        practice = setupPractice(scene, onFeed, mode, (x, z, manual, facing) => {
+          // Orbit with the shoulders around the ready hand. Looking down
+          // separates the bounce from the rubber without chasing the mouse.
+          const radius = 1.51;
+          camera.rotation.set(-0.522, facing, 0, "YXZ");
+          camera.position.set(
+            x + radius * Math.sin(facing),
+            2.28,
+            z - 0.33 + radius * Math.cos(facing),
+          );
+          onMove(x, z, manual, facing);
+        });
       else if (mode === "flight")
         flight = createFlightPreview(scene);
       else

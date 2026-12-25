@@ -1,15 +1,16 @@
 <script lang="ts">
-  import { FOOTWORK } from "@table-tennis/game";
+  import { FOOTWORK, type ServeMode } from "@table-tennis/game";
   import { onMount } from "svelte";
 
   import { ContactSounds } from "./audio/contacts";
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import type { Practice } from "./rendering/court/practice";
 
-  let { canvas, practice, rally, feed, playerX, playerZ, manual, facing }: {
+  let { canvas, practice, rally, serve, feed, playerX, playerZ, manual, facing }: {
     canvas: HTMLCanvasElement;
     practice: Practice;
     rally: boolean;
+    serve: boolean;
     feed: number;
     playerX: number;
     playerZ: number;
@@ -27,6 +28,7 @@
   );
   let settings = $state(false);
   let block = $state(true);
+  let serveMode = $state<ServeMode>("alternate");
   let alternate = $state(false);
   const cx = $derived(37 + 30 * playerX / FOOTWORK.halfWidth);
   const cy = $derived(6 + 18 * (playerZ - FOOTWORK.near) / (FOOTWORK.far - FOOTWORK.near));
@@ -81,7 +83,7 @@
   }
 
   function updateDrill(): void {
-    practice.restart({ block }, alternate);
+    practice.restart({ block }, alternate, serve ? serveMode : undefined);
     if (paused || rally)
       practice.setPaused(true);
   }
@@ -216,7 +218,9 @@
         ? "Connecting…"
         : capture === "denied"
           ? "Retry mouse"
-          : rally ? started ? "Resume rally" : "Play rally" : "Control paddle"}
+          : serve
+            ? started ? "Resume practice" : "Practice serves"
+            : rally ? started ? "Resume rally" : "Play rally" : "Control paddle"}
     </button>
     {#if !rally}
       <button
@@ -293,7 +297,24 @@
             onchange={() => remember("sensitivity", sensitivity)}
           />
         </label>
-        {#if !rally}
+        {#if serve}
+          <div class="line">
+            Server
+            <button
+              class="feed"
+              aria-label="Change server"
+              onclick={() => {
+                serveMode = serveMode === "alternate"
+                  ? "player"
+                  : serveMode === "player" ? "bot" : "alternate";
+                updateDrill();
+              }}
+            >
+              {serveMode === "alternate" ? "Two each" : serveMode === "player" ? "You" : "Bot"}
+              <span aria-hidden="true">⇄</span>
+            </button>
+          </div>
+        {:else if !rally}
           <div class="line">
             Feed
             <button
@@ -320,6 +341,10 @@
           />
         </label>
         <div class="tips">
+          {#if serve}
+            <b>Serve</b> Click to toss, then swipe forward. A longer push adds pace. Swipe
+            diagonally for sidespin. A let repeats the serve.
+          {/if}
           {#if block}
             <b>Short angle</b> Line up the block early. Just before contact, brush sideways with
             almost no forward push.
@@ -336,8 +361,14 @@
       <p role="status">Mouse capture blocked. Click to retry.</p>
     {:else if rally && !started}
       <p class="guide">
-        {block ? "Hold steady to block. Brush sideways for a short angle. " : ""}Flick forward for
-        power. Push diagonally for spin.
+        {#if serve}
+          {serveMode === "bot"
+            ? "Watch the toss and line up your return."
+            : "Click to toss, then swipe forward. Aim diagonally for spin."}
+        {:else}
+          {block ? "Hold steady to block. Brush sideways for a short angle. " : ""}Flick forward for
+          power. Push diagonally for spin.
+        {/if}
       </p>
     {/if}
   {/if}
@@ -450,6 +481,8 @@
     width: min(18.5rem, calc(100vw - 1.5rem));
     max-height: calc(100dvh - 7rem);
     overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #7ef1d880 transparent;
     text-align: left;
   }
 

@@ -1,4 +1,4 @@
-import { MACHINE_OUTLET, TABLE, type Training } from "@table-tennis/game";
+import { BOT_TOSS, MACHINE_OUTLET, TABLE, type Training } from "@table-tennis/game";
 import { Euler, MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D } from "three";
 
 import { joint, Limb, rotate } from "./limb";
@@ -6,6 +6,8 @@ import { createMotion, READY_X, READY_Z, type Motion } from "./motion";
 
 const { smoothstep } = MathUtils;
 const FEED_STEP = new Vector3(-0.041, 0, 0.21);
+const SERVE_STEP = FEED_STEP.clone();
+SERVE_STEP.z += BOT_TOSS.z - MACHINE_OUTLET.z;
 const HIP_TURN = new Vector3(1, 0, 0);
 const BACKHAND = new Vector3(-0.12, -0.106, 0.114);
 
@@ -21,7 +23,7 @@ function footTarget(leg: Limb, side: number, motion: Motion): Target {
   const position = leg.end.getWorldPosition(new Vector3());
   const rotation = leg.end.getWorldQuaternion(new Quaternion());
   const dx = stroke?.dx ?? FEED_STEP.x;
-  const dz = stroke?.dz ?? FEED_STEP.z;
+  const dz = stroke?.dz ?? (motion.serving ? SERVE_STEP.z : FEED_STEP.z);
   const lead = (Math.abs(dx) > Math.abs(dz) ? dx : -dz) * side > 0;
   const start = lead ? 0 : 0.29;
   const end = lead ? 0.57 : 0.97;
@@ -55,7 +57,9 @@ function hinge(model: Object3D, hips: Object3D, preserve: Object3D[]): void {
 
 function balance(model: Object3D, hips: Object3D, preserve: Object3D[], motion: Motion): void {
   const { stroke, lean, feed } = motion;
-  model.position.addScaledVector(FEED_STEP, feed).addScaledVector(BACKHAND, lean);
+  model.position
+    .addScaledVector(motion.serving ? SERVE_STEP : FEED_STEP, feed)
+    .addScaledVector(BACKHAND, lean);
   if (!stroke)
     return;
   const { dx, dz, load, low } = stroke;
@@ -121,8 +125,7 @@ export function createActor(model: Object3D, clips: AnimationClip[]): PoseActor 
   const preserve = [head, arm.top, free.top];
   const swing = bindGrip(arm, joint(model, "Paddle"));
   const palm = joint(model, "middle_01_l");
-  const toss = new Vector3().copy(MACHINE_OUTLET);
-  toss.y -= 0.051;
+  const toss = new Vector3();
 
   // The mixer skips unchanged keys. Restore the authored rotations before
   // sampling so repeated frames and restarts never accumulate IK offsets.
@@ -142,7 +145,9 @@ export function createActor(model: Object3D, clips: AnimationClip[]): PoseActor 
     balance(model, hips, preserve, motion);
     swing(blade, motion);
     if (motion.hold) {
-      const shift = toss.clone().sub(palm.getWorldPosition(new Vector3()));
+      toss.copy(motion.serving ? BOT_TOSS : MACHINE_OUTLET);
+      toss.y -= 0.051;
+      const shift = toss.sub(palm.getWorldPosition(new Vector3()));
       const hand = free.end.getWorldPosition(new Vector3()).addScaledVector(shift, motion.hold);
       free.solve(hand, free.end.getWorldQuaternion(new Quaternion()));
     }

@@ -5,6 +5,7 @@ import {
   stepTraining,
   stepTrainingHand,
   TABLE,
+  TOSS_TICKS,
   type PaddlePose,
   type PartnerBody,
   type TickInput,
@@ -48,7 +49,8 @@ async function player(): Promise<
   const draw = (training: Training, previous = training.partner, alpha = 1): Vector3 => {
     poseBlade(blade, previous, training.partner, alpha);
     const age = training.age - 1 + alpha;
-    const at = training.counter?.at ?? 0;
+    const at = training.counter?.at ??
+      (training.service?.server === "player" ? Infinity : training.service?.at ?? 0);
     const position = blade.position.clone();
     const orientation = blade.quaternion.clone();
     animate(blade, training, age);
@@ -85,6 +87,33 @@ test("the palm presents the real ball and the opening swing meets it", async () 
   expect(draw(match).distanceTo(match.partner.position)).toBeLessThan(0.0001);
   expect(draw(createTraining()).distanceTo(start)).toBeLessThan(0.0001);
 });
+
+test(
+  "the serving hand releases behind the line and the live blade meets the falling ball",
+  async () => {
+    const { draw, palm } = await player();
+    for (let turn = 0; turn < 6; turn++) {
+      const match = createTraining("bot", turn);
+      const at = match.service?.at ?? 0;
+      let last = draw(match);
+      while (match.age < at + 110) {
+        if (match.age <= at - TOSS_TICKS)
+          expect(palm.getWorldPosition(new Vector3()).distanceTo(match.ball.position)).toBeCloseTo(
+            0.051,
+            3,
+          );
+        const previous = match.partner;
+        const hits = stepTraining(match);
+        if (hits.some((hit) => hit.kind === "paddle"))
+          draw(match, previous, 0.5);
+        const position = draw(match);
+        expect(position.distanceTo(last)).toBeLessThan(0.08);
+        last = position;
+      }
+      expect(match.service?.phase).toBe("live");
+    }
+  },
+);
 
 function shot(tick: number, direction: number, power: number): TickInput {
   const short = power === 0;

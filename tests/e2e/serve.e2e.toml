@@ -1,0 +1,197 @@
+name = "Toss, serve, rally and receive from the animated partner"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "click"
+selector = "a[href='#serve']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "canvas[aria-label='Serve practice'][data-engine]"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = "button.control"
+text = "Practice serves"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "footer.active"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('header').getClientRects().length === 0"
+
+# Start a real toss and drive, then let the hand
+# recover for the next block. Keep each frame within the fixed clock's cap.
+[[steps]]
+action = "eval"
+expr = """
+const court = document.querySelector("canvas");
+const base = Math.ceil(performance.now()) + 1000;
+const raf = requestAnimationFrame.bind(window);
+let frame;
+window.elapsed = 0;
+window.target = 0;
+window.requestAnimationFrame = fn => raf(now => {
+  if (frame !== now) window.elapsed = Math.min(elapsed + 75, target);
+  frame = now;
+  fn(base + elapsed);
+});
+function move(tick, dx, dy) {
+  const event = new PointerEvent("pointermove", {
+    pointerType: "mouse", movementX: dx, movementY: dy
+  });
+  Object.defineProperty(event, "timeStamp", {value: base + (tick + 0.5) * 1000 / 120});
+  court.dispatchEvent(event);
+}
+requestAnimationFrame(() => {
+  window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyR"}));
+  for (const [type,tick] of [["mousedown",3],["mouseup",4]]) {
+    const event = new MouseEvent(type, {button:0});
+    Object.defineProperty(event, "timeStamp", {value: base+(tick+0.5)*1000/120});
+    court.dispatchEvent(event);
+  }
+  for (let k=20;k<30;k++) move(k, 0, -11);
+  requestAnimationFrame(() => window.target = 340);
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".score strong"
+text = "Swipe forward"
+
+[[steps]]
+action = "screenshot"
+out = "serve-toss.png"
+
+[[steps]]
+action = "eval"
+expr = "window.target=638; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 638"
+
+[[steps]]
+action = "screenshot"
+out = "serve-contact.png"
+
+[[steps]]
+action = "eval"
+expr = "window.target=3220; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 3220 && document.querySelector('.score em')?.textContent === '1'"
+
+[[steps]]
+action = "screenshot"
+out = "serve-exchange.png"
+
+[[steps]]
+action = "eval"
+expr = "document.exitPointerLock(); true"
+
+[[steps]]
+action = "click"
+selector = "button.tune"
+
+[[steps]]
+action = "click"
+selector = "button.feed"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".feed"
+text = "You ⇄"
+
+[[steps]]
+action = "click"
+selector = "button.feed"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".feed"
+text = "Bot ⇄"
+
+[[steps]]
+action = "expect"
+assert = "text"
+selector = ".count"
+text = "Bot serve"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "eval"
+expr = "window.target=3500; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 3500"
+
+[[steps]]
+action = "screenshot"
+out = "serve-palm.png"
+
+[[steps]]
+action = "eval"
+expr = "window.target=4040; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 4040"
+
+[[steps]]
+action = "screenshot"
+out = "serve-bot-toss.png"
+
+[[steps]]
+action = "eval"
+expr = "window.target=4350; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 4350"
+
+[[steps]]
+action = "screenshot"
+out = "serve-bot-hit.png"
+
+[[steps]]
+action = "eval"
+expr = "window.target=6100; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.elapsed === 6100 && Number(document.querySelector('.score em')?.textContent) >= 1"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

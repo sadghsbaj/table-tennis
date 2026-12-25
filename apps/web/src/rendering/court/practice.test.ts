@@ -414,3 +414,53 @@ test("rehearsal holds the partner and ball at the same fractional impact frame",
   expect(ball).not.toEqual(before[0]);
   expect(partner).not.toEqual(before[1]);
 });
+
+test(
+  "a paused toss resumes with one audible contact and identical bounces across render rates",
+  () => {
+    function replay(fps: number): CourtContact[] {
+      const ball = new Vector3();
+      const impacts: CourtContact[] = [];
+      const input = new InputBuffer();
+      const practice = createPractice(
+        (path, time) => sampleFlight(path, time, ball),
+        undefined,
+        undefined,
+        { block: true },
+        () => {},
+        "player",
+      );
+      practice.setInput({
+        step: (time) => input.consume(time),
+        skipTo: (time) => input.skipTo(time),
+        reset: () => input.clear(),
+      });
+      practice.setImpactListener((hit) => {
+        if (hit === "feed")
+          throw new Error("Machine sound during serve");
+        impacts.push(hit);
+      });
+      input.push({ time: 20, kind: "primary", down: true });
+      input.push({ time: 30, kind: "primary", down: false });
+      input.push({ time: 180, kind: "motion", dx: 32, dy: -110 });
+      for (let frame = 0; frame < fps / 2; frame++)
+        practice.advance(frame * 1000 / fps);
+      practice.advance(500);
+      const before = ball.clone();
+      practice.setPaused(true);
+      input.push({ time: 510, kind: "motion", dx: 160, dy: -300 });
+      for (let frame = 0; frame <= fps; frame++)
+        practice.advance(500 + frame * 1000 / fps);
+      expect(ball).toEqual(before);
+      expect(impacts).toHaveLength(0);
+      practice.setPaused(false);
+      for (let frame = 0; frame <= fps; frame++)
+        practice.advance(1500 + frame * 1000 / fps);
+      return impacts;
+    }
+    const reference = replay(120);
+    expect(reference.map((hit) => hit.kind)).toEqual(["paddle", "table", "table", "paddle"]);
+    for (const fps of [30, 60, 144, 240])
+      expect(replay(fps)).toEqual(reference);
+  },
+);

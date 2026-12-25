@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import type { Service } from "@table-tennis/game";
 
   import FlightControls from "./FlightControls.svelte";
   import FpsOverlay from "./FpsOverlay.svelte";
@@ -14,12 +15,19 @@
 
   let { mode }: { mode: ViewMode } = $props();
   const character = $derived(mode === "character");
-  const rally = $derived(mode === "rally");
+  const serve = $derived(mode === "serve");
+  const rally = $derived(mode === "rally" || serve);
   const machine = $derived(mode === "machine" || rally);
   const title = $derived(
-    rally ? "Rally" : machine ? "Ball machine" : mode === "flight" ? "Ball flight" : "Table Tennis",
+    serve
+      ? "Serve"
+      : rally
+        ? "Rally"
+        : machine ? "Ball machine" : mode === "flight" ? "Ball flight" : "Table Tennis",
   );
   let feed = $state(1);
+  let server = $state("");
+  let cue = $state("");
   let returns = $state(0);
   let best = $state(0);
   let playerX = $state(0);
@@ -49,6 +57,19 @@
     });
   }
 
+  function showServe({ server: side, phase }: Service): void {
+    const local = side === "player";
+    server = local ? "Your serve" : "Bot serve";
+    if (phase === "live")
+      cue = "";
+    else if (!local)
+      cue = "Get ready";
+    else if (phase === "ready")
+      cue = "Click to toss";
+    else
+      cue = phase === "toss" ? "Swipe forward" : "Serving";
+  }
+
   onMount(() => {
     if (!canvas)
       return;
@@ -60,6 +81,8 @@
         (next, hit, outcome, training) => {
           returns = training?.returns ?? 0;
           best = training?.best ?? 0;
+          if (training?.service)
+            showServe(training.service);
           feed = next;
           shot = hit;
           result = outcome;
@@ -90,7 +113,9 @@
     hidden={!!message}
     aria-label={character
       ? "Player model"
-      : rally ? "Rally practice" : machine ? "Ball machine practice" : "Table tennis court"}
+      : serve
+        ? "Serve practice"
+        : rally ? "Rally practice" : machine ? "Ball machine practice" : "Table tennis court"}
   ></canvas>
   <header class={{ flight: mode === "flight", home: mode === "court" }}>
     <h1 class="glass" aria-label={title}>
@@ -102,12 +127,21 @@
       </svg>
       <span class="title">{title}</span>
     </h1>
-    {#if mode === "court" || mode === "machine"}
+    {#if mode === "court" || mode === "machine" || serve}
       <a class="glass practice" href="#rally" aria-label="Rally" title="Rally">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 8h17l-4-4M21 16H4l4 4" />
         </svg>
         <span>Rally</span>
+      </a>
+    {/if}
+    {#if mode === "court" || mode === "rally"}
+      <a class="glass" href="#serve" aria-label="Serve" title="Serve">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="5" r="3" />
+          <path d="M12 16v-5m-3 3 3-3 3 3M3 17q9 7 18 0" />
+        </svg>
+        <span>Serve</span>
       </a>
     {/if}
     {#if mode === "court" || rally}
@@ -197,6 +231,7 @@
         {canvas}
         practice={viewer.practice}
         {rally}
+        {serve}
         {feed}
         {playerX}
         {playerZ}
@@ -205,16 +240,20 @@
       />
       {#if rally}
         <output class="glass score" aria-label="Rally score">
-          <small class="count">Run {String(feed).padStart(2, "0")}</small>
-          <strong>Returns <em>{returns}</em></strong>
-          <span>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 4h10v5c0 8-10 8-10 0zM7 6H3q0 6 5 6m9-6h4q0 6-5 6M12 15v4m-4 1h8" />
-            </svg>
-            Best {best}
-          </span>
-          {#if result}
-            <b class="glass">{result}</b>
+          <small class="count">{serve ? server : "Run " + String(feed).padStart(2, "0")}</small>
+          {#if serve && cue}
+            <strong>{result || cue}</strong>
+          {:else}
+            <strong>Returns <em>{returns}</em></strong>
+            <span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 4h10v5c0 8-10 8-10 0zM7 6H3q0 6 5 6m9-6h4q0 6-5 6M12 15v4m-4 1h8" />
+              </svg>
+              Best {best}
+            </span>
+            {#if result}
+              <b class="glass">{result}</b>
+            {/if}
           {/if}
         </output>
       {:else if shot}
@@ -333,7 +372,7 @@
     }
   }
 
-  @media (max-width: 60rem) {
+  @media (max-width: 68rem) {
     .home a:not(.practice) span {
       display: none;
     }
