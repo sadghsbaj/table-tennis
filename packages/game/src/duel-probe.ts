@@ -7,11 +7,17 @@ import type { CourtContact } from "./bounce";
 import type { Team } from "./paddle-contact";
 
 const MS = 1000 / SIMULATION_HZ;
+// Aim near the end line, stepping in for a short bounce. The feet stay
+// behind the planned contact while the hand comes through the ball.
+const REACTION = Math.round(0.125 * SIMULATION_HZ);
+const CONTACT = 1.35;
+const STANCE_GAP = 0.42;
+const SWING_LEAD = 0.2;
 
 // Scripted mouse and footwork for a solo test. No stroke plan enters the
 // simulation. The same driver can sit at either end of the table.
 export class DuelOpponent {
-  private target?: { x: number; depth: number };
+  private target?: { x: number; depth: number; reactAt: number };
 
   private read(game: Duel, side: Team): void {
     const { service, struck, phase, ball, outcome } = game;
@@ -22,19 +28,22 @@ export class DuelOpponent {
       return;
     }
     if (!this.target && phase === "waiting") {
-      const shot = intercept(side === "away" ? ball : turnBall(ball), 0.88, 1.65);
+      const shot = intercept(side === "away" ? ball : turnBall(ball), 0.88, CONTACT);
       const point = shot?.ball.position;
       this.target = {
+        reactAt: game.tick + REACTION,
         x: point ? -point.x : 0,
-        depth: point ? Math.min(1.42, -point.z - 0.19) : 1.42,
+        depth: point ? -point.z : CONTACT,
       };
     }
   }
 
-  private driving(game: Duel): boolean {
-    return (
-      !!this.target && game.phase === "open" && Math.abs(game.ball.position.z) > this.target.depth
-    );
+  private approach(game: Duel): { depth: number; x: number; drive: boolean } {
+    if (!this.target || game.tick < this.target.reactAt)
+      return { x: 0, depth: CONTACT, drive: false };
+    const { x, depth } = this.target;
+    const drive = game.phase === "open" && Math.abs(game.ball.position.z) > depth - SWING_LEAD;
+    return { x, depth, drive };
   }
 
   private serving(game: Duel, side: Team): boolean {
@@ -48,18 +57,18 @@ export class DuelOpponent {
     const serves = this.serving(game, side);
     const toss = serves && service.phase === "ready" && age >= 60;
     const swipe = serves && service.phase === "toss" && age >= 82 && age < 90;
-    const drive = this.driving(game);
-    const offset = (this.target?.x ?? 0) - self.player.position.x;
+    const approach = this.approach(game);
+    const offset = approach.x - self.player.position.x;
     const ready = age < 92 || outcome;
-    const depth = ready ? READY_DEPTH : (this.target?.depth ?? 1.42) + 0.73;
+    const depth = ready ? READY_DEPTH : approach.depth + STANCE_GAP;
     const forward = Math.max(-1, Math.min(1, (self.player.position.z - depth) * 12));
     const arm = Math.max(-0.15, Math.min(0.15, offset - self.player.velocity.x * 0.065));
     const aim = self.hand.paddle.target;
     return {
       movement: { right: Math.max(-1, Math.min(1, offset * 7)), forward },
       paddle: {
-        right: swipe ? 2 * Math.sin(game.feed) : (arm - aim.x) * 92,
-        forward: swipe ? 22 : drive ? 64 : (aim.z + (ready ? 0.33 : 0.29)) * 120,
+        right: swipe ? 1.1 * Math.sin(game.feed) : (arm - aim.x) * 92,
+        forward: swipe ? 21 : approach.drive ? 58 : (aim.z + (ready ? 0.33 : 0.29)) * 120,
       },
       primary: { pressed: toss, held: toss, released: serves && age === 61 },
       block: true,

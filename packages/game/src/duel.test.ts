@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import { createDuel, duelPose, stepDuel, type SeatInput } from "./duel";
 import { DuelOpponent, DuelProbe } from "./duel-probe";
 import { SIMULATION_HZ } from "./world";
+import type { CourtContact } from "./bounce";
+import type { BallState } from "./state";
 
 function idle(): SeatInput {
   return {
@@ -40,7 +42,7 @@ test("swapping input streams rotates serves, spin and both live returns together
   const server = new DuelOpponent();
   const receiver = new DuelOpponent();
   const seats = [];
-  for (let tick = 0; tick < 500 && !a.outcome; tick++) {
+  for (let tick = 0; tick < 650 && a.returns < 4 && !a.outcome; tick++) {
     const home = server.sample(a, "home");
     const away = receiver.sample(a, "away");
     const first = stepDuel(a, { home, away });
@@ -55,10 +57,13 @@ test("swapping input streams rotates serves, spin and both live returns together
       expect(a.ball[key].z).toBeCloseTo(-b.ball[key].z, 7);
     }
   }
-  expect(seats).toEqual(["home:1", "away:1", "home:1"]);
-  expect(a.returns).toBeGreaterThanOrEqual(2);
-  expect(a.match.player).toBe(1);
-  expect(b.match.bot).toBe(1);
+  expect(seats.length).toBeGreaterThanOrEqual(5);
+  for (const [index, seat] of seats.entries())
+    expect(seat).toBe(index % 2 ? "away:1" : "home:1");
+  expect(a.returns).toBeGreaterThanOrEqual(4);
+  expect(a.returns).toBe(b.returns);
+  expect(a.match.player).toBe(b.match.bot);
+  expect(a.outcome).toBeUndefined();
 });
 
 test.each(["Direct", "Mixed", "Stress"] as const)("complete game over %s links", (profile) => {
@@ -69,20 +74,18 @@ test.each(["Direct", "Mixed", "Stress"] as const)("complete game over %s links",
   const servers = new Set();
   for (let tick = 0; tick < 18000 && !live.match.winner; tick++) {
     servers.add(live.service.seat);
-    // Stop returning on one side at deuce so two identical scripts
-    // cannot exchange service winners forever.
-    const yielding = live.match.player >= 10 && live.service.phase === "live";
-    probe.step({
-      home: yielding
-        ? { ...idle(), movement: { right: 1, forward: 0 } }
-        : home.sample(live, "home"),
-      away: away.sample(live, "away"),
-    });
+    const inputs = { home: home.sample(live, "home"), away: away.sample(live, "away") };
+    // Play two returns, then run one player out of position. Alternate
+    // who misses up to deuce and finish with two away points.
+    if (live.returns >= 2) {
+      const leaving = live.feed % 2 || live.match.player >= 10 ? inputs.home : inputs.away;
+      leaving.movement = { right: 1, forward: 0 };
+      leaving.paddle = { right: 10, forward: 0 };
+    }
+    probe.step(inputs);
   }
   expect(servers.size).toBe(2);
-  expect(live.match.player).toBeGreaterThanOrEqual(10);
-  expect(live.match.winner).toBeDefined();
-  expect(Math.abs(live.match.player - live.match.bot)).toBeGreaterThanOrEqual(2);
+  expect(live.match).toMatchObject({ winner: "bot", player: 10, bot: 12 });
   expect(probe.lag).toBe(0);
   expect(probe.mismatches).toBe(0);
   expect(replay).toEqual(live);
@@ -121,4 +124,52 @@ test("neither seat forfeits a point while waiting for the toss", () => {
     expect(state.service.phase).toBe("ready");
     expect(state.match).toMatchObject({ player: 0, bot: 0 });
   }
+});
+
+test("an idle soft block and the blue paddle can exchange several ordinary balls", () => {
+  const state = createDuel();
+  const blue = new DuelOpponent();
+  for (let tick = 0; tick < 650 && !state.outcome && state.returns < 4; tick++)
+    stepDuel(state, { home: idle(), away: blue.sample(state, "away") });
+  expect(state.returns).toBe(4);
+  expect(state.outcome).toBeUndefined();
+});
+
+function contactLabel(hit: CourtContact): string {
+  if (hit.kind === "table")
+    return hit.point.z < 0 ? "away" : "home";
+  return hit.kind === "paddle" ? hit.seat ?? "unknown" : hit.kind;
+}
+
+function receive(ball: BallState): string[] {
+  const state = createDuel("home");
+  state.age = 300;
+  state.ball = ball;
+  state.service.phase = "live";
+  const blue = new DuelOpponent();
+  const sequence: string[] = [];
+  for (let tick = 0; tick < 250 && !state.outcome; tick++) {
+    const hits = stepDuel(state, { home: idle(), away: blue.sample(state, "away") });
+    sequence.push(...hits.map(contactLabel));
+    if (!state.struck && state.phase === "open")
+      break;
+  }
+  return sequence;
+}
+
+test("blue steps in for a low block but a fast angle can still beat the reach", () => {
+  expect(
+    receive({
+      position: { x: -0.164, y: 0.971, z: 1.509 },
+      velocity: { x: 0.12, y: 2.054, z: -4.1 },
+      angularVelocity: { x: 56, y: 8, z: 10 },
+    }),
+  ).toEqual(["away", "away:1", "home"]);
+  expect(
+    receive({
+      position: { x: 0, y: 1.096, z: 1.45 },
+      velocity: { x: 2.5, y: 0.94, z: -9 },
+      angularVelocity: { x: -103, y: 0, z: 0 },
+    }),
+  ).toEqual(["away"]);
 });

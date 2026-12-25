@@ -42,6 +42,12 @@ bounces of a serve, lets, obstruction and scoring. The existing score fields
 The controller stays outside the simulation. The [test opponent](../../packages/game/src/duel-probe.ts)
 only supplies inputs and has access to the immediate reference game.
 
+The blue paddle waits 125 ms before moving toward the predicted contact
+and steps in for short returns. In this lab, Soft block opens the visible
+face on either seat for slow balls with little topspin. Check for a legal
+bounce after each block separately from replay agreement. Two simulations
+can agree on every tick while both send the ball into the net.
+
 ## Next checks
 
 1. **8.2** Run the authority in a separate process with two browser clocks.
