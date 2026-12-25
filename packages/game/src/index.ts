@@ -15,6 +15,14 @@ export {
   type RallyControls,
   type RallyHand,
 } from "./rally";
+export {
+  BOT_TOSS,
+  TOSS_TICKS,
+  presentBall,
+  serverFor,
+  type ServeMode,
+  type Service,
+} from "./service";
 export { stepReach } from "./reach";
 export {
   createTraining,

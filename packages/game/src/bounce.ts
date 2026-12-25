@@ -63,19 +63,19 @@ function bladeMaterial(hit: PaddleCollision, speed: number, grip: number): typeo
 
 // Invert the same impulse law for a planned centre contact on grippy rubber.
 // The sweep still has to meet the live ball and satisfy the friction limit.
-export function planCentreHit(ball: BallState, velocity: Vector3, topspin: number): {
+export function planCentreHit(ball: BallState, velocity: Vector3, topspin: number, sidespin = 0): {
     normal: Vector3;
     speed: Vector3;
   }
   | undefined {
   const change = subtract(velocity, ball.velocity);
-  if (change.z < 1)
+  if (Math.abs(change.z) < 1)
     return;
   // change × normal gives the angular impulse. The component parallel to
   // change must vanish, so the two requested spin components fix the third.
   const scale = BALL.radius * INERTIA_RATIO;
   const x = (topspin - ball.angularVelocity.x) * scale;
-  const y = -ball.angularVelocity.y * scale;
+  const y = (sidespin - ball.angularVelocity.y) * scale;
   const z = -(x * change.x + y * change.y) / change.z;
   const squared = dot(change, change);
   const across = cross({ x, y, z }, change);

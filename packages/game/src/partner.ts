@@ -10,7 +10,7 @@ import type { PaddlePose } from "./paddle";
 
 const TICK = 1 / SIMULATION_HZ;
 const TOSS_SECONDS = 0.4;
-const READY: PaddlePose = {
+export const READY: PaddlePose = {
   position: { x: 0, y: 1.08, z: -1.51 },
   pitch: -0.11,
   yaw: 0,
@@ -163,7 +163,7 @@ export function planCounter(
   return { start, contact, speed: hit.speed, at: age + ticks + 0.5, duration: ticks + 0.5 };
 }
 
-function blend(a: PaddlePose, b: PaddlePose, t: number): PaddlePose {
+export function blend(a: PaddlePose, b: PaddlePose, t: number): PaddlePose {
   const u = Math.min(1, Math.max(0, t));
   const mix = (x: number, y: number) => x + (y - x) * u * u * (3 - 2 * u);
   return {
@@ -195,7 +195,7 @@ function strokeTravel(
   return Math.sign(ticks) * (Math.min(centre, time) + ease);
 }
 
-export function partnerPose(counter: Counter | undefined, age: number): PaddlePose {
+export function partnerPose(counter: Counter | undefined, age: number, ready = READY): PaddlePose {
   const { start, contact, speed, at, duration } = counter ?? FEED;
   const ticks = age - at;
   const travel = strokeTravel(ticks, contact, speed, !counter);
@@ -217,6 +217,6 @@ export function partnerPose(counter: Counter | undefined, age: number): PaddlePo
     return back;
   }
   if (ticks > 10)
-    return blend(pose, READY, (ticks - 10) / 46);
+    return blend(pose, ready, (ticks - 10) / 46);
   return pose;
 }

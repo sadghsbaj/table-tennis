@@ -1,19 +1,37 @@
 import { missedTable, stepCourtFlight, type CourtContact } from "./bounce";
 import { createBallMachine, stepBallMachine, type BallMachine } from "./machine";
 import { recoverPaddle, type PaddlePose } from "./paddle";
-import { partnerPose, planCounter, tossBall, type Counter } from "./partner";
+import { blend, partnerPose, planCounter, READY, tossBall, type Counter } from "./partner";
 import { stepRallyHand, type RallyControls, type RallyHand } from "./rally";
+import {
+  createService,
+  judgeServe,
+  release,
+  servingHand,
+  TOSS_TICKS,
+  type ServeMode,
+  type ServeResult,
+  type Service,
+} from "./service";
 import { BALL, SIMULATION_HZ } from "./world";
 import type { BodySweep } from "./body-contact";
 import type { TickInput } from "./input";
 import type { PaddleSweep } from "./paddle-contact";
 import type { PlayerState } from "./state";
 
-type Outcome = "Miss" | "Too short" | "Net" | "Long" | "Wide" | "Winner" | "Double bounce";
+type Outcome = ServeResult
+  | "Miss"
+  | "Too short"
+  | "Net"
+  | "Long"
+  | "Wide"
+  | "Winner"
+  | "Double bounce";
 
 export type PartnerBody = (state: Training, previous: PaddlePose) => readonly BodySweep[];
 
 export interface Training extends BallMachine {
+  service: Service | undefined;
   partner: PaddlePose;
   counter: Counter | undefined;
   bounced: boolean;
@@ -24,11 +42,14 @@ export interface Training extends BallMachine {
   recovery: { at: number; right: number; forward: number } | undefined;
 }
 
-export function createTraining(): Training {
+export function createTraining(mode?: ServeMode, turn = 0): Training {
   const feed = createBallMachine();
+  const service = mode && createService(mode, turn, feed.ball);
   return {
     ...feed,
-    partner: partnerPose(undefined, feed.age),
+    age: service ? 0 : feed.age,
+    service,
+    partner: service ? READY : partnerPose(undefined, feed.age),
     counter: undefined,
     bounced: false,
     returns: 0,
@@ -54,6 +75,23 @@ export function stepTrainingHand(
   controls: RallyControls,
   input?: TickInput,
 ): PaddlePose {
+  recoverHand(state, hand, input);
+  const { service, age } = state;
+  const serving = service && service.phase !== "live" && !state.outcome;
+  const live = !serving && age >= 0 && !state.struck && !state.outcome;
+  const previous = hand.blade;
+  const blade = stepRallyHand(hand, player, controls, input, live ? state.ball : undefined);
+  if (service?.server !== "player")
+    return blade;
+  if (serving || service.stroke && age < service.at + 56) {
+    const pose = servingHand(service, state.ball, age, player, blade, input);
+    hand.blade = state.feed > 1 && age < 20 ? blend(previous, pose, 0.3) : pose;
+  } else if (state.outcome === "Missed serve" && age < service.at + 20)
+    hand.blade = blend(previous, blade, 0.3);
+  return hand.blade;
+}
+
+function recoverHand(state: Training, hand: RallyHand, input?: TickInput): void {
   const { recovery } = state;
   if (recovery && input && state.age >= recovery.at) {
     if (state.age - recovery.at > SIMULATION_HZ / 2)
@@ -61,8 +99,6 @@ export function stepTrainingHand(
     else
       recoverPaddle(hand.paddle, recovery, input.paddle, state.age - recovery.at);
   }
-  const live = state.age >= 0 && !state.struck && !state.outcome;
-  return stepRallyHand(hand, player, controls, input, live ? state.ball : undefined);
 }
 
 function land(state: Training, z: number): void {
@@ -119,6 +155,66 @@ function checkMiss(state: Training): void {
   finish(state, ball.z > 0 ? "Too short" : "Long");
 }
 
+function observeService(state: Training, service: Service, hit: CourtContact): void {
+  const result = judgeServe(service, hit);
+  if (result)
+    return finish(state, result);
+  if (service.phase === "live") {
+    state.bounced = true;
+    return;
+  }
+  if (service.server !== "player")
+    return;
+  if (hit.kind === "paddle") {
+    state.struck = true;
+    state.recovery = { at: state.age + 8, right: 0, forward: 0 };
+  }
+  // The return planner expects only the receiving bounce ahead of it.
+  if (service.phase === "second" && !service.net)
+    state.counter = planCounter(state.ball, state.partner, state.age, 0, state.feed);
+}
+
+function serviceSweep(
+  state: Training,
+  service: Service,
+  from: PaddlePose,
+  player?: PaddleSweep,
+): PaddleSweep | undefined {
+  if (service.phase !== "toss" || !service.stroke || state.age <= service.at - 5)
+    return;
+  return service.server === "player" ? player : { from, to: state.partner };
+}
+
+function stepService(
+  state: Training,
+  service: Service,
+  player?: PaddleSweep,
+  body?: PartnerBody,
+): CourtContact[] {
+  const home = service.server === "player";
+  const from = state.partner;
+  if (!home && service.phase === "ready" && state.age === service.at - TOSS_TICKS)
+    release(service, state.ball, state.age);
+  state.age++;
+  state.partner = trainingPose(state);
+  if (service.phase === "ready")
+    return [];
+
+  const paddle = serviceSweep(state, service, from, player);
+  const parts = partnerParts(state, from, body);
+  const hits = stepCourtFlight(state.ball, "air", paddle, parts);
+  for (const hit of hits) {
+    observeService(state, service, hit);
+    if (state.outcome || service.phase === "live")
+      return hits;
+  }
+  if (service.phase === "toss" && state.age > service.at)
+    finish(state, "Missed serve");
+  else if (missedTable(state.ball.position) || state.age > service.at + 2 * SIMULATION_HZ)
+    finish(state, service.net ? "Serve into net" : "Serve out");
+  return hits;
+}
+
 /** Play one ball until the rally actually ends. Only the receiver can hit,
  * and only after the first bounce on the receiving half. */
 export function stepTraining(
@@ -131,13 +227,36 @@ export function stepTraining(
     tossBall(state.ball, state.age + 1);
     return stepBallMachine(state);
   }
+  const { service } = state;
   if (state.outcome && state.age >= state.restartAt) {
-    Object.assign(state, createTraining(), { feed: state.feed + 1, best: state.best });
+    const turn = service && service.turn + Number(state.outcome !== "Let");
+    Object.assign(
+      state,
+      createTraining(service?.mode, turn),
+      { feed: state.feed + 1, best: state.best },
+    );
     return [];
   }
+  if (service && !state.outcome && service.phase !== "live")
+    return stepService(state, service, player, body);
+  return playBall(state, player, body);
+}
+
+function trainingPose({ service, counter, age }: Training): PaddlePose {
+  if (!counter && service?.server === "player")
+    return READY;
+  return partnerPose(counter ?? service?.stroke, age);
+}
+
+function partnerParts(state: Training, from: PaddlePose, body?: PartnerBody): readonly BodySweep[]
+  | undefined {
+  return state.struck && state.ball.position.z < -0.3 ? body?.(state, from) : undefined;
+}
+
+function playBall(state: Training, player?: PaddleSweep, body?: PartnerBody): CourtContact[] {
   const from = state.partner;
   state.age++;
-  state.partner = partnerPose(state.counter, state.age);
+  state.partner = trainingPose(state);
   if (state.ball.position.y <= BALL.radius)
     return [];
   const opponent = state.counter ? { from, to: state.partner } : undefined;
@@ -145,7 +264,7 @@ export function stepTraining(
   const paddle = state.bounced && !state.outcome ? receiver : undefined;
   // Keep the rebound visible after the outcome is known. Sample the rig
   // only on the far side and never while the partner is tossing the ball.
-  const parts = state.struck && state.ball.position.z < -0.3 ? body?.(state, from) : undefined;
+  const parts = partnerParts(state, from, body);
   const hits = stepCourtFlight(state.ball, "air", paddle, parts);
   for (const hit of hits) {
     if (!state.outcome)
