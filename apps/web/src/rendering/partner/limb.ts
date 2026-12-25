@@ -7,14 +7,6 @@ export function joint(model: Object3D, name: string): Object3D {
   return part;
 }
 
-// The Blender paddle origin sits 47 mm below the centre of its rubber.
-// Both views use this same hand-local transform for the shakehand grip.
-export function gripFrame(grip: Object3D): { inverse: Quaternion; offset: Vector3 } {
-  const inverse = grip.quaternion.clone().normalize().invert();
-  const offset = new Vector3(0, 0.047, 0).applyQuaternion(grip.quaternion).add(grip.position);
-  return { inverse, offset };
-}
-
 export function rotate(part: Object3D, rotation: Quaternion): void {
   if (part.parent)
     rotation.premultiply(part.parent.getWorldQuaternion(new Quaternion()).invert());

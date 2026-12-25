@@ -26,11 +26,8 @@ land on the other half. After a miss, check which way the ball passed
 the blade and by how much. The next ball comes automatically. **Best**
 lasts until you leave the view.
 
-Rally uses a first-person view. Your hand follows the simulated paddle.
+In Rally you see your paddle and the fully animated training partner.
 Move with **WASD** or the arrow keys and tap **Q** or **E** to turn.
-Press **V** or toggle **Show arm** in practice settings to switch between
-the hand and the paddle alone. The browser remembers the choice. Both
-views use the same camera and keep the current rally running.
 **Space** pauses for rehearsal, **R** restarts, and **Esc** releases the
 mouse and pauses the rally. Click **Resume rally** to continue.
 

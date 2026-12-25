@@ -25,7 +25,6 @@ import { createPracticePaddle } from "./court/paddle";
 import { createPractice, type DrawPlayer, type Practice } from "./court/practice";
 import { returnResult } from "./court/shots";
 import { createTable } from "./court/table";
-import { createHome, type HomeView } from "./partner/home";
 import { createPartner } from "./partner/partner";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
@@ -35,7 +34,6 @@ export type ViewMode = "court" | "character" | "flight" | "machine" | "rally";
 export interface SceneViewer {
   flight?: FlightPreview;
   practice?: Practice;
-  setArmVisible(visible: boolean): void;
   pose(stance: Stance): void;
   skeleton(visible: boolean): void;
   focus(): void;
@@ -150,13 +148,13 @@ function rallyResult(training: Training, previous: string, miss: string): string
 function setupPractice(
   scene: Scene,
   onFeed: OnFeed,
-  home: HomeView | undefined,
+  rally: boolean,
   drawPlayer: DrawPlayer,
 ): Practice {
-  const signal = home ? undefined : createLauncher(scene);
+  const signal = rally ? undefined : createLauncher(scene);
   const showBall = createCourtBall(scene);
   const showNet = createNetMotion(scene);
-  const partner = home ? createPartner(scene, home) : undefined;
+  const partner = rally ? createPartner(scene) : undefined;
   let currentFeed = 0;
   let last: PracticeHit | undefined;
   let result = "";
@@ -183,25 +181,7 @@ function setupPractice(
       onFeed(feed, last, result);
     }
   };
-  return createPractice(
-    draw,
-    createPracticePaddle(scene, home?.blade),
-    drawPlayer,
-    { block: true },
-    partner,
-  );
-}
-
-// Orbit around the ready hand when turning. Mouse movement never moves
-// the camera. Keep the original framing and sight line for each drill.
-function followPlayer(camera: PerspectiveCamera, onMove: DrawPlayer, home?: HomeView): DrawPlayer {
-  const radius = 1.51;
-  return (x, z, manual, facing) => {
-    camera.rotation.set(-0.522, facing, 0, "YXZ");
-    camera.position.set(x + radius * Math.sin(facing), 2.28, z - 0.33 + radius * Math.cos(facing));
-    home?.draw(x, z, camera);
-    onMove(x, z, manual, facing);
-  };
+  return createPractice(draw, createPracticePaddle(scene), drawPlayer, { block: true }, partner);
 }
 
 export function mountViewer(
@@ -222,7 +202,6 @@ export function mountViewer(
   const scene = new Scene();
   const sun = sunlight();
   const camera = new PerspectiveCamera(45, 1, 0.025, 24);
-  const home = mode === "rally" ? createHome(scene) : undefined;
   const orbit = setupCamera(camera, canvas, mode);
 
   let studio: Studio | undefined;
@@ -303,7 +282,23 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine" || mode === "rally")
-        practice = setupPractice(scene, onFeed, home, followPlayer(camera, onMove, home));
+        practice = setupPractice(
+          scene,
+          onFeed,
+          mode === "rally",
+          (x, z, manual, facing) => {
+            // Orbit with the shoulders around the ready hand. Looking down
+            // separates the bounce from the rubber without chasing the mouse.
+            const radius = 1.51;
+            camera.rotation.set(-0.522, facing, 0, "YXZ");
+            camera.position.set(
+              x + radius * Math.sin(facing),
+              2.28,
+              z - 0.33 + radius * Math.cos(facing),
+            );
+            onMove(x, z, manual, facing);
+          },
+        );
       else if (mode === "flight")
         flight = createFlightPreview(scene);
       else
@@ -318,10 +313,6 @@ export function mountViewer(
     return {
       flight,
       practice,
-      setArmVisible(visible) {
-        if (home)
-          home.arm.visible = visible;
-      },
       pose(stance) {
         studio?.pose(stance);
         if (studio && focused && orbit) {

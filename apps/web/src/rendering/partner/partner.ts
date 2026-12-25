@@ -8,9 +8,8 @@ import type { DrawPartner } from "../court/practice";
 
 import { createActor, type PoseActor } from "./actor";
 import { createBody } from "./body";
-import type { HomeView } from "./home";
 
-async function loadPartner(parent: Group, home: HomeView): Promise<
+async function loadPartner(parent: Group): Promise<
   { body: PartnerBody; pose: PoseActor } | undefined
 > {
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
@@ -29,7 +28,6 @@ async function loadPartner(parent: Group, home: HomeView): Promise<
     if (part instanceof SkinnedMesh)
       part.frustumCulled = false;
   });
-  home.attach(scene, animations);
   const floor = softShadow(1.35, 0.74);
   floor.material.opacity = 0.48;
   parent.add(scene, floor);
@@ -40,7 +38,7 @@ async function loadPartner(parent: Group, home: HomeView): Promise<
   return { pose, body: createBody(scene, act) };
 }
 
-export function createPartner(scene: Object3D, home: HomeView): DrawPartner {
+export function createPartner(scene: Object3D): DrawPartner {
   const group = new Group();
   scene.add(group);
   const blade = paddleModel(true);
@@ -58,7 +56,7 @@ export function createPartner(scene: Object3D, home: HomeView): DrawPartner {
     shadow(blade.position);
   };
   // The rally can already be paused at the toss when loading finishes.
-  void loadPartner(group, home)
+  void loadPartner(group)
     .then((actor) => {
       pose = actor?.pose;
       draw.body = actor?.body;

@@ -196,7 +196,6 @@
       <PracticeControls
         {canvas}
         practice={viewer.practice}
-        setArmVisible={viewer.setArmVisible}
         {rally}
         {feed}
         {playerX}

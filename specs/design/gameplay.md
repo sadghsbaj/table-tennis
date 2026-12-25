@@ -25,9 +25,9 @@ can block, place a shot and recover for the next ball.
 
 These are hypotheses for a playtest. Change one variable at a time.
 
-- **View.** Play in first person. Keep the camera steady as the hand moves.
-  Follow footwork and deliberate turns. The near edge, bounce and paddle
-  should stay readable through both forehand and backhand reaches.
+- **View.** Each player sees only their own paddle and sees everyone else
+  as a full character, including a doubles partner. The camera follows
+  footwork and deliberate turns and stays steady as the paddle moves.
 - **Movement.** Use WASD or arrows for lateral steps and limited forward and
   backward movement. Let the player character reach for nearby balls and
   choose forehand or backhand from the contact position.
@@ -70,7 +70,7 @@ panels in menus and away from the ball during play.
 1. Can a new player return a slow central feed several times without moving?
 2. Can they alternate left and right at the same pace, then vary pace toward
    the same side? Does a fast sideways reach accidentally add pace?
-3. Which view makes short balls, wide shots and a doubles partner easiest to
-   read? Record any moment the player model hides the ball.
+3. Can players read short balls and wide shots from either stance?
+   In doubles, record any moment a teammate hides the ball.
 4. Does stepping into position feel worthwhile? Try a recovery lunge only
    if ordinary footwork leaves too many reachable balls out of play.

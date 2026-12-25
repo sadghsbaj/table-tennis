@@ -94,7 +94,8 @@ export function paddleModel(partner: boolean): Group {
   return paddle;
 }
 
-export function createPracticePaddle(parent: Object3D, paddle = paddleModel(false)): DrawPaddle {
+export function createPracticePaddle(parent: Object3D, partner = false): DrawPaddle {
+  const paddle = paddleModel(partner);
   const shadow = contactShadow(parent, 0.22, 0.1, BLADE.radius);
   parent.add(paddle);
   return (previous, current, alpha) => {

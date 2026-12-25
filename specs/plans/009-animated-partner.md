@@ -15,7 +15,7 @@ The ball machine and home paddle keep their existing controls.
   solve the playing arm from the simulated paddle and the original grip
   transform. No animation writes to the training state.
 - Load the model only for Rally. Keep the existing paddle playable if
-  the download fails. Both players share the same source asset.
+  the download fails.
 
 ## Body contacts
 
@@ -32,16 +32,14 @@ during the opening toss and when the model is unavailable.
 
 ## 5.3.1 First-person view
 
-Keep the original rally camera. The lower viewpoint changed the perceived
-distance to contact. Follow footwork and explicit turns around the ready
-hand. Keep the mouse independent of the camera.
+Keep the original rally camera and show only the local paddle. Follow
+footwork and explicit turns around the ready hand. Keep the mouse
+independent of the camera. The training partner retains the full rig
+and body contacts.
 
-The near player uses an independent copy of the hand and wristband. The
-home rubber colours are reversed relative to the partner. Turn the grip
-half a turn around the handle, leaving the blade centre and face intact.
-Limit wrist flexion and fit the sleeve from the cuff towards the camera.
-The arm is visual only. It never writes to the paddle or supplies collision
-geometry. Press **V** during a rally to compare against the bare paddle.
+For future multiplayer, choose the representation from the viewer's seat.
+Teammates and opponents should see the full animated player. All views
+must agree on the simulated paddle pose and contact time.
 
 ## Asset
 

@@ -6,10 +6,9 @@
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import type { Practice } from "./rendering/court/practice";
 
-  let { canvas, practice, setArmVisible, rally, feed, playerX, playerZ, manual, facing }: {
+  let { canvas, practice, rally, feed, playerX, playerZ, manual, facing }: {
     canvas: HTMLCanvasElement;
     practice: Practice;
-    setArmVisible: (visible: boolean) => void;
     rally: boolean;
     feed: number;
     playerX: number;
@@ -20,7 +19,6 @@
   let paused = $state(false);
   let started = $state(false);
   let capture = $state<Capture>("idle");
-  let showArm = $state(readSetting("showArm") !== "false");
   const sounds = new ContactSounds();
   let muted = $state(readSetting("mute") === "true");
   const savedSensitivity = Number(readSetting("sensitivity"));
@@ -59,12 +57,6 @@
     } catch {
       // Keep playing with the current setting when storage is disabled.
     }
-  }
-
-  function toggleArm(): void {
-    showArm = !showArm;
-    setArmVisible(showArm);
-    remember("showArm", showArm);
   }
 
   function toggleSound(): void {
@@ -116,8 +108,6 @@
       settings = false;
     else if (event.code === "KeyM")
       toggleSound();
-    else if (rally && event.code === "KeyV")
-      toggleArm();
     else if (event.code === "KeyR")
       restart();
   }
@@ -138,10 +128,8 @@
       if (!muted && capture === "active")
         sounds.play(event, x);
     });
-    if (rally) {
-      setArmVisible(showArm);
+    if (rally)
       practice.setPaused(true);
-    }
     controls = bindControls(
       canvas,
       {
@@ -318,18 +306,6 @@
               {alternate ? "Alternate" : "Centre"} <span aria-hidden="true">⇄</span>
             </button>
           </div>
-        {/if}
-        {#if rally}
-          <label class="line">
-            Show arm (V)
-            <input
-              aria-label="Show arm"
-              aria-keyshortcuts="v"
-              type="checkbox"
-              checked={showArm}
-              onchange={toggleArm}
-            />
-          </label>
         {/if}
         <label class="line">
           Soft block
