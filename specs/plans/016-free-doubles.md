@@ -37,15 +37,24 @@ Replay existing singles shots unchanged.
 
 ### 7.2.2 A partner who leaves room
 
-Replace the script with a bot. Estimate each player's earliest reachable
-contact from footwork, reach, recovery and incoming flight. Give the human
-room when already lined up or moving into a reachable shot. The bot covers
-the open lane and prepares a later block where possible. Commit to a swing
-once started. This guides bot movement only. Both paddles stay eligible.
+The blue paddle at `/lab#doubles` uses the incoming flight and the other
+player's pose. After 16 ticks it predicts the bounce on a copy of the ball.
+It checks the player's foot and wrist movement up to 30 times per second,
+excluding automatic reach assistance. Both paddles stay eligible throughout
+the receive window.
 
-Test standing still, stepping across the middle, changing sides and missing
-late. A save needs actual time and space. Check for stolen shots, hesitation
-and two bots chasing the same ball when replaying with bot controls.
+- Leave an aligned player's wing clear. Behind a player in the middle,
+  prepare a later block only if there is enough depth.
+- Commit to the final approach about 105 ms before contact. A late change
+  of mind can leave a gap. Return to the open side between feeds.
+- For two bots, compare travel time to the first reachable sample and use
+  seat ID for ties. Both bots need the same observation before either moves.
+
+Replay the [partner tests](../../packages/game/src/teammate.test.ts) and
+the [browser crossover](../../tests/e2e/doubles.e2e.toml) after tuning.
+To check for stolen returns, compare the same inputs with and without
+the second paddle. Vary depth, step timing and duration for all three feeds.
+Count who touched the ball separately from whether the return landed.
 
 ### 7.2.3 Four seats in the hall
 

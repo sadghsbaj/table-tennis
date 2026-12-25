@@ -437,7 +437,7 @@
     {:else if rally && !started && !latency}
       <p class="guide">
         {#if practice.doubles}
-          You start left. Blue covers the middle and right. Take the ball early or let it pass.
+          You start left. Blue covers open space. Cross the middle to swap sides.
         {:else if score}
           Click to toss, then swipe forward. The orange dot marks the server.
         {:else if serve}

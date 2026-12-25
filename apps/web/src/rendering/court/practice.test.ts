@@ -546,6 +546,7 @@ test(
     for (const fps of [30, 144]) {
       const input = new InputBuffer();
       let mateX = 0;
+      let closest = Infinity;
       const practice = createPractice(
         () => undefined,
         undefined,
@@ -554,7 +555,10 @@ test(
         undefined,
         undefined,
         undefined,
-        (_, to) => mateX = to.position.x,
+        (_, to) => {
+          mateX = to.position.x;
+          closest = Math.min(closest, Math.abs(mateX));
+        },
       );
       practice.setInput({
         step: (time) => input.consume(time),
@@ -569,7 +573,8 @@ test(
       for (let frame = 0; frame < 4.5 * fps; frame++)
         practice.advance(frame * 1000 / fps);
       expect(sounds).toEqual(["home:1", "home:2"]);
-      expect(mateX).toBeCloseTo(0, 2);
+      expect(closest).toBeLessThan(0.06);
+      expect(mateX).toBeGreaterThan(0.28);
       expect(JSON.parse(practice.log.export())).toMatchObject({
         attempts: [
           { contact: { seat: "home:1", feed: 1 } },

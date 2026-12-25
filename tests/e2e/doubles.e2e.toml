@@ -1,4 +1,4 @@
-name = "Free Doubles shares the middle and repeats a selected feed"
+name = "Free Doubles covers a miss and switches wings between feeds"
 viewport = "1280x720"
 
 [[steps]]
@@ -40,6 +40,14 @@ window.requestAnimationFrame = fn => raf(now => {
   previous = now;
   fn(base + elapsed);
 });
+window.crossCourt = () => {
+  for (const [type, delay] of [["keydown", 1], ["keyup", 445]]) {
+    const key = new KeyboardEvent(type, {code: "KeyD"});
+    Object.defineProperty(key, "timeStamp", {value: base + elapsed + delay});
+    window.dispatchEvent(key);
+  }
+  return true;
+};
 true
 """
 
@@ -62,6 +70,26 @@ action = "expect"
 assert = "eval"
 expr = "document.querySelector('[aria-label=\"Team return\"]')?.textContent.includes('You')"
 timeout_ms = 20000
+
+# Repeat the same left feed after the player moves to the right.
+[[steps]]
+action = "eval"
+expr = "window.crossCourt()"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.stance circle').cx.baseVal.value > 44"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('[aria-label=\"Team return\"]')?.textContent.includes('Partner')"
+timeout_ms = 20000
+
+[[steps]]
+action = "screenshot"
+out = "switch-wings.png"
 
 [[steps]]
 action = "expect"

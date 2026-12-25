@@ -1,6 +1,7 @@
 import { createBallMachine, stepBallMachine, type BallMachine } from "./machine";
-import { createRallyHand, stepRallyHand, type RallyHand } from "./rally";
-import { createGameState, type PlayerState } from "./state";
+import { createRallyHand, stepRallyHand } from "./rally";
+import { createGameState } from "./state";
+import { createTeammate, teammateInput, type Seat, type Teammate } from "./teammate";
 import type { CourtContact, TeamReceive } from "./bounce";
 import type { TickInput } from "./input";
 import type { PaddleSweep, SeatId, SeatSweep } from "./paddle-contact";
@@ -8,15 +9,10 @@ import type { PaddleSweep, SeatId, SeatSweep } from "./paddle-contact";
 type FeedLane = "Left" | "Middle" | "Right";
 export type FeedPattern = FeedLane | "Mix";
 
-interface Seat {
-  readonly id: SeatId;
-  player: PlayerState;
-  hand: RallyHand;
-}
-
 export interface DoublesDrill extends BallMachine {
   local: Seat;
   mate: Seat;
+  bot: Teammate;
   pattern: FeedPattern;
   tick: number;
   phase: TeamReceive["phase"];
@@ -32,6 +28,7 @@ export function createDoublesDrill(pattern: FeedPattern = "Mix"): DoublesDrill {
   return {
     ...createBallMachine(),
     local: { id: "home:1", player: left, hand: createRallyHand(left) },
+    bot: createTeammate(1),
     mate: { id: "home:2", player: right, hand: createRallyHand(right) },
     pattern,
     tick: 0,
@@ -46,16 +43,6 @@ export function feedLane(pattern: FeedPattern, feed: number): FeedLane {
   return feed % 3 === 1 ? "Left" : feed % 3 === 2 ? "Middle" : "Right";
 }
 
-function cover(drill: DoublesDrill, lane: FeedLane): TickInput {
-  const target = lane === "Middle" ? 0 : 0.38;
-  const delta = target - drill.mate.player.position.x;
-  return {
-    movement: { right: Math.max(-1, Math.min(1, delta * 6)), forward: 0 },
-    paddle: { right: 0, forward: 0 },
-    primary: { held: false, pressed: false, released: false },
-  };
-}
-
 export function stepDoublesDrill(
   drill: DoublesDrill,
   local: PaddleSweep,
@@ -64,13 +51,11 @@ export function stepDoublesDrill(
   const lane = feedLane(drill.pattern, drill.feed);
   const { player, hand, id } = drill.mate;
   const from = hand.blade;
-  const to = stepRallyHand(
-    hand,
-    player,
-    { block: true },
-    mateInput ?? cover(drill, lane),
-    drill.age >= 0 && !drill.struck ? drill.ball : undefined,
-  );
+  const ball = drill.age >= 0 && !drill.struck ? drill.ball : undefined;
+  const input = mateInput ??
+    teammateInput(drill.bot, drill.mate, drill.local, ball, drill.phase === "open");
+  const playing = mateInput || drill.bot.role === "cover" || drill.bot.role === "take";
+  const to = stepRallyHand(hand, player, { block: true }, input, playing ? ball : undefined);
   const paddles: SeatSweep[] = [{ ...local, seat: drill.local.id }, { from, to, seat: id }];
   const receive: TeamReceive = { team: "home", phase: drill.phase, paddles };
   const feed = drill.feed;

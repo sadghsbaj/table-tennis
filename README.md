@@ -32,14 +32,15 @@ Ball physics stay the same.
 ## Try Free Doubles
 
 Open **Doubles** at `/lab#doubles` and choose **Play doubles**. You start
-on the left. The blue paddle follows a script, covering the right side
-and stepping into the middle a little behind you.
+on the left. The blue partner reads the incoming ball and your movement.
+Step across the middle and stay there to swap sides between feeds.
 
 - **1**, **2** and **3** repeat left, middle and right feeds. **4** cycles
   through all three. Changing the pattern resets both players.
 - Try **2**. Let the first ball through, then step right with **D** and
   hold your paddle steady to take the next one. Either player can take
-  successive feeds. An air swing leaves the ball live for a save.
+  successive feeds. A miss leaves the ball live for a save if the partner
+  has enough space behind you. Try backing up to see them leave you room.
 - The top left shows who made contact and where the return landed. The
   practice JSON records the hitter, feed, tick and seconds into that tick.
 

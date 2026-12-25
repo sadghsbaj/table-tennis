@@ -105,6 +105,7 @@ export function createPractice(
   const previousFeet = { ...player.position };
   let input: PracticeInput | undefined;
   let stride = new Stride();
+  let mateStride = doubles ? new Stride() : undefined;
   let onStep: StepListener | undefined;
   let onImpact: ImpactListener | undefined;
   let hand = doubles?.local.hand ?? createRallyHand(player);
@@ -194,6 +195,20 @@ export function createPractice(
     recordImpacts(hits, live);
     if (onStep)
       stride.update(player, training, onStep);
+    if (onStep && doubles && mateStride) {
+      const mate = doubles.mate.player;
+      mateStride.update(
+        mate,
+        undefined,
+        (step) =>
+          onStep?.({
+            ...step,
+            offset: step.offset + mate.position.x - player.position.x,
+            effort: 0.45 * step.effort,
+            skid: 0,
+          }),
+      );
+    }
     if (training?.age === 0 && !training.service)
       onImpact?.("feed", player.position.x);
     updateLog(feed, outgoing);
@@ -356,6 +371,7 @@ export function createPractice(
       stride = new Stride();
       if (doubles) {
         Object.assign(doubles, createDoublesDrill(doubles.pattern));
+        mateStride = new Stride();
         previousMate = doubles.mate.hand.blade;
       }
       player = doubles?.local.player ?? practicePlayer();
