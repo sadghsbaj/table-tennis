@@ -1,6 +1,6 @@
 # 0005 Calling a function with a renamed parameter binding triggers T3178
 
-Open · 2026-12-24 · Mimir `check` · `T3178`
+Verified fixed · 2026-12-25 · Mimir `check` · `T3178`
 
 Reproduced with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix
 `e99dc0874c60`, at [Table Tennis c26be34](https://github.com/sadghsbaj/table-tennis/tree/c26be34)
@@ -42,3 +42,11 @@ bindings are used in the body.
 Use `function read(ball: Pair): number` and destructure with
 `const { velocity: v } = ball;` inside the body. This keeps the same names
 and passes the check.
+
+## Verification
+
+Replayed the example on 2026-12-25 at [Table Tennis 2a86a0f](https://github.com/sadghsbaj/table-tennis/tree/2a86a0f)
+with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix `ded0ed746c16`.
+
+Both the default and single-thread checks accept the parameter alias.
+A string passed for `velocity` still produces T3132.

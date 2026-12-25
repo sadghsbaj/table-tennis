@@ -1,6 +1,6 @@
 # 0008 Vitest test.each callback loses its parameter type
 
-Open · 2026-12-24 · Mimir `check` · `T3145`
+Verified fixed · 2026-12-25 · Mimir `check` · `T3145`
 
 Reproduced with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix
 `a8bb348ea36b`, in [Table Tennis 2cce1f9](https://github.com/sadghsbaj/table-tennis/tree/2cce1f9)
@@ -34,3 +34,11 @@ For boolean cases the first argument should be contextually typed as boolean.
 The check reports `2:38-2:42 E[T3145] implicit_any_param` on `flip`.
 Both test cases run successfully. Adding the explicit annotation
 `(flip: boolean)` lets the same test pass the checker.
+
+## Verification
+
+Replayed the example on 2026-12-25 at [Table Tennis 2a86a0f](https://github.com/sadghsbaj/table-tennis/tree/2a86a0f)
+with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix `ded0ed746c16`.
+
+Check accepts the unannotated callback.
+Assigning `flip` to a string produces T3131 with `boolean` as the inferred type.

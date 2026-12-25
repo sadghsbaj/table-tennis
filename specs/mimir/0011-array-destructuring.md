@@ -1,6 +1,8 @@
 # 0011 Array destructuring loses undefined under noUncheckedIndexedAccess
 
-2026-12-25 · Mimir 0.1.0, Linux amd64, executable SHA-256 prefix
+Verified fixed · 2026-12-25 · Mimir `check` and `lint`
+
+Mimir 0.1.0, Linux amd64, executable SHA-256 prefix
 `eb9976f6bb8f`. Reproduced at [Table Tennis a75dcfd](https://github.com/sadghsbaj/table-tennis/tree/a75dcfd)
 during serve contact tests. Both commands select the game package's
 explicit tsconfig, which inherits `noUncheckedIndexedAccess: true`.
@@ -48,3 +50,11 @@ isolates this from the workspace default in report 0010.
 A missing first contact in a serve replay could throw while inspecting
 the hit kind. Keep an explicit `!strike` guard before reading the property.
 Both check and lint accept that form.
+
+## Verification
+
+Replayed the example on 2026-12-25 at [Table Tennis 2a86a0f](https://github.com/sadghsbaj/table-tennis/tree/2a86a0f)
+with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix `ded0ed746c16`.
+
+With the explicit game config, check reports T3140 on lines 8 and 11.
+Type-aware lint now accepts the guard on line 4.

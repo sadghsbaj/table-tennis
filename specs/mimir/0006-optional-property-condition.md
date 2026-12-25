@@ -1,6 +1,6 @@
 # 0006 Optional object property is treated as always truthy
 
-Open · 2026-12-24 · Mimir `lint` · `X15004`
+Verified fixed · 2026-12-25 · Mimir `lint` · `X15004`
 
 Reproduced with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix
 `e99dc0874c60`, at [Table Tennis c26be34](https://github.com/sadghsbaj/table-tennis/tree/c26be34)
@@ -41,3 +41,10 @@ cause a property access on undefined for a shot into the net.
 Both an explicit `impact !== undefined` check and a required property of
 type `undefined | { time: number }` pass lint. The flight preview now
 returns the property explicitly on every path.
+
+## Verification
+
+Replayed the example on 2026-12-25 at [Table Tennis 2a86a0f](https://github.com/sadghsbaj/table-tennis/tree/2a86a0f)
+with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix `ded0ed746c16`.
+
+Check and type-aware lint accept the guarded optional property without diagnostics.

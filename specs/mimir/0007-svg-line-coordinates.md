@@ -1,6 +1,6 @@
 # 0007 SVG line coordinates rejected in a Svelte component
 
-Open · 2026-12-24 · Mimir `check` · `T3136`
+Verified fixed · 2026-12-25 · Mimir `check` · `T3136`
 
 Reproduced with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix
 `a8bb348ea36b`, in [Table Tennis 2cce1f9](https://github.com/sadghsbaj/table-tennis/tree/2cce1f9)
@@ -37,3 +37,11 @@ Vite built it and Chrome rendered the line. An empty `<line />` passed.
 
 The HUD uses an equivalent SVG path so project checks can run without a
 suppression.
+
+## Verification
+
+Replayed the example on 2026-12-25 at [Table Tennis 2a86a0f](https://github.com/sadghsbaj/table-tennis/tree/2a86a0f)
+with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix `ded0ed746c16`.
+
+Check accepts both SVG lines and the path.
+A second run with numeric expressions for all four coordinates also passes.

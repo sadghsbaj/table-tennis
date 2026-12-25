@@ -1,6 +1,6 @@
 # 0010 A safe array fallback gets X15004 with the workspace defaults
 
-Configuration finding · 2026-12-24 · Mimir `lint` and `check`
+Lint fix verified · 2026-12-25 · Mimir `lint` and `check`
 
 Mimir 0.1.0, Linux amd64, executable SHA-256 prefix `a33b15e866ab`.
 Reproduced at [Table Tennis 6fecf4a](https://github.com/sadghsbaj/table-tennis/tree/6fecf4a)
@@ -52,3 +52,12 @@ empty-array guard in that mode, or to explain which settings it used.
 Use `hits.at(0)?.point.x ?? 0` for the contact log. It works in both modes.
 No lint rule or project setting changed. The clean game and web packages
 also pass when checked separately with their own config files.
+
+## Verification
+
+Replayed the example on 2026-12-25 at [Table Tennis 2a86a0f](https://github.com/sadghsbaj/table-tennis/tree/2a86a0f)
+with Mimir 0.1.0 on Linux amd64, executable SHA-256 prefix `ded0ed746c16`.
+
+Type-aware lint accepts both guarded reads in both modes.
+The workspace defaults still accept the unsafe read on line 9.
+The explicit game config correctly reports T3140 there because it enables `noUncheckedIndexedAccess`.
