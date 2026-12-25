@@ -17,10 +17,10 @@ test("players face each other half a metre behind the end lines", () => {
   const state = createGameState("singles");
   const velocity = { x: 0, y: 0, z: 0 };
   expect(state.home).toEqual([
-    { controller: "player", position: { x: 0, y: 0, z: 1.87 }, velocity, stance: 0, yaw: 0 },
+    { controller: "player", position: { x: 0, y: 0, z: 1.87 }, velocity, yaw: 0 },
   ]);
   expect(state.away).toEqual([
-    { controller: "bot", position: { x: 0, y: 0, z: -1.87 }, velocity, stance: 0, yaw: Math.PI },
+    { controller: "bot", position: { x: 0, y: 0, z: -1.87 }, velocity, yaw: Math.PI },
   ]);
 });
 

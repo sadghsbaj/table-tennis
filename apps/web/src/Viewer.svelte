@@ -38,7 +38,6 @@
   let playerX = $state(0);
   let playerZ = $state(0);
   let manual = $state(false);
-  let facing = $state(0);
   let shot = $state.raw<PracticeHit>();
   let result = $state("");
   let skeleton = $state(false);
@@ -95,11 +94,10 @@
           shot = hit;
           result = outcome;
         },
-        (x, z, locked, angle) => {
+        (x, z, locked) => {
           playerX = x;
           playerZ = z;
           manual = locked;
-          facing = angle;
         },
       );
       if (!viewer)
@@ -257,7 +255,6 @@
         {playerX}
         {playerZ}
         {manual}
-        {facing}
       />
       {#if rally && !match}
         <output class="glass score" aria-label="Rally score">

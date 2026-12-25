@@ -31,7 +31,6 @@ interface Stroke {
   block?: boolean;
   flip?: boolean;
   depth?: number;
-  turn?: number;
   x?: number;
   power?: number;
   pull?: number;
@@ -47,7 +46,6 @@ function motion(
   tick: number,
   {
     flip = false,
-    turn,
     x = 0,
     power = 0,
     pull = power ? 110 : 0,
@@ -70,8 +68,6 @@ function motion(
     sample.paddle = { right: x, forward: -pull };
   if (tick === 5)
     sample.paddle.flip = flip;
-  if (tick === 40 && turn)
-    sample.turn = turn;
   return sample;
 }
 
@@ -94,32 +90,22 @@ function play(stroke: Stroke): CourtContact[] {
   return hits;
 }
 
-test.each([-1, 1])("turning towards %i preserves central shots on both faces", (turn: number) => {
-  for (const flip of [true, false]) {
-    for (const stroke of [{ power: 0 }, { power: 32 }, { power: 32, dx: 12, swipe: 171 }]) {
-      const square = play({ ...stroke, flip });
-      expect(square.at(1)?.kind).toBe("paddle");
-      expect(play({ ...stroke, turn, flip })).toEqual(square);
-    }
-  }
+test.each([true, false])("central blocks and drives reach the paddle with flip=%s", (flip) => {
+  for (const stroke of [{ power: 0 }, { power: 32 }, { power: 32, dx: 12, swipe: 171 }])
+    expect(play({ ...stroke, flip }).at(1)?.kind).toBe("paddle");
 });
 
-test("turning keeps the centre in reach and opens the outside shoulder", () => {
-  for (const turn of [-1, 1]) {
+test("lateral movement keeps the same reach relative to the feet", () => {
+  for (const direction of [-1, 1]) {
     const player = home();
     const hand = createRallyHand(player);
-    const initial = hand.blade;
-    for (let n = 0; n < 120; n++) {
-      stepRallyHand(hand, player, { block: true }, { ...input(), turn: n === 0 ? turn : 0 });
-      expect(hand.blade).toEqual(initial);
+    for (let tick = 0; tick < 40; tick++) {
+      const sample = input(100 * direction);
+      sample.movement.right = direction;
+      stepRallyHand(hand, player, { block: true }, sample);
     }
-    expect(player.stance).toBe(turn);
-    expect(player.yaw).toBeCloseTo(-turn * Math.PI / 15, 4);
-    expect(createRallyHand(player).blade).toEqual(initial);
-    const limit = turn > 0 ? 0.72 : -0.5;
-    for (let n = 0; n < 25; n++)
-      stepRallyHand(hand, player, { block: true }, input(100 * turn));
-    expect((hand.blade.position.x - limit) * turn).toBeGreaterThan(0.08);
+    expect(hand.blade.position.x - player.position.x).toBeCloseTo(direction > 0 ? 0.72 : -0.5, 3);
+    expect(player.yaw).toBe(0);
   }
 });
 

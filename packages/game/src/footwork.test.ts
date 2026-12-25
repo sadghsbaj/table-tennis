@@ -98,29 +98,17 @@ test("loss of input stops both axes without carrying momentum into recapture", (
   expect(seat.position).toEqual(position);
 });
 
-test("side steps preserve both headings and a turn is relative to each end", () => {
+test("side steps keep both players facing the net with mirrored paddles", () => {
   const home = player();
   const away = player("away");
   move(home, 180, 1);
   move(away, 180, 1);
   expect(home.yaw).toBe(0);
   expect(away.yaw).toBe(Math.PI);
-  const still = { right: 0, forward: 0 };
-  stepFootwork(home, still, -1);
-  stepFootwork(away, still, -1);
-  expect(home.yaw).toBeGreaterThan(0);
-  expect(home.yaw).toBeLessThan(Math.PI / 15);
-  move(home, 160);
-  move(away, 160);
-  expect(home.yaw).toBeCloseTo(Math.PI / 15, 4);
-  expect(away.yaw).toBeCloseTo(Math.PI + home.yaw, 8);
   const pose = createPaddle().pose;
   const a = placePaddle(pose, home.position, home.yaw);
   const b = placePaddle(pose, away.position, away.yaw);
   expect(a.position.x).toBeCloseTo(-b.position.x, 8);
   expect(a.position.z).toBeCloseTo(-b.position.z, 8);
   expect(a.pitch).toBe(-b.pitch);
-  stepFootwork(home, still, 1);
-  move(home, 160);
-  expect(home.yaw).toBe(0);
 });

@@ -184,7 +184,7 @@ export function stepRallyHand(
   ball?: BallState,
 ): PaddlePose {
   const paddle = hand.paddle;
-  stepFootwork(player, input?.movement, input?.turn);
+  stepFootwork(player, input?.movement);
   const time = approach(hand.blade, ball);
   // Every mouse sample drives the blade. Tangential contact velocity and
   // rubber friction supply spin, including on an ordinary diagonal stroke.
@@ -195,13 +195,11 @@ export function stepRallyHand(
     releaseBlock(hand);
   }
   const previousDepth = paddle.pose.position.z;
-  // Turning opens the reach on one side. The wrist keeps its table-relative aim.
-  const shoulder = -0.4 * Math.sin(player.yaw);
   const receiving = ball && time < KEEP_FACE_SECONDS && inLane(hand.blade, ball, time, REACH_LIMIT);
-  stepPaddle(paddle, motion, player, shoulder, receiving);
+  stepPaddle(paddle, motion, player, receiving);
   updateTouch(hand, controls.block && motion && paddle.turnSpeed === 0 ? ball : undefined, time);
   const { x, z } = paddle.pose.position;
-  const room = Math.max(0, forwardReach(x, shoulder) + z);
+  const room = Math.max(0, forwardReach(x) + z);
   if (controls.block && motion && ball && time <= 0.3)
     block(hand, player, ball, motion, (previousDepth - z) * SIMULATION_HZ, room);
   hand.extension = Math.min(hand.extension, room);
@@ -217,7 +215,7 @@ export function stepRallyHand(
     { from: hand.blade, to: blade },
     input ? ball : undefined,
     player.velocity,
-    player.position.x + shoulder,
+    player.position.x,
   );
   hand.blade = blade;
   return blade;

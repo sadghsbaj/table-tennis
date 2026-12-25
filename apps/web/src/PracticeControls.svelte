@@ -13,20 +13,7 @@
   import MatchHud from "./MatchHud.svelte";
   import type { Practice } from "./rendering/court/practice";
 
-  let {
-    canvas,
-    practice,
-    rally,
-    serve,
-    score,
-    cue,
-    result,
-    feed,
-    playerX,
-    playerZ,
-    manual,
-    facing,
-  }: {
+  let { canvas, practice, rally, serve, score, cue, result, feed, playerX, playerZ, manual }: {
     canvas: HTMLCanvasElement;
     practice: Practice;
     rally: boolean;
@@ -38,7 +25,6 @@
     playerX: number;
     playerZ: number;
     manual: boolean;
-    facing: number;
   } = $props();
   let paused = $state(false);
   let started = $state(false);
@@ -55,8 +41,6 @@
   let alternate = $state(false);
   const cx = $derived(37 + 30 * playerX / FOOTWORK.halfWidth);
   const cy = $derived(6 + 18 * (playerZ - FOOTWORK.near) / (FOOTWORK.far - FOOTWORK.near));
-  const left = $derived(facing > 0.02);
-  const right = $derived(facing < -0.02);
   let controls: Controls;
 
   $effect(() => {
@@ -220,15 +204,10 @@
   {#if capture === "active"}
     <span class="move">
       <kbd>WASD</kbd>
-      <svg
-        class="stance"
-        viewBox="-6 -4 86 38"
-        role="img"
-        aria-label="Player position and shoulders"
-      >
+      <svg class="stance" viewBox="-6 -4 86 38" role="img" aria-label="Player position">
         <rect x="-5" y="-3" width="84" height="36" rx="6" fill="#ffffff0d" />
         <path d="M37 -3v36M-5 15h84" stroke-dasharray="2 3" />
-        <g class="body" transform="rotate({-facing * 180 / Math.PI} {cx} {cy})" stroke="#12263d">
+        <g class="body" stroke="#12263d">
           <path
             transform="translate({cx} {cy})"
             d="M-10 2Q-10 -2 -6 -2H6Q10 -2 10 2Q10 5 7 5H-7Q-10 5 -10 2Z"
@@ -238,11 +217,6 @@
           <path d="M{cx} {cy}m-3 -5 3 -3 3 3" fill="#ff803d" stroke="none" />
         </g>
       </svg>
-    </span>
-    <span class="turn">
-      <kbd class={{ chosen: left }}>Q</kbd>
-      <span>{left ? "↖ Left" : right ? "Right ↗" : "Stance"}</span>
-      <kbd class={{ chosen: right }}>E</kbd>
     </span>
     <span class="flip">
       <kbd>RMB</kbd>Flip <span class={{ mode: true, manual }}>{manual ? "Manual" : "Auto"}</span>
@@ -405,9 +379,8 @@
           {/if}
           <b>Power</b> Draw back a little, then flick forward through contact for topspin. Too much
           speed can send the ball long. <b>Sidespin</b> Push diagonally. A faster sideways stroke
-          adds more spin. <b>Stance</b> Tap Q or E to turn your shoulders and view. Tap the opposite
-          key to square up. <b>Shortcuts</b> Space pauses the ball. R restarts practice. Esc
-          releases the mouse.
+          adds more spin. <b>Shortcuts</b> Space pauses the ball. R restarts practice. Esc releases
+          the mouse.
         </div>
         <button class="trace" onclick={saveTrace}>Save last 10 attempts · JSON</button>
       </section>
@@ -615,10 +588,6 @@
     cursor: pointer;
   }
 
-  .turn span {
-    min-width: 3.4rem;
-  }
-
   .chosen {
     color: #112d42;
     background: #7ef1d8;
@@ -698,9 +667,6 @@
   }
 
   @media (max-width: 44rem) {
-    .turn span {
-      min-width: 0;
-    }
     .stance, .release {
       display: none;
     }

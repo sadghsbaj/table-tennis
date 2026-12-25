@@ -43,7 +43,7 @@ the blade and by how much. The next ball comes automatically. **Best**
 lasts until you leave the view.
 
 In Rally you see your paddle and the fully animated training partner.
-Move with **WASD** or the arrow keys and tap **Q** or **E** to turn.
+Move with **WASD** or the arrow keys.
 **Space** pauses for rehearsal, **R** restarts, and **Esc** releases the
 mouse and pauses the rally. Click **Resume rally** to continue.
 
@@ -76,10 +76,7 @@ Hold still for the first ball. The centred blade makes a short forward
 block. Then pull back a little and push as the ball reaches the end line.
 The three lights count down to each feed, 2.5 seconds apart.
 
-- **WASD** or **arrows** move your feet. Tap **Q** or **E** to turn your
-  shoulders left or right and reach about 8 cm farther on that side. Tap
-  the opposite key to square up. The view turns with your shoulders.
-  The blade keeps its aim relative to the table.
+- **WASD** or **arrows** move your feet. The view stays square to the table.
 - **Mouse** moves the blade. Push diagonally to aim, faster for depth.
 - **Sidespin** comes from brushing across the ball. Move forward with a
   slight sideways sweep. A faster brush adds more spin. The mouse always

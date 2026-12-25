@@ -33,7 +33,7 @@ during the opening toss and when the model is unavailable.
 ## 5.3.1 First-person view
 
 Keep the original rally camera and show only the local paddle. Follow
-footwork and explicit turns around the ready hand. Keep the mouse
+footwork with a fixed heading towards the net. Keep the mouse
 independent of the camera. The training partner retains the full rig
 and body contacts.
 

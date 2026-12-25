@@ -3,26 +3,15 @@ import type { TickInput } from "@table-tennis/game";
 
 import { createFixedStepClock } from "../fixed-step";
 
-import { InputBuffer } from "./buffer";
+import { InputBuffer, movementKeys } from "./buffer";
 
 type Sample = Parameters<InputBuffer["push"]>[0];
 
-test(
-  "stance taps survive a quick release and do not repeat or change the movement axes",
-  () => {
-    const buffer = new InputBuffer();
-    buffer.push({ kind: "key", time: 1, code: "KeyA", down: true });
-    buffer.push({ kind: "key", time: 2, code: "KeyQ", down: true });
-    buffer.push({ kind: "key", time: 3, code: "KeyQ", down: false });
-    const tap = buffer.consume(8);
-    expect(tap.turn).toBe(-1);
-    expect(tap.movement).toEqual({ right: -1, forward: 0 });
-    buffer.push({ kind: "key", time: 9, code: "KeyE", down: true });
-    expect(buffer.consume(16).turn).toBe(1);
-    buffer.push({ kind: "key", time: 19, code: "KeyE", down: true });
-    expect(buffer.consume(24).turn).toBeUndefined();
-  },
-);
+test("only WASD and arrows are captured for footwork", () => {
+  expect(movementKeys).toEqual(
+    new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"]),
+  );
+});
 
 function replay(fps: number): TickInput[] {
   const events: Sample[] = [

@@ -1,4 +1,4 @@
-name = "Turn during rehearsal, square up and read a wide miss"
+name = "Keep the view square during rehearsal and read a wide miss"
 viewport = "1280x720"
 
 [[steps]]
@@ -47,10 +47,18 @@ selector = "button.control"
 [[steps]]
 action = "expect"
 assert = "visible"
-selector = "footer.active .turn"
+selector = "footer.active .stance"
 
-# Check the actual court. Its end line must turn in perspective while
-# the centre of the red rubber stays put, even with the feed paused.
+# Neither key is captured. Check the end line and centred rubber in the paused view.
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+!document.querySelector('.turn') && ['KeyQ','KeyE'].every(code =>
+  ['keydown','keyup'].every(type =>
+    window.dispatchEvent(new KeyboardEvent(type, {code, cancelable: true}))))
+"""
+
 [[steps]]
 action = "eval"
 expr = """
@@ -66,61 +74,19 @@ function contains(x, y, match) {
   }
   return false;
 }
-window.watchTurn = (x, y) => {
-  window.turned = false;
-  requestAnimationFrame(function frame() {
-    window.turned = contains(x, y, (r,g,b) => r > 238 && g > 238 && b > 238)
-      && contains(640, 461, (r,g,b) => r > 165 && g < 95 && b < 100);
-    if (!window.turned) requestAnimationFrame(frame);
-  });
-  return true;
-};
-watchTurn(418, 545)
+window.square = false;
+requestAnimationFrame(function frame() {
+  window.square = contains(438, 514, (r,g,b) => r > 238 && g > 238 && b > 238)
+    && contains(640, 461, (r,g,b) => r > 165 && g < 95 && b < 100);
+  if (!window.square) requestAnimationFrame(frame);
+});
+true
 """
 
 [[steps]]
-action = "press"
-key = "e"
-
-[[steps]]
 action = "expect"
 assert = "eval"
-expr = "window.turned && document.querySelector('.turn').textContent.includes('Right') && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle > 11"
-
-[[steps]]
-action = "press"
-key = "q"
-
-[[steps]]
-action = "expect"
-assert = "eval"
-expr = "document.querySelector('.turn').textContent.includes('Stance') && document.querySelector('footer.active').textContent.includes('Resume')"
-
-[[steps]]
-action = "eval"
-expr = "watchTurn(464, 488)"
-
-[[steps]]
-action = "press"
-key = "q"
-
-[[steps]]
-action = "expect"
-assert = "eval"
-expr = "window.turned && document.querySelector('.turn').textContent.includes('Left') && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle < -11"
-
-[[steps]]
-action = "eval"
-expr = "watchTurn(438, 514)"
-
-[[steps]]
-action = "press"
-key = "e"
-
-[[steps]]
-action = "expect"
-assert = "eval"
-expr = "window.turned && document.querySelector('.stance .body').transform.baseVal.getItem(0).angle === 0"
+expr = "window.square && document.querySelector('footer.active').textContent.includes('Resume')"
 
 [[steps]]
 action = "press"

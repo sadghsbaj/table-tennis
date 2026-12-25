@@ -63,8 +63,8 @@ export function lateralReach(x: number, shoulder: number): number {
   return clamp(x, shoulder - 0.5, shoulder + 0.72);
 }
 
-export function forwardReach(x: number, shoulder: number): number {
-  const across = x - REST.x - shoulder;
+export function forwardReach(x: number): number {
+  const across = x - REST.x;
   return 0.64 - 0.44 * across * across;
 }
 
@@ -259,7 +259,6 @@ export function stepPaddle(
   state: PaddleState,
   input: TickInput["paddle"] | undefined,
   player?: PlayerState,
-  shoulder = 0,
   receiving = false,
 ): void {
   const { target, lean } = state;
@@ -276,10 +275,8 @@ export function stepPaddle(
   const travel = pushTravel(state.recentPush, forward);
   const sweep = sweepTravel(state, right, travel);
   // Clamp the target itself so reversing at a limit never pays back lost motion.
-  // During a turn the hand stays in table axes. Only its available
-  // reach moves with the shoulders, so turning alone cannot steer a drive.
-  target.x = lateralReach(aim(from.x, target.x, sweep), shoulder);
-  target.z = clamp(aim(from.z, target.z, -travel), -forwardReach(target.x, shoulder), -0.18);
+  target.x = lateralReach(aim(from.x, target.x, sweep), 0);
+  target.z = clamp(aim(from.z, target.z, -travel), -forwardReach(target.x), -0.18);
   const dx = target.x - from.x;
   const dz = target.z - from.z;
   const speed = Math.min(0.65, MAX_STEP / Math.max(MAX_STEP, Math.hypot(dx, dz)));

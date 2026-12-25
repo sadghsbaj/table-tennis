@@ -293,17 +293,10 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (mode === "machine" || mode === "rally" || mode === "serve" || mode === "match")
-        practice = setupPractice(scene, onFeed, mode, (x, z, manual, facing) => {
-          // Orbit with the shoulders around the ready hand. Looking down
-          // separates the bounce from the rubber without chasing the mouse.
-          const radius = 1.51;
-          camera.rotation.set(-0.522, facing, 0, "YXZ");
-          camera.position.set(
-            x + radius * Math.sin(facing),
-            2.28,
-            z - 0.33 + radius * Math.cos(facing),
-          );
-          onMove(x, z, manual, facing);
+        practice = setupPractice(scene, onFeed, mode, (x, z, manual) => {
+          camera.rotation.set(-0.522, 0, 0, "YXZ");
+          camera.position.set(x, 2.28, z - 0.33 + 1.51);
+          onMove(x, z, manual);
         });
       else if (mode === "flight")
         flight = createFlightPreview(scene);

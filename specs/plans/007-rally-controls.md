@@ -1,10 +1,10 @@
 # 4.4 Rally controls
 
-**Rally selected after playtesting.** Keep free movement, body turns, both rubbers and real
+**Rally selected after playtesting.** Keep free movement, both rubbers and real
 contact. Make a steady return easy enough that the next decision is where to
 send the ball. A difficult shot should still be worth trying.
 
-Try this sequence. Block twice. Step left, open the shoulders and drive wide
+Try this sequence. Block twice. Step left and drive wide
 to the right. From the same preparation, play short instead. Then brush one
 back towards the centre and recover. Each choice should feel deliberate.
 
@@ -13,7 +13,6 @@ back towards the centre and recover. Each choice should feel deliberate.
 | Input          | Response to try                                                                                                           |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | WASD or arrows | Step along the table axes. Steps alone leave the view heading unchanged.                                                  |
-| Tap Q or E     | Turn left or right by one stance. Start with −12°, square and +12°. Tap the opposite key to return to square.             |
 | Move the mouse | Guide the blade freely. Push forward for pace and diagonally for placement. A small push should suffice for a rally ball. |
 | Right-click    | Keep the current manual forehand and backhand switch. Preserve Auto until the first switch.                               |
 
@@ -26,9 +25,7 @@ blade travels further. Let the player reverse immediately. Avoid a cooldown.
 
 ### How the hand responds
 
-- **Stance.** Turning the body 12° shifts the hand's reach about 8 cm
-  towards that side. The view pivots around the ready hand with the
-  shoulders. Turning leaves the blade angle and a central block unchanged.
+- **Stance.** Face the net throughout play. The view moves with the feet.
 - **Reach.** During the last 160 ms, estimate the crossing from ball flight
   and foot velocity. Move the blade by up to 13.5 cm within its reach.
   In the final 32 ms, stop tracking and absorb 60% of the sideways step
@@ -54,8 +51,7 @@ The [original comparison](../reviews/2026-12-24-rally-controls.md) is archived.
 Use [Ball machine](../../README.md#try-the-ball-machine) to repeat the
 following drills with the current controls.
 
-1. Block three centre balls while facing left, square and right. Check that
-   they land in the same spot. Then compare how far the hand reaches wide.
+1. Block three centre balls from the same spot. Check the landing spread.
 2. Repeat a straight push while moving left and right. Compare short and deep.
 3. Switch to Alternate. Try to take each wide ball while still moving.
 4. Call a diagonal or a curve before launch. Try early and late swipes on both faces.

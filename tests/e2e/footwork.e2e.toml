@@ -91,7 +91,7 @@ action = "expect"
 assert = "eval"
 expr = "window.aligned"
 
-# Reach back and left at the near limit while looking right. Check the
+# Reach back and left at the near limit. Check the
 # rendered rubber against the actual top of the control bar.
 [[steps]]
 action = "viewport"
@@ -105,7 +105,7 @@ key = "Space"
 [[steps]]
 action = "eval"
 expr = """
-key("KeyW"); key("KeyE"); key("KeyE", false);
+key("KeyW");
 window.move = (dx, dy) => court.dispatchEvent(new PointerEvent("pointermove", {
   pointerType:"mouse", movementX:dx, movementY:dy
 }));

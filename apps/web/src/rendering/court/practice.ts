@@ -59,7 +59,7 @@ type Draw = (
   training?: Training,
 ) => void;
 
-export type DrawPlayer = (x: number, z: number, manual: boolean, facing: number) => void;
+export type DrawPlayer = (x: number, z: number, manual: boolean) => void;
 export interface Gaze {
   eyes: Vector3;
   head: Vector3;
@@ -91,7 +91,6 @@ export function createPractice(
   let alternate = false;
   let player = practicePlayer();
   const previousFeet = { ...player.position };
-  let previousYaw = player.yaw;
   let input: PracticeInput | undefined;
   let stride = new Stride();
   let onStep: StepListener | undefined;
@@ -125,7 +124,6 @@ export function createPractice(
   function rememberPose(): void {
     previous = current;
     Object.assign(previousFeet, player.position);
-    previousYaw = player.yaw;
   }
 
   function move(endMs: number): void {
@@ -219,7 +217,6 @@ export function createPractice(
       previousFeet.x + (player.position.x - previousFeet.x) * alpha,
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
       hand.paddle.manual,
-      previousYaw + (player.yaw - previousYaw) * alpha,
     );
   }
 
