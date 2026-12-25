@@ -539,3 +539,46 @@ test("a menu pause freezes footwork and changing flip mode preserves the feed", 
   expect(manual).toBe(false);
   expect(time).toBeGreaterThan(elapsed);
 });
+
+test(
+  "doubles emits one paddle sound and one trace contact per return across frame rates",
+  () => {
+    for (const fps of [30, 144]) {
+      const input = new InputBuffer();
+      let mateX = 0;
+      const practice = createPractice(
+        () => undefined,
+        undefined,
+        undefined,
+        { block: true },
+        undefined,
+        undefined,
+        undefined,
+        (_, to) => mateX = to.position.x,
+      );
+      practice.setInput({
+        step: (time) => input.consume(time),
+        skipTo: (time) => input.skipTo(time),
+        reset: () => input.clear(),
+      });
+      const sounds: string[] = [];
+      practice.setImpactListener((hit) => {
+        if (hit !== "feed" && hit.kind === "paddle" && hit.seat)
+          sounds.push(hit.seat);
+      });
+      for (let frame = 0; frame < 4.5 * fps; frame++)
+        practice.advance(frame * 1000 / fps);
+      expect(sounds).toEqual(["home:1", "home:2"]);
+      expect(mateX).toBeCloseTo(0, 2);
+      expect(JSON.parse(practice.log.export())).toMatchObject({
+        attempts: [
+          { contact: { seat: "home:1", feed: 1 } },
+          { contact: practice.doubles?.lastHit },
+        ],
+      });
+      practice.restart();
+      expect(practice.doubles?.lastHit).toBeUndefined();
+      expect(mateX).toBeGreaterThan(0.3);
+    }
+  },
+);

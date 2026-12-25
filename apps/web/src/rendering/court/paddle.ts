@@ -12,7 +12,13 @@ import {
 import { contactShadow } from "./contact-shadow";
 import { box, finish } from "./model";
 
-function blade(parent: Group, partner: boolean): void {
+function colors(red: boolean, partner: boolean, teammate: boolean): [number, number] {
+  if (teammate)
+    return [0x208de5, 0xd7f4ff];
+  return red ? [0xf22939, 0xb41a2e] : [0x15233c, partner ? 0x46dfce : 0x344862];
+}
+
+function blade(parent: Group, partner: boolean, teammate: boolean): void {
   const { radius, thickness, stretch, rubberRadius, rubberThickness } = BLADE;
   const ply = new CylinderGeometry(radius, radius, thickness, 64);
   const core = new Mesh(ply, finish(0xffcd85));
@@ -22,13 +28,14 @@ function blade(parent: Group, partner: boolean): void {
   const sheet = new CylinderGeometry(rubberRadius, rubberRadius, rubberThickness, 64);
   for (const side of [-1, 1]) {
     const red = side > 0 !== partner;
-    const rubber = finish(red ? 0xf22939 : 0x15233c, 0.83);
+    const [color, mark] = colors(red, partner, teammate);
+    const rubber = finish(color, 0.83);
     const face = new Mesh(sheet, rubber);
     face.rotation.x = Math.PI / 2;
     face.position.z = side * (thickness + rubberThickness) / 2;
     face.scale.z = stretch;
     parent.add(face);
-    const ink = finish(red ? 0xb41a2e : partner ? 0x46dfce : 0x344862);
+    const ink = finish(mark);
     for (const i of [-1, 0, 1])
       box(
         parent,
@@ -85,17 +92,17 @@ export function poseBlade(
   );
 }
 
-export function paddleModel(partner: boolean): Group {
+export function paddleModel(partner: boolean, teammate = false): Group {
   const paddle = new Group();
-  blade(paddle, partner);
+  blade(paddle, partner, teammate);
   handle(paddle);
   // The hall bakes its shadow map once. Keep the moving blade out of it.
   paddle.traverse((part) => part.castShadow = false);
   return paddle;
 }
 
-export function createPracticePaddle(parent: Object3D, partner = false): DrawPaddle {
-  const paddle = paddleModel(partner);
+export function createPracticePaddle(parent: Object3D, teammate = false): DrawPaddle {
+  const paddle = paddleModel(false, teammate);
   const shadow = contactShadow(parent, 0.22, 0.1, BLADE.radius);
   parent.add(paddle);
   return (previous, current, alpha) => {

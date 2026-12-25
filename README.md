@@ -29,6 +29,23 @@ Use the weather icons in the [lakeside hall](specs/plans/013-lakeside-hall.md)
 to switch between **Sunny**, **Cloudy**, **Rain** and **Snow**.
 Ball physics stay the same.
 
+## Try Free Doubles
+
+Open **Doubles** at `/lab#doubles` and choose **Play doubles**. You start
+on the left. The blue paddle follows a script, covering the right side
+and stepping into the middle a little behind you.
+
+- **1**, **2** and **3** repeat left, middle and right feeds. **4** cycles
+  through all three. Changing the pattern resets both players.
+- Try **2**. Let the first ball through, then step right with **D** and
+  hold your paddle steady to take the next one. Either player can take
+  successive feeds. An air swing leaves the ball live for a save.
+- The top left shows who made contact and where the return landed. The
+  practice JSON records the hitter, feed, tick and seconds into that tick.
+
+This [first drill](specs/plans/016-free-doubles.md) tests shared returns
+against the ball machine. Team matches and online play come later.
+
 ## Simulate latency
 
 Open **Latency** at `/lab#latency` and click **Play rally**. Start at 0 ms,

@@ -1,6 +1,7 @@
 import {
   cancelStroke,
   createBallMachine,
+  createDoublesDrill,
   createGameState,
   createRallyHand,
   createTraining,
@@ -8,10 +9,12 @@ import {
   SIMULATION_HZ,
   startMatch,
   stepBallMachine,
+  stepDoublesDrill,
   stepRallyHand,
   stepTraining,
   stepTrainingHand,
   type CourtContact,
+  type DoublesDrill,
   type LatencyRally,
   type MatchOptions,
   type PaddlePose,
@@ -51,6 +54,7 @@ export interface Practice {
     match?: MatchOptions,
   ): void;
   log: PracticeLog;
+  doubles?: DoublesDrill;
 }
 
 type Draw = (
@@ -89,25 +93,28 @@ export function createPractice(
   drawPartner?: DrawPartner,
   serve?: ServeMode,
   match?: MatchOptions,
+  drawMate?: DrawPaddle,
 ): Practice {
   const log = new PracticeLog();
   let alternate = false;
   let link: (() => LatencyRally) | undefined;
   let network: LatencyRally | undefined;
-  let player = practicePlayer();
+  const doubles = drawMate ? createDoublesDrill() : undefined;
+  let previousMate = doubles?.mate.hand.blade;
+  let player = doubles?.local.player ?? practicePlayer();
   const previousFeet = { ...player.position };
   let input: PracticeInput | undefined;
   let stride = new Stride();
   let onStep: StepListener | undefined;
   let onImpact: ImpactListener | undefined;
-  let hand = createRallyHand(player);
+  let hand = doubles?.local.hand ?? createRallyHand(player);
   const training = drawPartner ? createTraining(serve, 0, match && startMatch(match)) : undefined;
   let current = readyBlade();
   let previous = current;
 
   const gaze = { eyes: new Vector3(), head: new Vector3() };
   let previousPartner = training?.partner;
-  const machine = training ?? createBallMachine();
+  const machine = training ?? doubles ?? createBallMachine();
   const loadTicks = -machine.age;
   let track = recordFlight(machine.ball, machine.age / SIMULATION_HZ);
   let clock = createFixedStepClock(step, skip);
@@ -167,11 +174,12 @@ export function createPractice(
         onImpact?.(hit, player.position.x);
       return;
     }
+    previousMate = doubles?.mate.hand.blade;
     advanceBall(
       () =>
         training
           ? stepTraining(training, sweep, drawPartner?.body)
-          : stepBallMachine(machine, sweep, alternate),
+          : doubles ? stepDoublesDrill(doubles, sweep) : stepBallMachine(machine, sweep, alternate),
     );
   }
 
@@ -223,6 +231,8 @@ export function createPractice(
     // display frames interpolate the same contact.
     for (const hit of hits) {
       track.contact(hit, end - 1 / SIMULATION_HZ + hit.time);
+      if (doubles && hit.kind === "paddle")
+        log.contact(doubles.lastHit);
       if (live)
         onImpact?.(hit, player.position.x);
     }
@@ -242,6 +252,8 @@ export function createPractice(
 
   function displayPlayer(alpha: number): void {
     drawPaddle?.(previous, current, alpha);
+    if (doubles && previousMate)
+      drawMate?.(previousMate, doubles.mate.hand.blade, rehearsal ? 1 : alpha);
     drawPlayer?.(
       previousFeet.x + (player.position.x - previousFeet.x) * alpha,
       previousFeet.z + (player.position.z - previousFeet.z) * alpha,
@@ -278,6 +290,7 @@ export function createPractice(
   display(0);
   return {
     log,
+    doubles,
     setLink(factory) {
       link = factory;
       network = link();
@@ -341,15 +354,19 @@ export function createPractice(
       finish.pause();
       network = link?.();
       stride = new Stride();
-      player = practicePlayer();
-      hand = createRallyHand(player);
+      if (doubles) {
+        Object.assign(doubles, createDoublesDrill(doubles.pattern));
+        previousMate = doubles.mate.hand.blade;
+      }
+      player = doubles?.local.player ?? practicePlayer();
+      hand = doubles?.local.hand ?? createRallyHand(player);
       if (training)
         Object.assign(
           training,
           createTraining(serve, 0, match && startMatch(match)),
           { best: training.best },
         );
-      else
+      else if (!doubles)
         Object.assign(machine, createBallMachine());
       current = readyBlade();
       beginFlight();

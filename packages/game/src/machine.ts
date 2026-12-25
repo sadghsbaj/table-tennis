@@ -1,4 +1,4 @@
-import { stepCourtFlight, type CourtContact } from "./bounce";
+import { stepCourtFlight, type CourtContact, type TeamReceive } from "./bounce";
 import { BALL, SIMULATION_HZ, TABLE } from "./world";
 import type { PaddleSweep } from "./paddle-contact";
 import type { BallState } from "./state";
@@ -37,8 +37,9 @@ export function createBallMachine(): BallMachine {
 
 export function stepBallMachine(
   machine: BallMachine,
-  paddle?: PaddleSweep,
+  paddle?: PaddleSweep | TeamReceive,
   alternate = false,
+  lateralSpeed?: number,
 ): CourtContact[] {
   machine.age++;
   if (machine.age === INTERVAL_TICKS - READY_TICKS) {
@@ -53,7 +54,7 @@ export function stepBallMachine(
     // Same sequence for both profiles. Give a central recovery ball
     // between the left and right feeds.
     const wide = alternate && machine.feed % 2 === 0;
-    const x = wide ? machine.feed % 4 === 2 ? -0.75 : 0.75 : 0;
+    const x = lateralSpeed ?? (wide ? machine.feed % 4 === 2 ? -0.75 : 0.75 : 0);
     machine.ball.velocity = { ...FEED_VELOCITY, x };
     machine.ball.angularVelocity.x = FEED_TOPSPIN;
   }

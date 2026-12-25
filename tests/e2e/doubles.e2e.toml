@@ -1,0 +1,73 @@
+name = "Free Doubles shares the middle and repeats a selected feed"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/lab"
+
+[[steps]]
+action = "click"
+selector = "a[href='#doubles']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "[aria-label='Feed pattern']"
+
+[[steps]]
+action = "screenshot"
+out = "doubles.png"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Feed pattern'] button:nth-child(2)"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+# Software WebGL can stall for longer than the 100 ms input budget.
+# Use even simulation frames so mouse assistance can complete the block.
+[[steps]]
+action = "eval"
+expr = """
+const base = performance.now() + 1000;
+const raf = requestAnimationFrame.bind(window);
+let previous;
+let elapsed = 0;
+window.requestAnimationFrame = fn => raf(now => {
+  if (previous !== now) elapsed += 75;
+  previous = now;
+  fn(base + elapsed);
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('[aria-label=\"Team return\"]')?.textContent.includes('Partner')"
+timeout_ms = 20000
+
+[[steps]]
+action = "screenshot"
+out = "cover.png"
+
+[[steps]]
+action = "press"
+key = "1"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('[aria-label=\"Team return\"]')?.textContent.includes('You')"
+timeout_ms = 20000
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+axis = "both"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

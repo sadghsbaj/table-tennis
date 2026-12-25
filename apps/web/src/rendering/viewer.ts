@@ -28,7 +28,12 @@ import { createPartner } from "./partner/partner";
 import { viewport } from "./renderer";
 import type { Stance } from "./character/rig";
 
-export type ViewMode = "court" | "character" | "flight" | "machine" | "rally" | "serve" | "match";
+type PracticeMode = "machine" | "doubles" | "rally" | "serve" | "match";
+export type ViewMode = "court" | "character" | "flight" | PracticeMode;
+
+function isPractice(mode: ViewMode): mode is PracticeMode {
+  return mode !== "court" && mode !== "character" && mode !== "flight";
+}
 
 export interface SceneViewer {
   flight?: FlightPreview;
@@ -61,7 +66,7 @@ function setupCamera(
   canvas: HTMLCanvasElement,
   mode: ViewMode,
 ): OrbitControls | undefined {
-  if (mode === "machine" || mode === "rally" || mode === "serve" || mode === "match")
+  if (isPractice(mode))
     return;
   const orbit = new OrbitControls(camera, canvas);
   const character = mode === "character";
@@ -101,11 +106,11 @@ function frameFlight(camera: PerspectiveCamera, width: number, height: number): 
 }
 
 function framing(camera: PerspectiveCamera, width: number, height: number, mode: ViewMode): number {
-  if (mode === "machine" || mode === "rally" || mode === "serve" || mode === "match") {
+  if (isPractice(mode)) {
     // At full reach the rubber extends 0.37 units down per unit of depth.
     // Leave a little extra for the grip and a strip for the control bar.
     // Give the partner headroom while keeping the near grip above the HUD.
-    const lift = mode !== "machine" ? 20 - 0.037 * height : 20;
+    const lift = mode !== "machine" && mode !== "doubles" ? 20 - 0.037 * height : 20;
     const controls = 62;
     camera.setViewOffset(width, height, 0, lift, width, height);
     const available = Math.max(0.5, 1 - 2 * (controls - lift) / height);
@@ -135,8 +140,8 @@ function practiceHit(contacts: readonly CourtContact[], time: number): PracticeH
   );
 }
 
-function practiceResult(feed: number, previous: string, miss: string): string {
-  return miss || (feed === 1 ? "" : previous);
+function teamMiss(height: number): string {
+  return height < 0.3 ? "Miss" : "";
 }
 
 function rallyResult(training: Training, previous: string, miss: string): string {
@@ -150,10 +155,10 @@ function rallyResult(training: Training, previous: string, miss: string): string
 function setupPractice(
   scene: Scene,
   onFeed: OnFeed,
-  mode: "machine" | "rally" | "serve" | "match",
+  mode: PracticeMode,
   drawPlayer: DrawPlayer,
 ): Practice {
-  const rally = mode !== "machine";
+  const rally = mode !== "machine" && mode !== "doubles";
   const signal = rally ? undefined : createLauncher(scene);
   const showBall = createCourtBall(scene);
   const showNet = createNetMotion(scene);
@@ -171,12 +176,13 @@ function setupPractice(
       return;
     }
     const contact = practiceHit(path.contacts, time);
-    const hit = log.tracking ? contact : undefined;
-    const next = hit ?? (feed === 1 || log.miss ? undefined : last);
-    const label = hit
-      ? returnResult(path.contacts, hit, time, position)
-      : practiceResult(feed, result, log.miss);
-    log.result(hit ? label : log.miss);
+    const team = mode === "doubles";
+    const hit = team || log.tracking ? contact : undefined;
+    const miss = team ? teamMiss(position.y) : log.miss;
+    const retain = !team && feed > 1 && !miss;
+    const next = hit ?? (retain ? last : undefined);
+    const label = hit ? returnResult(path.contacts, hit, time, position) : retain ? result : miss;
+    log.result(hit ? label : miss);
     if (currentFeed !== feed || next !== last || result !== label) {
       currentFeed = feed;
       last = next;
@@ -194,6 +200,7 @@ function setupPractice(
     mode === "match"
       ? { difficulty: "Easy", first: Math.random() < 0.5 ? "player" : "bot" }
       : undefined,
+    mode === "doubles" ? createPracticePaddle(scene, true) : undefined,
   );
 }
 
@@ -303,7 +310,7 @@ export function mountViewer(
       environment.change("Sunny");
       scene.add(createHall());
       scene.add(createTable());
-      if (mode === "machine" || mode === "rally" || mode === "serve" || mode === "match")
+      if (isPractice(mode))
         practice = setupPractice(scene, onFeed, mode, (x, z, manual) => {
           camera.rotation.set(-0.522, 0, 0, "YXZ");
           camera.position.set(x, 2.28, z - 0.33 + 1.51);

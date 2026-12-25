@@ -1,6 +1,7 @@
 import {
   SIMULATION_HZ,
   type BallMachine,
+  type DoublesDrill,
   type PlayerState,
   type RallyControls,
   type RallyHand,
@@ -13,6 +14,7 @@ interface Attempt {
   start: { machine: BallMachine; player: PlayerState; hand: RallyHand };
   inputs: { age: number; paused: boolean; input: TickInput | undefined }[];
   result: string;
+  contact?: DoublesDrill["lastHit"];
 }
 
 // Keep a rolling local sample for comparing the same real mouse movements.
@@ -81,6 +83,11 @@ export class PracticeLog {
     const side = this.horizontal < 0 ? "left of" : "right of";
     const height = this.vertical > 0 ? "above" : "below";
     return `Ball ${Math.round(distance * 100)} cm ${across ? side : height} blade centre`;
+  }
+
+  contact(hit: DoublesDrill["lastHit"]): void {
+    if (this.current && hit)
+      this.current.contact = hit;
   }
 
   result(value: string): void {

@@ -1,4 +1,11 @@
 export {
+  createDoublesDrill,
+  stepDoublesDrill,
+  feedLane,
+  type FeedPattern,
+  type DoublesDrill,
+} from "./doubles";
+export {
   opposite,
   startMatch,
   type Match,
@@ -7,14 +14,21 @@ export {
   type Difficulty,
 } from "./match";
 export type { BodySweep } from "./body-contact";
-export { missedTable, stepCourtFlight, type CourtContact, type Miss, type Surface } from "./bounce";
+export {
+  missedTable,
+  stepCourtFlight,
+  type CourtContact,
+  type Miss,
+  type Surface,
+  type TeamReceive,
+} from "./bounce";
 export { stepFreeFlight, type FlightModel } from "./flight";
 export { FOOTWORK, stepFootwork } from "./footwork";
 export type { TickInput } from "./input";
 export { localLineup, type MatchFormat } from "./lineup";
 export { createBallMachine, MACHINE_OUTLET, stepBallMachine, type BallMachine } from "./machine";
 export { createPaddle, placePaddle, stepPaddle, type PaddlePose, type PaddleState } from "./paddle";
-export type { PaddleSweep } from "./paddle-contact";
+export type { PaddleSweep, SeatId, SeatSweep } from "./paddle-contact";
 export { createBallPreview, type BallPreview } from "./preview";
 export {
   createRallyHand,

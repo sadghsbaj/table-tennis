@@ -20,9 +20,11 @@
   const match = $derived(mode === "match");
   const rally = $derived(mode === "rally" || serve || match);
   let score = $state.raw<Match>();
-  const machine = $derived(mode === "machine" || rally);
+  const doubles = $derived(mode === "doubles");
+  const machine = $derived(mode === "machine" || doubles || rally);
   const titles = {
     match: "Singles",
+    doubles: "Free Doubles",
     serve: "Serve",
     rally: "Rally",
     machine: "Ball machine",
@@ -144,7 +146,16 @@
         <span>Singles</span>
       </a>
     {/if}
-    {#if mode === "court" || mode === "machine" || serve || match || latency}
+    {#if mode === "court" || mode === "machine" || match}
+      <a class="glass" href="#doubles" aria-label="Free Doubles" title="Free Doubles">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="9" cy="8" r="4" />
+          <path d="M2 21v-2a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v2M16 4a4 4 0 0 1 0 8m2 3a5 5 0 0 1 4 5" />
+        </svg>
+        <span>Doubles</span>
+      </a>
+    {/if}
+    {#if mode === "court" || mode === "machine" || serve || match || latency || doubles}
       <a class="glass" href="#rally" aria-label="Rally" title="Rally">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 8h17l-4-4M21 16H4l4 4" />
@@ -161,7 +172,7 @@
         <span>Serve</span>
       </a>
     {/if}
-    {#if mode === "court" || rally && !match}
+    {#if mode === "court" || doubles || rally && !match}
       <a class="glass" href="#machine" aria-label="Ball machine" title="Ball machine">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 13h16v7H4zM3 8h18l-3 5H6zM7 5V4m5 1V3m5 2V4" />
@@ -259,7 +270,7 @@
         {canvas}
         {latency}
         practice={viewer.practice}
-        {rally}
+        rally={rally || doubles}
         {score}
         {cue}
         {result}
@@ -269,7 +280,17 @@
         {playerZ}
         {manual}
       />
-      {#if rally && !match}
+      {#if doubles}
+        <output class="glass" aria-label="Team return">
+          Ball {String(feed).padStart(2, "0")}
+          {#if shot}
+            <strong>{shot.seat === "home:1" ? "You" : "Partner"}</strong>
+          {/if}
+          {#if result}
+            <span>{result}</span>
+          {/if}
+        </output>
+      {:else if rally && !match}
         <output class="glass score" aria-label="Rally score">
           <small class="count">{serve ? server : "Run " + String(feed).padStart(2, "0")}</small>
           {#if serve && cue}
@@ -403,7 +424,7 @@
     }
   }
 
-  @media (max-width: 78rem) {
+  @media (max-width: 88rem) {
     .home a:not(.practice) span {
       display: none;
     }
@@ -437,6 +458,9 @@
     .machine header, .home {
       gap: .28rem;
       justify-content: center;
+    }
+    .home a.glass, .home button.glass.expand {
+      max-width: 8.6vw;
     }
     .machine a.glass, .home a.glass, button.glass.expand {
       width: 2.25rem;

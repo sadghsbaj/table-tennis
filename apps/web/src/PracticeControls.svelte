@@ -1,7 +1,9 @@
 <script lang="ts">
   import {
+    feedLane,
     FOOTWORK,
     opposite,
+    type FeedPattern,
     type Match,
     type MatchOptions,
     type ServeMode,
@@ -54,6 +56,16 @@
   let block = $state(true);
   let serveMode = $state<ServeMode>("alternate");
   let alternate = $state(false);
+  const patterns: FeedPattern[] = ["Left", "Middle", "Right", "Mix"];
+  let pattern = $state<FeedPattern>("Mix");
+
+  function selectFeed(next: FeedPattern): void {
+    if (!practice.doubles || settings || pattern === next)
+      return;
+    pattern = next;
+    practice.doubles.pattern = next;
+    restart();
+  }
   const cx = $derived(37 + 30 * playerX / FOOTWORK.halfWidth);
   const cy = $derived(6 + 18 * (playerZ - FOOTWORK.near) / (FOOTWORK.far - FOOTWORK.near));
   let controls: Controls;
@@ -140,6 +152,11 @@
   function shortcut(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey || event.repeat)
       return;
+    const choice = patterns[Number(event.key) - 1];
+    if (choice) {
+      selectFeed(choice);
+      return;
+    }
     if (event.code === "Space" && !settings && !(event.target instanceof HTMLButtonElement)) {
       event.preventDefault();
       if (rally && capture !== "active")
@@ -212,11 +229,22 @@
 {#if latency}
   <LatencyPanel {practice} {restart} playing={capture === "active"} hidden={settings} />
 {/if}
+{#if practice.doubles && capture !== "active" && !settings}
+  <div class="lanes" role="group" aria-label="Feed pattern">
+    {#each patterns as option, i (option)}
+      <button onclick={() => selectFeed(option)} aria-pressed={pattern === option}>
+        <kbd>{i + 1}</kbd>{option}
+      </button>
+    {/each}
+  </div>
+{/if}
 {#if score && !settings}
   <MatchHud {score} {started} {result} {cue} {configure} active={capture === "active"} />
 {/if}
 <footer class={{ active: capture === "active" }}>
-  {#if !rally}
+  {#if practice.doubles && capture === "active"}
+    <span class="count">{feedLane(pattern, feed)}</span>
+  {:else if !rally}
     <span class="count">Ball {String(feed).padStart(2, "0")}</span>
   {/if}
   {#if capture === "active"}
@@ -263,7 +291,9 @@
             ? score.winner ? "Rematch" : started ? "Resume match" : "Start match"
             : serve
               ? started ? "Resume practice" : "Practice serves"
-              : rally ? started ? "Resume rally" : "Play rally" : "Control paddle"}
+              : practice.doubles
+                ? started ? "Resume doubles" : "Play doubles"
+                : rally ? started ? "Resume rally" : "Play rally" : "Control paddle"}
     </button>
     {#if !rally}
       <button
@@ -406,7 +436,9 @@
       <p role="status">Mouse capture blocked. Click to retry.</p>
     {:else if rally && !started && !latency}
       <p class="guide">
-        {#if score}
+        {#if practice.doubles}
+          You start left. Blue covers the middle and right. Take the ball early or let it pass.
+        {:else if score}
           Click to toss, then swipe forward. The orange dot marks the server.
         {:else if serve}
           {serveMode === "bot"
@@ -445,6 +477,47 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     backdrop-filter: blur(18px);
+  }
+
+  .lanes {
+    position: absolute;
+    top: 8rem;
+    left: var(--edge);
+    display: flex;
+    gap: 0.18rem;
+    padding: 0.28rem;
+    border-radius: 2rem;
+    color: white;
+    background: #12263de8;
+    font-size: 0.86rem;
+    font-weight: 650;
+    backdrop-filter: blur(18px);
+  }
+
+  .lanes button {
+    gap: 0.45rem;
+    padding: 0 0.82rem;
+    background: transparent;
+  }
+
+  .lanes button:hover {
+    background: #ffffff21;
+  }
+
+  .lanes button[aria-pressed=true] {
+    color: #112d42;
+    background: #7ef1d8;
+  }
+
+  .lanes button[aria-pressed=true] kbd {
+    border-color: #112d4266;
+    color: inherit;
+  }
+
+  @media (max-width: 46rem) {
+    .lanes kbd {
+      display: none;
+    }
   }
 
   .count {

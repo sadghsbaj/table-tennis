@@ -11,8 +11,16 @@ export interface PaddleSweep {
   to: PaddlePose;
 }
 
+export type Team = "home" | "away";
+export type SeatId = `${Team}:${1 | 2}`;
+
+export interface SeatSweep extends PaddleSweep {
+  seat: SeatId;
+}
+
 export interface PaddleCollision extends Omit<Collision, "kind"> {
   kind: "paddle";
+  seat?: SeatId;
   surfaceVelocity: Vector3;
   /** Elliptical distance from the centre, 0 to 1. */
   offset: number;

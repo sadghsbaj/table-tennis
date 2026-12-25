@@ -1,6 +1,12 @@
 import { bodyCollision, type BodyCollision, type BodySweep } from "./body-contact";
 import { firstCollision, flightAt, settle, type Collision } from "./collision";
-import { paddleCollision, type PaddleCollision, type PaddleSweep } from "./paddle-contact";
+import {
+  paddleCollision,
+  type PaddleCollision,
+  type PaddleSweep,
+  type SeatSweep,
+  type Team,
+} from "./paddle-contact";
 import { cloneBall, type BallState } from "./state";
 import { cross, dot, subtract } from "./vector";
 import { BALL, SIMULATION_HZ, TABLE, type Vector3 } from "./world";
@@ -162,18 +168,60 @@ function copyInto(ball: BallState, state: BallState): void {
   Object.assign(ball.angularVelocity, state.angularVelocity);
 }
 
+// The receive window advances at each surface contact, including a bounce
+// and a return in the same tick. A swing through air never closes it.
+export interface TeamReceive {
+  team: Team;
+  phase: "waiting" | "open" | "closed";
+  paddles: readonly SeatSweep[];
+}
+
+function firstPaddle(
+  ball: BallState,
+  paddle: PaddleSweep | TeamReceive,
+  model: FlightModel,
+  elapsed: number,
+  limit: number,
+): PaddleCollision | undefined {
+  if ("from" in paddle)
+    return paddleCollision(ball, paddle, model, elapsed, limit);
+  if (paddle.phase !== "open")
+    return;
+  let first: PaddleCollision & Pick<SeatSweep, "seat"> | undefined;
+  // Always search the same interval. Cutting the second sweep short
+  // would change the collision solver's sampling and tie behaviour.
+  for (const sweep of paddle.paddles) {
+    if (!sweep.seat.startsWith(paddle.team))
+      continue;
+    const hit = paddleCollision(ball, sweep, model, elapsed, limit);
+    if (
+      hit && (!first || hit.time < first.time || hit.time === first.time && sweep.seat < first.seat)
+    )
+      first = { ...hit, seat: sweep.seat };
+  }
+  return first;
+}
+
+function advanceReceive(receive: TeamReceive, hit: Hit): void {
+  if (hit.kind === "paddle" || hit.kind === "body" || hit.kind === "side")
+    receive.phase = "closed";
+  if (hit.kind === "table" || hit.kind === "edge") {
+    const ownHalf = receive.team === "home" ? hit.point.z > 0 : hit.point.z < 0;
+    receive.phase = receive.phase === "waiting" && ownHalf ? "open" : "closed";
+  }
+}
+
 function firstHit(
   ball: BallState,
   end: BallState,
   model: FlightModel,
   elapsed: number,
-  paddle?: PaddleSweep,
+  paddle?: PaddleSweep | TeamReceive,
   body?: readonly BodySweep[],
 ): Hit | undefined {
   const remaining = TICK - elapsed;
   const court = firstCollision(ball, end, remaining, model);
-  const surface = (paddle &&
-    paddleCollision(ball, paddle, model, elapsed, court?.time ?? remaining)) ??
+  const surface = (paddle && firstPaddle(ball, paddle, model, elapsed, court?.time ?? remaining)) ??
     court;
   const player = body && bodyCollision(ball, body, model, elapsed, surface?.time ?? remaining);
   return player && (!surface || player.time < surface.time) ? player : surface;
@@ -183,7 +231,7 @@ function firstHit(
 export function stepCourtFlight(
   ball: BallState,
   model: FlightModel = "air",
-  paddle?: PaddleSweep,
+  paddle?: PaddleSweep | TeamReceive,
   body?: readonly BodySweep[],
 ): CourtContact[] {
   const contacts: CourtContact[] = [];
@@ -201,6 +249,8 @@ export function stepCourtFlight(
     }
     const outgoing = cloneBall(hit.incoming);
     rebound(outgoing, hit);
+    if (paddle && "paddles" in paddle)
+      advanceReceive(paddle, hit);
     if (hit.kind === "paddle" || hit.kind === "body") {
       paddle = undefined;
       body = undefined;
