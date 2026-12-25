@@ -242,6 +242,7 @@ export function mountViewer(
       environment?.advance(dt);
     }
     previous = timestamp;
+    environment?.reflect(renderer, camera);
     renderer.render(scene, camera);
     meter.frame(timestamp);
     frame = requestAnimationFrame(draw);

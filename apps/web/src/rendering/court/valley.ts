@@ -1,45 +1,57 @@
 import {
   BackSide,
   BoxGeometry,
-  BufferGeometry,
   Color,
-  CylinderGeometry,
   DoubleSide,
+  ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   PlaneGeometry,
+  Shape,
+  ShapeGeometry,
   SphereGeometry,
 } from "three";
 
 import { Batch } from "./batch";
+import { plantValley } from "./foliage";
 import { randomSource } from "./hall";
+import { reflectionLayer, water } from "./lake";
 
 const turn = Math.PI * 2;
-const water = -1.12;
 
 // Fold a strip around the lake. Vary both height and distance so the flanks
 // catch different amounts of light even when seen from the same window.
 function ridge(radius: number, height: number, color: number): Mesh {
-  const shape = new PlaneGeometry(1, 1, 256, 5);
+  const segments = 512;
+  const shape = new PlaneGeometry(1, 1, segments, 12);
+  const colors: number[] = [];
+  const base = new Color(color);
   const position = shape.getAttribute("position");
 
   for (let i = 0; i < position.count; i++) {
-    const a = turn * (i % 257) / 256;
-    const t = Math.floor(i / 257) / 5;
+    const a = turn * (i % (segments + 1)) / segments;
+    const t = Math.floor(i / (segments + 1)) / 12;
     const peak = 0.66 +
       0.24 * Math.cos(7 * a + radius) +
       0.13 * Math.sin(16 * a) +
-      0.05 * Math.cos(41 * a);
+      0.05 * Math.cos(41 * a) +
+      0.016 * Math.sin(91 * a) +
+      0.009 * Math.cos(179 * a);
     const r = radius *
-      (1 - 0.26 * t + 0.038 * Math.sin(23 * a + 2 * t) + 0.018 * Math.sin(55 * a + t));
-    position.setXYZ(i, r * Math.cos(a), water - 0.25 + height * (1 - t) * peak, r * Math.sin(a));
+      (1 - 0.13 * t + 0.038 * Math.sin(23 * a + 2 * t) + 0.018 * Math.sin(55 * a + t));
+    const y = height * (1 - t) * peak;
+    const crest = Math.min(1, Math.max(0, (y + 1.1 * Math.cos(a * 42) - 8.6) * 0.46));
+    const shade = base.clone().multiplyScalar(0.74 + 0.29 * t + 0.12 * Math.sin(a * 48 + t));
+    shade.lerp(new Color(0xfff9ea), crest);
+    colors.push(shade.r, shade.g, shade.b);
+    position.setXYZ(i, r * Math.cos(a), water - 0.25 + y, r * Math.sin(a));
   }
+  shape.setAttribute("color", new Float32BufferAttribute(colors, 3));
   shape.computeVertexNormals();
-  return new Mesh(shape, new MeshLambertMaterial({ color, side: DoubleSide, flatShading: true }));
+  return new Mesh(shape, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
 }
 
 function skyDome(): Mesh<SphereGeometry, MeshBasicMaterial> {
@@ -82,163 +94,61 @@ function sailboat(): Group {
   boat.renderOrder = 1;
   boat.position.set(-24, water, -4.4);
   boat.rotation.y = 1.33;
-  const hull = new Batch();
-  hull.add(0x234562, [1.72, 0.16, 0.48], [0, 0.03, 0]);
-  hull.add(0xfff9d6, [1.84, 0.065, 0.5], [0, 0.14, 0]);
-  hull.add(0x94644b, [0.032, 2.1, 0.032], [0.12, 1, 0]);
-  const sail = new BufferGeometry();
-  const positions: number[] = [];
-  const colors: number[] = [];
-  function triangle(
-    color: number,
-    ax: number,
-    ay: number,
-    bx: number,
-    by: number,
-    cx: number,
-    cy: number,
-  ): void {
-    positions.push(ax, ay, 0, bx, by, 0, cx, cy, 0);
-    const tint = new Color(color);
-    for (let i = 0; i < 3; i++)
-      colors.push(tint.r, tint.g, tint.b);
-  }
-  triangle(0xfff9ee, -0.81, 0.3, 0.08, 0.3, 0.08, 1.98);
-  triangle(0xff9a54, 0.17, 0.3, 0.79, 0.3, 0.17, 1.64);
-  triangle(0xff5421, 0.12, 2.02, -0.34, 1.98, 0.12, 1.91);
-  sail.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  sail.setAttribute("color", new Float32BufferAttribute(colors, 3));
-  boat.add(
-    hull.mesh(new BoxGeometry(), new MeshLambertMaterial()),
-    new Mesh(sail, new MeshBasicMaterial({ side: DoubleSide, vertexColors: true })),
+  const hull = new Shape();
+  hull.moveTo(-0.88, 0.16);
+  hull.quadraticCurveTo(0.05, 0.1, 1.02, 0.24);
+  hull.quadraticCurveTo(0.68, -0.09, 0.43, -0.09);
+  hull.lineTo(-0.72, -0.09);
+  const shell = new Mesh(
+    new ExtrudeGeometry(hull, { depth: 0.43, bevelEnabled: false }),
+    new MeshLambertMaterial({ color: 0x264363 }),
   );
-  return boat;
-}
-
-function lake(scene: Group): MeshLambertMaterial {
-  const surface = new MeshLambertMaterial({ color: 0x42b7c9 });
-  const lake = new Mesh(new PlaneGeometry(140, 140), surface);
-  lake.rotation.x = -Math.PI / 2;
-  lake.position.y = water;
-  const sparks = new Batch();
-  const random = randomSource(33);
-  for (let i = 0; i < 670; i++) {
-    const a = random() * turn;
-    const r = 8 + random() * 24;
-    sparks.add(
-      random() < 0.5 ? 0x9de8e0 : 0xe9fff4,
-      [0.2 + random() * 1.34, 0.008, 0.04 + random() * 0.14],
-      [r * Math.cos(a), water + 0.012, r * Math.sin(a)],
+  shell.position.z = -0.215;
+  boat.add(shell);
+  const spars = new Batch();
+  spars.add(0xfff2d5, [1.78, 0.05, 0.45], [0.02, 0.15, 0]);
+  spars.add(0x875137, [0.024, 2.1, 0.024], [0.12, 1, 0]);
+  spars.add(0x815439, [0.94, 0.025, 0.026], [-0.34, 0.28, 0]);
+  boat.add(spars.mesh(new BoxGeometry(), new MeshLambertMaterial()));
+  function cloth(shape: Shape, color: number): void {
+    boat.add(
+      new Mesh(new ShapeGeometry(shape), new MeshBasicMaterial({ side: DoubleSide, color })),
     );
   }
-  scene.add(lake, sparks.mesh(new BoxGeometry(), new MeshLambertMaterial()));
-  return surface;
-}
-
-function treeLine(scene: Group): void {
-  const random = randomSource(501);
-  const pines = new Batch();
-  const bank = new Batch();
-  for (let i = 0; i < 730; i++) {
-    const angle = turn * i / 730;
-    const r = 31 + Math.sin(angle * 12) * 0.6 + random() * 1.1;
-    const h = 0.6 + random() * 1.75 + 0.38 * Math.cos(21 * angle);
-    const x = r * Math.cos(angle);
-    const z = r * Math.sin(angle);
-    if (i % 4 === 0)
-      bank.add(0x35685e, [2.1, 0.55, 2.1], [x, water - 0.18, z]);
-    for (let n = 0; n < 3; n++) {
-      const radius = (0.55 - n * 0.085) * h;
-      pines.add(
-        n === 0 ? 0x174956 : 0x23726a,
-        [radius, 0.53 * h, radius],
-        [x, water + h * (0.225 + n * 0.22), z],
-      );
-    }
-  }
-  scene.add(bank.mesh(new SphereGeometry(1, 6, 4), new MeshLambertMaterial()));
-  scene.add(pines.mesh(new CylinderGeometry(0.01, 0.48, 1, 5, 1, true), new MeshLambertMaterial()));
-}
-
-// Nearby islands frame gaps out onto the water. Use a single shared canopy
-// geometry and a separate group of sunlit tips for a dusting of snow.
-function shoreline(scene: Group): MeshLambertMaterial {
-  const random = randomSource(512);
-  const trunks = new Batch();
-  const crowns = new Batch();
-  const tips = new Batch();
-  const rocks = new Batch();
-  function branches(x: number, z: number, height: number): void {
-    for (let i = 0; i < 60; i++) {
-      const a = i * 2.4;
-      const shrub = i > 21;
-      const d = shrub ? random() * 1.6 : random() * 1.2;
-      const cx = x + Math.sin(a) * d;
-      const cz = z + Math.cos(a) * d;
-      const y = shrub ? random() * 0.54 - 0.18 : height - 0.72 - d * 0.45 + random() * 0.6;
-      const size = (shrub ? 0.17 : 0.54) + random() * 0.34;
-      crowns.add(shrub ? 0x237957 : 0x38855b, [size, size * 0.82, size], [cx, y, cz]);
-      tips.add(
-        random() < 0.5 ? 0xc1db64 : 0x85cb61,
-        [size, size * 0.71, size],
-        [cx - 0.045, y + size * 0.31, cz],
-      );
-    }
-  }
-  for (const [x, z, height] of [
-    [-7.3, 2.2, 4.8],
-    [-9.2, 4.3, 4],
-    [-8.3, -5.7, 4.6],
-    [-6.3, -7.2, 4.6],
-    [-3.4, -8.7, 4.8],
-    [3.6, -7.6, 5.3],
-    [6.3, -8.6, 4],
-    [8, -1.2, 4.8],
-    [7, 4, 5.3],
-    [4, 7.8, 5.6],
-    [-1.4, 8.5, 4.5],
-    [-6.6, 6.6, 5],
-  ] as const) {
-    rocks.add(0x53756b, [2.36, 1.3, 2.19], [x, water - 0.12, z]);
-    trunks.add(0x71463a, [0.15, height, 0.15], [x, height / 2 - 0.65, z]);
-    for (let i = 0; i < 3; i++) {
-      const fork = new Matrix4().makeRotationY(i * turn / 3 + height);
-      fork.multiply(new Matrix4().makeRotationZ(0.65));
-      fork.setPosition(x, height - 2.42, z);
-      trunks.add(0x71463a, [0.074, 1.52, 0.074], [0, 0.74, 0], fork);
-    }
-    branches(x, z, height);
-  }
-  const leaves = new MeshLambertMaterial();
-  const frost = new MeshLambertMaterial();
-  const shape = new SphereGeometry(1, 7, 4);
-  scene.add(
-    rocks.mesh(shape, leaves),
-    trunks.mesh(new CylinderGeometry(0.56, 1, 1, 8), leaves),
-    crowns.mesh(shape, leaves),
-    tips.mesh(shape, frost),
-  );
-  return frost;
+  const main = new Shape();
+  main.moveTo(0.09, 1.97);
+  main.quadraticCurveTo(-0.59, 1.33, -0.8, 0.31);
+  main.quadraticCurveTo(-0.37, 0.38, 0.09, 0.31);
+  cloth(main, 0xfffae7);
+  const jib = new Shape();
+  jib.moveTo(0.17, 1.78);
+  jib.lineTo(0.88, 0.37);
+  jib.quadraticCurveTo(0.52, 0.32, 0.17, 0.26);
+  jib.quadraticCurveTo(0.37, 0.92, 0.17, 1.78);
+  cloth(jib, 0xff9140);
+  const flag = new Shape();
+  flag.moveTo(0.12, 2.07);
+  flag.lineTo(-0.34, 1.98);
+  flag.lineTo(0.12, 1.94);
+  cloth(flag, 0xff5221);
+  return boat;
 }
 
 export function createValley(scene: Group): (sky: number, snow: boolean) => void {
   const dome = skyDome();
   dome.renderOrder = 2;
-  const mountains = ridge(66, 16, 0x557caf);
-  const hills = ridge(44, 7.4, 0x327b83);
+  const mountains = ridge(62, 15, 0x50719d);
+  const hills = ridge(43, 6.7, 0x297072);
   scene.add(dome, mountains, hills);
   const clouds = cloudBank(scene);
   const boat = sailboat();
   scene.add(boat);
-  const surface = lake(scene);
-  treeLine(scene);
-  const frost = shoreline(scene);
+  const foliage = plantValley(scene);
+  scene.traverse((part) => part.layers.enable(reflectionLayer));
   return (sky, snow) => {
     boat.visible = !snow;
     dome.material.color.setHex(sky);
     clouds.color.setHex(sky);
-    surface.color.setHex(snow ? 0x9ebdce : 0x42b7c9);
-    frost.emissive.setHex(snow ? 0xacbfd4 : 0x000000);
-    frost.color.setHex(snow ? 0x293848 : 0xffffff);
+    foliage(sky, snow);
   };
 }

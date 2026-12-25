@@ -18,10 +18,25 @@ softness and visibility. Snow settles on the upper foliage. Choose the
 weather locally before playing or while paused. Keep the same ball flight,
 footing and audio for every preset.
 
+## Lake and shoreline
+
+Vary the height and spacing of individual firs along the far bank. Build the
+near trees from branching trunks and clusters of leaves. Reuse the same
+geometry for snow and switch the vertex colors on the upper branches.
+
+The lake reflects the shore, sailboat and sky through a second camera
+mirrored across the water. Wind breaks up the reflection and creates small
+highlights. Fade fine detail at a distance to limit shimmer behind the ball.
+Snow hides the boat and freezes the surface.
+
 ## Rendering budget
 
 - Instance repeated building parts and foliage. Draw the opaque court
   first so the floor and walls can occlude the landscape.
+- Render the landscape reflection at 640 × 384 only when the camera,
+  projection or weather changes, and after WebGL recovery. Keep the hall,
+  players and particles out of that pass. Animate the ripples in the water
+  shader using the cached reflection.
 - Reuse the directional shadow map across frames. Refresh it on a preset
   change or context restore. Keep moving contact shadows independent.
 - Draw precipitation outside the hall in one instanced pass. Advance

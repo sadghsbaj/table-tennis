@@ -12,6 +12,7 @@ import {
 } from "three";
 
 import { randomSource } from "./hall";
+import { createLake, reflectionLayer, type Lake } from "./lake";
 import { createValley } from "./valley";
 
 const skies = {
@@ -63,14 +64,14 @@ const skies = {
 
 export type Weather = keyof typeof skies;
 
-export interface Environment {
+interface WeatherEffect {
   change(weather: Weather): void;
   advance(seconds: number): void;
 }
 
 // A single draw outside the hall. Each seed falls in world space, then
 // the camera-facing quad stretches into a streak or a soft snowflake.
-function precipitation(scene: Scene): Environment {
+function precipitation(scene: Scene): WeatherEffect {
   const count = 4200;
   const seeds = new Float32Array(count * 3);
   const random = randomSource(49);
@@ -138,14 +139,21 @@ function precipitation(scene: Scene): Environment {
   };
 }
 
+export interface Environment extends WeatherEffect {
+  reflect: Lake["reflect"];
+}
+
 export function createEnvironment(scene: Scene, sun: DirectionalLight): Environment {
   const ambient = new HemisphereLight(0xffffff, 0xffdebc);
   scene.add(ambient);
+  ambient.layers.enable(reflectionLayer);
+  sun.layers.enable(reflectionLayer);
   // Depth-test the distant scenery against the opaque court first.
   const outside = new Group();
   outside.renderOrder = 1;
   scene.add(outside);
   const valley = createValley(outside);
+  const lake = createLake(scene, outside);
   const weather = precipitation(scene);
   const fog = new Fog(0xffffff, 7, 84);
   scene.fog = fog;
@@ -163,9 +171,14 @@ export function createEnvironment(scene: Scene, sun: DirectionalLight): Environm
       ambient.intensity = light.ambient;
       fog.color.setHex(light.mist);
       fog.far = light.distance;
+      lake.change(light.sky, mode === "Snow");
       valley(light.sky, mode === "Snow");
       weather.change(mode);
     },
-    advance: weather.advance,
+    reflect: lake.reflect,
+    advance(seconds) {
+      lake.advance(seconds);
+      weather.advance(seconds);
+    },
   };
 }
