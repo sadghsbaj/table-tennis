@@ -1,6 +1,9 @@
 import { BOT_TOSS, MACHINE_OUTLET, TABLE, type Training } from "@table-tennis/game";
 import { Euler, MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D } from "three";
 
+import type { Gaze } from "../court/practice";
+
+import { Expression } from "./expression";
 import { joint, Limb, rotate } from "./limb";
 import { createMotion, LEAD, READY_X, READY_Z, TRAIL, type Motion } from "./motion";
 
@@ -111,9 +114,17 @@ function bindGrip(arm: Limb, grip: Object3D): (blade: Object3D, motion: Motion) 
   };
 }
 
-export type PoseActor = (blade: Object3D, training: Training, age: number) => void;
+// Pass null when sampling collision capsules. Only the presentation pass
+// adds breathing, point gestures and gaze to the authored swing.
+export type PoseActor = (
+  blade: Object3D,
+  training: Training,
+  age: number,
+  gaze?: Gaze | null,
+) => void;
 
 export function createActor(model: Object3D, clips: AnimationClip[]): PoseActor {
+  const expression = new Expression(model);
   const sample = createMotion(model, clips);
   const arm = new Limb(model, ["upperarm_r", "lowerarm_r", "hand_r"]);
   const free = new Limb(model, ["upperarm_l", "lowerarm_l", "hand_l"]);
@@ -129,9 +140,11 @@ export function createActor(model: Object3D, clips: AnimationClip[]): PoseActor 
   // The mixer skips unchanged keys. Restore the authored rotations before
   // sampling so repeated frames and restarts never accumulate IK offsets.
   const bones = [arm, free, right, left].flatMap((leg) => [leg.top, leg.middle, leg.end]);
-  const saved = [...bones, hips, head].map((bone) => ({ bone, local: bone.quaternion.clone() }));
+  const saved = [...bones, hips, ...expression.bones].map(
+    (bone) => ({ bone, local: bone.quaternion.clone() }),
+  );
 
-  return (blade, training, age) => {
+  return (blade, training, age, gaze) => {
     for (const { bone, local } of saved)
       bone.quaternion.copy(local);
     const motion = sample(training, age);
@@ -142,6 +155,8 @@ export function createActor(model: Object3D, clips: AnimationClip[]): PoseActor 
     const first = footTarget(right, -1, motion);
     const second = footTarget(left, 1, motion);
     balance(model, hips, preserve, motion);
+    if (gaze !== null)
+      expression.apply(training, age, motion, free, gaze);
     swing(blade, motion);
     if (motion.hold) {
       toss.copy(motion.serving ? BOT_TOSS : MACHINE_OUTLET);

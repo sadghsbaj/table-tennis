@@ -44,6 +44,7 @@ export interface Training extends BallMachine {
   returns: number;
   best: number;
   outcome: Outcome | undefined;
+  decision: { at: number; winner: Side | undefined } | undefined;
   restartAt: number;
   recovery: { at: number; right: number; forward: number } | undefined;
 }
@@ -66,6 +67,7 @@ export function createTraining(mode?: ServeMode, turn = 0, match?: Match): Train
     returns: 0,
     best: 0,
     outcome: undefined,
+    decision: undefined,
     restartAt: 0,
     recovery: undefined,
   };
@@ -82,8 +84,10 @@ function pointWinner(state: Training, outcome: Outcome): Side {
 
 function finish(state: Training, outcome: Outcome): void {
   state.outcome = outcome;
-  if (state.match && outcome !== "Let")
-    state.match = awardPoint(state.match, pointWinner(state, outcome));
+  const winner = outcome === "Let" ? undefined : pointWinner(state, outcome);
+  state.decision = { at: state.age, winner };
+  if (state.match && winner)
+    state.match = awardPoint(state.match, winner);
   state.recovery = { at: state.age + 12, right: 0, forward: 0 };
   state.restartAt = state.age + Math.round((state.match ? 1.15 : 0.65) * SIMULATION_HZ);
 }

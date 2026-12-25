@@ -287,3 +287,84 @@ test("the ready pose covers the visible partner and leaves space beside the head
   expect(target(-0.055, 1.2)).toBe("torso");
   expect(target(0.24, 0.05)).toBe("foot");
 });
+
+test("head and eyes follow placement without moving a collision capsule", async () => {
+  const { scene, body, draw } = await player();
+  const state = createTraining("player");
+  state.age = 95;
+  const head = joint(scene, "Head");
+  const eye = joint(scene, "eye_l");
+  const look = (x: number): number[] => {
+    state.ball.position = { x, y: 1.04, z: -0.75 };
+    draw(state);
+    const gaze = new Vector3(0, 1, 0).applyQuaternion(eye.getWorldQuaternion(new Quaternion()));
+    return [head.getWorldDirection(new Vector3()).x, gaze.x];
+  };
+  const capsules = (): number[][] =>
+    body(state, { ...state.partner }).map(
+      ({ to }) => [to.a.x, to.a.y, to.a.z, to.b.x, to.b.y, to.b.z],
+    );
+  const left = look(-0.75);
+  const reference = capsules();
+  const right = look(0.75);
+  expect(right.every((value) => value > 0.3)).toBe(true);
+  expect(left.every((value) => value < -0.3)).toBe(true);
+  expect(capsules()).toEqual(reference);
+  expect(look(-0.75)).toEqual(left);
+});
+
+test("breathing moves the chest while the feet stay planted", async () => {
+  const { scene, draw } = await player();
+  const state = createTraining("player");
+  const chest = joint(scene, "spine_03");
+  const foot = joint(scene, "foot_l");
+  state.age = 70;
+  draw(state);
+  const before = chest.quaternion.clone();
+  const at = foot.getWorldPosition(new Vector3());
+  state.age = 217;
+  draw(state);
+  expect(before.angleTo(chest.quaternion)).toBeGreaterThan(0.02);
+  expect(at.distanceTo(foot.getWorldPosition(new Vector3()))).toBeLessThan(0.01);
+});
+
+test("the free hand rises on a win, relaxes on a loss and stays neutral on a let", async () => {
+  const { scene, draw } = await player();
+  const state = createTraining(undefined, 0, startMatch({ difficulty: "Hard", first: "player" }));
+  const wrist = joint(scene, "hand_l");
+  const head = joint(scene, "Head");
+  state.age = 300;
+  state.restartAt = 378;
+  const outcome = (winner: "player" | "bot" | undefined): { height: number; pitch: number } => {
+    state.decision = { at: 240, winner };
+    draw(state);
+    return {
+      height: wrist.getWorldPosition(new Vector3()).y,
+      pitch: head.getWorldDirection(new Vector3()).y,
+    };
+  };
+  const neutral = outcome(undefined);
+  const win = outcome("bot");
+  const loss = outcome("player");
+  expect(win.height).toBeGreaterThan(neutral.height + 0.09);
+  expect(loss.height).toBeLessThan(neutral.height - 0.05);
+  expect(loss.pitch).toBeLessThan(neutral.pitch - 0.13);
+  expect(outcome(undefined)).toEqual(neutral);
+  expect(outcome("bot")).toEqual(win);
+});
+
+test("the partner looks down at the next feed before the ball resets", async () => {
+  const { scene, draw } = await player();
+  const state = createTraining();
+  const head = joint(scene, "Head");
+  while (!state.outcome && state.age < 250)
+    stepTraining(state);
+  expect(state.outcome).toBe("Miss");
+  while (state.age < state.restartAt)
+    stepTraining(state);
+  draw(state);
+  const before = head.getWorldDirection(new Vector3());
+  stepTraining(state);
+  draw(state);
+  expect(before.angleTo(head.getWorldDirection(new Vector3()))).toBeLessThan(0.02);
+});

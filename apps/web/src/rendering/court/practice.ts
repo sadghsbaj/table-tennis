@@ -20,13 +20,14 @@ import {
   type ServeMode,
   type Training,
 } from "@table-tennis/game";
+import { Vector3 } from "three";
 
 import { createFixedStepClock } from "../../fixed-step";
 import type { Controls } from "../../input/controls";
 
 import { PracticeLog } from "./practice-log";
 import { partnerStep, Stride, type StepListener } from "./steps";
-import { recordFlight, type FlightPath } from "./trajectory";
+import { recordFlight, sampleFlight, type FlightPath } from "./trajectory";
 import type { DrawPaddle } from "./paddle";
 
 export type PracticeImpact = CourtContact | "feed";
@@ -59,8 +60,13 @@ type Draw = (
 ) => void;
 
 export type DrawPlayer = (x: number, z: number, manual: boolean, facing: number) => void;
+export interface Gaze {
+  eyes: Vector3;
+  head: Vector3;
+}
+
 export interface DrawPartner {
-  (...args: [...Parameters<DrawPaddle>, Training, number]): void;
+  (...args: [...Parameters<DrawPaddle>, Training, number, Gaze]): void;
   body?: PartnerBody;
 }
 
@@ -95,6 +101,7 @@ export function createPractice(
   let current = readyBlade();
   let previous = current;
 
+  const gaze = { eyes: new Vector3(), head: new Vector3() };
   let previousPartner = training?.partner;
   const machine = training ?? createBallMachine();
   const loadTicks = -machine.age;
@@ -222,12 +229,20 @@ export function createPractice(
     );
   }
 
+  // After game point the input and ball clocks stop. Give only the
+  // opponent time to finish the stroke and acknowledge the result.
+  let finishTicks = 0;
+  const finish = createFixedStepClock(() => finishTicks++);
+
   function display(alpha: number): void {
     displayPlayer(alpha);
     const age = machine.age - 1 + alpha;
     // Rehearsal has its own clock. Only the ball clock can move the partner.
-    if (training && previousPartner)
-      drawPartner?.(previousPartner, training.partner, alpha, training, age);
+    if (training && previousPartner) {
+      sampleFlight(track, age / SIMULATION_HZ, gaze.eyes);
+      sampleFlight(track, (age - 4) / SIMULATION_HZ, gaze.head);
+      drawPartner?.(previousPartner, training.partner, alpha, training, age, gaze);
+    }
     const ready = loadTicks > 0 && age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
     const time = (training ? age : Math.max(0, age)) / SIMULATION_HZ;
     draw(track, time, ready, machine.feed, log, training);
@@ -246,6 +261,14 @@ export function createPractice(
       input = source;
     },
     advance(timestamp) {
+      if (training?.match?.winner) {
+        if (finishTicks < 2.4 * SIMULATION_HZ) {
+          const alpha = finish.advance(timestamp);
+          const age = training.age + finishTicks + alpha;
+          drawPartner?.(training.partner, training.partner, 1, training, age, gaze);
+        }
+        return;
+      }
       if (rehearsal && match)
         return;
       if (rehearsal) {
@@ -260,6 +283,7 @@ export function createPractice(
       cancelStroke(hand);
       clock.pause();
       rehearsal?.pause();
+      finish.pause();
       input?.reset();
     },
     setPaused(value) {
@@ -278,6 +302,8 @@ export function createPractice(
       controls = options;
       alternate = vary;
       log.next();
+      finishTicks = 0;
+      finish.pause();
       stride = new Stride();
       player = practicePlayer();
       hand = createRallyHand(player);

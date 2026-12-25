@@ -464,3 +464,52 @@ test(
       expect(replay(fps)).toEqual(reference);
   },
 );
+
+test(
+  "game point finishes the opponent animation without advancing the game or the ball",
+  () => {
+    let gameAge = 0;
+    let animationAge = 0;
+    let draws = 0;
+    let ended = false;
+    const practice = createPractice(
+      () => draws++,
+      undefined,
+      undefined,
+      { block: true },
+      (_from, _to, _alpha, training, age) => {
+        gameAge = training.age;
+        animationAge = age;
+        ended = !!training.match?.winner;
+      },
+      undefined,
+      { difficulty: "Hard", first: "player" },
+    );
+    practice.setInput({
+      step: () => ({
+        movement: { right: 1, forward: 0 },
+        paddle: { right: 0, forward: 0 },
+        primary: { pressed: true, held: false, released: true },
+      }),
+      skipTo: () => {},
+      reset: () => {},
+    });
+    let now = 0;
+    while (!ended && now < 45000) {
+      practice.advance(now);
+      now += 50;
+    }
+    expect(ended).toBe(true);
+    const last = gameAge;
+    const count = draws;
+    practice.setPaused(true);
+    for (let i = 0; i <= 16; i++)
+      practice.advance(now + i * 50);
+    expect(animationAge).toBeCloseTo(last + 0.8 * SIMULATION_HZ);
+    expect(gameAge).toBe(last);
+    expect(draws).toBe(count);
+    practice.restart();
+    expect(ended).toBe(false);
+    expect(gameAge).toBe(0);
+  },
+);

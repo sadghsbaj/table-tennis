@@ -119,11 +119,14 @@ test(
     }
     serve(1250);
     expect(state.outcome).toBe("Let");
+    expect(state.decision).toEqual({ at: state.age, winner: undefined });
     expect(state.match).toBe(score);
     for (let i = 0; i < 150 && state.feed === 1; i++)
       stepTraining(state);
     expect(state.service?.server).toBe("player");
+    expect(state.decision).toBeUndefined();
     serve(0);
+    expect(state.decision).toEqual({ at: state.age, winner: "bot" });
     expect(state.match?.bot).toBe(11);
     expect(state.match?.winner).toBe("bot");
     for (let i = 0; i < 240; i++)
@@ -144,6 +147,7 @@ test("a player winner closes the game at 11–9 and stops the next feed", () => 
   for (let i = 0; i < 240; i++)
     stepTraining(state);
   expect(state.match.winner).toBe("player");
+  expect(state.decision).toEqual({ at: state.age, winner: "player" });
   expect(state.match.player).toBe(11);
   expect(state.feed).toBe(1);
 });

@@ -77,6 +77,7 @@ expr = """
 const raf = requestAnimationFrame.bind(window);
 const court = document.querySelector("canvas");
 let frame, time = performance.now() + 500;
+window.finishTime = 0;
 window.requestAnimationFrame = fn => raf(now => {
   if (frame !== now && document.querySelector("footer.active")) {
     frame = now;
@@ -86,6 +87,10 @@ window.requestAnimationFrame = fn => raf(now => {
         court.dispatchEvent(new MouseEvent(type,{button:0}));
     }
     time += 96;
+  } else if (frame !== now && window.finishTime < 900 && document.querySelector("section h2")) {
+    frame = now;
+    window.finishTime += 75;
+    time += 75;
   }
   fn(time);
 });
@@ -104,6 +109,11 @@ action = "expect"
 assert = "text"
 selector = "section b"
 text = "0 – 11"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.finishTime === 900"
 
 [[steps]]
 action = "screenshot"

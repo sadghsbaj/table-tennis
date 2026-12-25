@@ -1,4 +1,4 @@
-import { BLADE, type PartnerBody, type Training } from "@table-tennis/game";
+import { BLADE, type PartnerBody } from "@table-tennis/game";
 import { Group, SkinnedMesh, type Object3D } from "three";
 
 import { contactShadow } from "../court/contact-shadow";
@@ -31,8 +31,8 @@ async function loadPartner(parent: Group): Promise<
   const floor = softShadow(1.35, 0.74);
   floor.material.opacity = 0.48;
   parent.add(scene, floor);
-  const pose = (blade: Object3D, training: Training, age: number) => {
-    act(blade, training, age);
+  const pose: PoseActor = (blade, training, age, gaze) => {
+    act(blade, training, age, gaze);
     floor.position.set(scene.position.x, 0.001, scene.position.z);
   };
   return { pose, body: createBody(scene, act) };
@@ -47,10 +47,10 @@ export function createPartner(scene: Object3D): DrawPartner {
   let pose: PoseActor | undefined;
   let last: Parameters<DrawPartner> | undefined;
   const draw: DrawPartner = (...frame) => {
-    const [from, to, alpha, training, age] = frame;
+    const [from, to, alpha, training, age, gaze] = frame;
     poseBlade(blade, from, to, alpha);
     if (pose)
-      pose(blade, training, age);
+      pose(blade, training, age, gaze);
     else
       last = frame;
     shadow(blade.position);

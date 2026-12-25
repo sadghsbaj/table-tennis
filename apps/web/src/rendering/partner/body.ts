@@ -68,7 +68,7 @@ export function createBody(model: Object3D, animate: PoseActor): PartnerBody {
   function sample(training: Training, pose: PaddlePose, age: number, end: "from" | "to"): void {
     blade.position.copy(pose.position);
     blade.rotation.set(pose.pitch, pose.yaw, pose.roll);
-    animate(blade, training, age);
+    animate(blade, training, age, null);
     model.updateMatrixWorld(true);
     for (const part of parts) {
       part[end].a.copy(part.a.offset).applyMatrix4(part.a.bone.matrixWorld);
