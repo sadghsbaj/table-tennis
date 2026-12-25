@@ -113,6 +113,15 @@ swing and determines pressure. Waiting longer for a lane to clear gives
 no further credit. The [pressure replay](../../packages/game/src/team-rally.test.ts)
 checks a recovered block and a miss under heavier fatigue on the same drive.
 
+### 7.2.6 Doubles return selection
+
+If an attack needs more than 8 m/s of paddle speed or an infeasible face
+angle, try the same lane with 60% of the extra drive, then a central block.
+Both teams use the same order. Read the ball once so the alternatives share
+the contact deadline, fatigue and aiming errors. The paddle must still
+intersect the ball and clear the net on the return. The [stroke replays](../../packages/game/src/bot.test.ts)
+check placement after both alternatives. Singles keep their original shot.
+
 ## Multiplayer handoff
 
 The local simulation owns the ball, scoring and service. Later the Pi runs

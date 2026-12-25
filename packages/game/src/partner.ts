@@ -149,26 +149,16 @@ export function planCounter(
   return counterFor(target, start, age, returns, run, -live.velocity.z, bot);
 }
 
-// All bots plan in the far player's frame. Aim in table coordinates and
-// express the swing relative to this actor's stance for the animation.
-export function counterFor(
-  target: Intercept,
-  start: PaddlePose,
-  age: number,
+// Solve a single swing against the actual incoming spin. Apply the rushed
+// punch before checking the speed limit, including on a defensive block.
+function solveCounter(
+  ball: BallState,
   returns: number,
-  run: number,
-  incoming: number,
-  bot?: Bot,
-  doubles?: { origin: number; lane: number; observedTicks: number },
-): Counter | undefined {
-  const { ball, ticks } = target;
+  lane: number,
+  drive: number,
+  punch: number,
+): ReturnType<typeof planCentreHit> {
   const { x, y, z } = ball.position;
-  const relative = doubles ? { ...ball.position, x: x - doubles.origin } : ball.position;
-  const response = bot &&
-    readShot(bot, relative, incoming, age, ticks, run, returns, doubles?.observedTicks);
-  const aim = response?.lane ?? placement(returns, run, x);
-  const lane = doubles ? doubles.lane + aim * 0.34 : aim;
-  const drive = response?.drive ?? 0;
   const pace = returns < OPENING.length ? 0 : Math.min(0.16, Math.abs(lane) - 0.13);
   // Close the face on a drive and add topspin to keep the faster ball on the table.
   const forward = ((0.82 - z) * 2.35 + pace) * (1 + drive);
@@ -183,16 +173,59 @@ export function counterFor(
   );
   if (!hit || hit.normal.z < 0.65)
     return;
+  hit.speed.z += 0.5 * punch;
+  if (dot(hit.speed, hit.speed) <= 8 ** 2)
+    return hit;
+}
+
+// Keep the intended placement if possible. In doubles a failed attack
+// can become a controlled drive or, as a last resort, a central block.
+// All attempts share one read of the ball and one fatigue update.
+function chooseCounter(
+  ball: BallState,
+  returns: number,
+  lane: number,
+  drive: number,
+  punch: number,
+  doubles: boolean,
+): ReturnType<typeof planCentreHit> {
+  const attack = solveCounter(ball, returns, lane, drive, punch);
+  if (attack || !doubles)
+    return attack;
+  const controlled = drive > 0 ? solveCounter(ball, returns, lane, drive * 0.6, punch) : undefined;
+  return controlled ?? solveCounter(ball, returns, 0, 0, punch);
+}
+
+// All bots plan in the far player's frame. Aim in table coordinates and
+// express the swing relative to this actor's stance for the animation.
+export function counterFor(
+  target: Intercept,
+  start: PaddlePose,
+  age: number,
+  returns: number,
+  run: number,
+  incoming: number,
+  bot?: Bot,
+  doubles?: { origin: number; lane: number; observedTicks: number },
+): Counter | undefined {
+  const { ball, ticks } = target;
+  const { x } = ball.position;
+  const relative = doubles ? { ...ball.position, x: x - doubles.origin } : ball.position;
+  const response = bot &&
+    readShot(bot, relative, incoming, age, ticks, run, returns, doubles?.observedTicks);
+  const aim = response?.lane ?? placement(returns, run, x);
+  const lane = doubles ? doubles.lane + aim * 0.34 : aim;
+  const drive = response?.drive ?? 0;
+  const punch = response?.punch ?? 0;
+  const hit = chooseCounter(ball, returns, lane, drive, punch, !!doubles);
+  if (!hit)
+    return;
   const contact = contactPose(relative, hit.normal);
   if (response) {
-    // Open the face and carry more speed through a rushed punch. Let the
-    // real paddle sweep decide whether it lands, clips the rim or misses.
+    // A simpler shot still inherits the original timing and contact errors.
     contact.pitch -= 0.13 * response.punch;
-    hit.speed.z += 0.5 * response.punch;
     contact.position.x -= response.drift;
   }
-  if (dot(hit.speed, hit.speed) > 8 ** 2)
-    return;
   const delay = response?.delay ?? 0;
   const reaction = Math.max(0, (response?.reaction ?? 0) * SIMULATION_HZ - 10);
   const duration = bot

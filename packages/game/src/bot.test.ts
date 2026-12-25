@@ -2,24 +2,30 @@ import { expect, test } from "vitest";
 
 import { createBot, readShot } from "./bot";
 import { stepCourtFlight, type CourtContact } from "./bounce";
-import { partnerPose, planCounter, READY, type Counter } from "./partner";
+import { counterFor, intercept, partnerPose, planCounter, READY, type Counter } from "./partner";
 import { SIMULATION_HZ, TABLE } from "./world";
 import type { Difficulty } from "./match";
 import type { BallState } from "./state";
 
 type Result = "in" | "miss" | "net" | "short" | "long" | "wide";
 
-function replay(ball: BallState, plan: Counter, age: number): Result {
+function replayContacts(ball: BallState, plan: Counter, age: number, origin = 0): CourtContact[] {
   const hits: CourtContact[] = [];
-  let from = READY;
+  let from = { ...READY, position: { ...READY.position, x: READY.position.x + origin } };
   for (let tick = age + 1; tick < age + 180; tick++) {
     const to = partnerPose(plan, tick);
+    to.position.x += origin;
     const sweep = hits.length === 1 ? { from, to } : undefined;
     hits.push(...stepCourtFlight(ball, "air", sweep));
     if (ball.position.y < 0.7 || hits.length >= 5)
       break;
     from = to;
   }
+  return hits;
+}
+
+function replay(ball: BallState, plan: Counter, age: number): Result {
+  const hits = replayContacts(ball, plan, age);
   if (hits.at(1)?.kind !== "paddle")
     return "miss";
   const returnPath = hits.slice(2);
@@ -117,3 +123,65 @@ test(
     expect(a.drift).toBeLessThan(b.drift);
   },
 );
+
+// Both feeds invite a drive above the 8 m/s paddle limit. Replay the
+// actual sweep so a plan alone cannot pass as a successful defence.
+function defend(ball: BallState, origin: number): number {
+  const bot = createBot("Hard");
+  const target = intercept(ball, bot?.floor ?? 0);
+  if (!bot || !target)
+    throw new Error("Missing doubles intercept");
+  const age = 481;
+  const incoming = -ball.velocity.z;
+  const expected = { ...bot };
+  const relative = { ...target.ball.position, x: target.ball.position.x - origin };
+  readShot(expected, relative, incoming, age, target.ticks, 10, 4);
+  const plan = counterFor(
+    target,
+    READY,
+    age,
+    4,
+    10,
+    incoming,
+    bot,
+    {
+      origin,
+      lane: -0.56,
+      observedTicks: 0,
+    },
+  );
+  expect(bot).toEqual(expected);
+  if (!plan)
+    throw new Error("Missing doubles return");
+  expect(Math.hypot(plan.speed.x, plan.speed.y, plan.speed.z)).toBeLessThanOrEqual(8);
+  const [bounce, strike, landing] = replayContacts(ball, plan, age, origin);
+  expect(bounce.kind).toBe("table");
+  expect(strike.kind).toBe("paddle");
+  expect(landing.kind).toBe("table");
+  expect(landing.point.z).toBeGreaterThan(0);
+  return landing.point.x;
+}
+
+test("a doubles bot takes pace off a drive and keeps its chosen lane", () => {
+  const x = defend(
+    {
+      position: { x: 0.416, y: 0.983, z: 1.401 },
+      velocity: { x: -1.27, y: 2.26, z: -5.62 },
+      angularVelocity: { x: -170, y: 0, z: 51 },
+    },
+    -0.38,
+  );
+  expect(x).toBeLessThan(-0.4);
+});
+
+test("a wide doubles receive can still be blocked when both drives are too fast", () => {
+  const x = defend(
+    {
+      position: { x: 0.04, y: 1.04, z: 1.45 },
+      velocity: { x: 1.7, y: 2.38, z: -5.55 },
+      angularVelocity: { x: -180, y: 22, z: 21 },
+    },
+    0.38,
+  );
+  expect(Math.abs(x)).toBeLessThan(0.3);
+});
