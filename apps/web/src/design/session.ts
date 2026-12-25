@@ -16,6 +16,7 @@ export interface Preferences {
   muted: boolean;
   sensitivity: number;
   automatic: boolean;
+  showFps: boolean;
 }
 
 const storageKey = "table-tennis.preferences";
@@ -24,6 +25,7 @@ export const defaults: Readonly<Preferences> = {
   muted: false,
   sensitivity: 1,
   automatic: true,
+  showFps: false,
 };
 
 export function readPreferences(): Preferences {
@@ -40,7 +42,7 @@ export function readPreferences(): Preferences {
       typeof muted === "boolean" &&
       typeof automatic === "boolean"
     )
-      return { volume, muted, sensitivity, automatic };
+      return { volume, muted, sensitivity, automatic, showFps: saved.showFps === true };
   } catch {
     // A private window may block storage.
   }

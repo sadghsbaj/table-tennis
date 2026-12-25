@@ -27,7 +27,7 @@ selector = "section[aria-label=Settings]"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "!document.querySelector('.reset')"
+expr = "!document.querySelector('.reset, .fps') && !!document.querySelector('.audio [role=switch]')"
 
 [[steps]]
 action = "press"
@@ -90,6 +90,19 @@ key = "Tab"
 
 [[steps]]
 action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('.tools .fps b')?.textContent) > 0 && !!document.querySelector('.audio .toggle[aria-checked=false]')"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "press"
 key = "End"
 
 [[steps]]
@@ -116,7 +129,7 @@ selector = ".reset"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "!document.querySelector('.reset') && document.querySelectorAll('.toggle[aria-checked=true]').length === 2 && document.querySelector('[aria-label=\"Volume\"]').value === '65' && document.activeElement.value === '1'"
+expr = "!document.querySelector('.reset, .fps') && document.querySelectorAll('.toggle[aria-checked=true]').length === 2 && document.querySelector('[aria-label=\"Volume\"]').value === '65' && document.activeElement.value === '1'"
 
 [[steps]]
 action = "press"

@@ -5,9 +5,10 @@
 
   import { mountBackdrop } from "./still-life";
 
-  let { weather, active, unavailable }: {
+  let { weather, active, still, unavailable }: {
     weather: Weather;
     active: boolean;
+    still: boolean;
     unavailable: () => void;
   } = $props();
   let canvas: HTMLCanvasElement;
@@ -19,7 +20,7 @@
     return () => scene?.dispose();
   });
   $effect(() => scene?.change(weather));
-  $effect(() => scene?.setActive(active));
+  $effect(() => scene?.setMode(active, still));
 </script>
 
 <div class={["landscape", { bright: weather === "Sunny" }]} aria-hidden="true">

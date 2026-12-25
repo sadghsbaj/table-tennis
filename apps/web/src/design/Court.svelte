@@ -5,13 +5,27 @@
   import { ContactSounds } from "../audio/contacts";
   import { bindControls, type Controls } from "../input/controls";
   import { mountViewer, type SceneViewer } from "../rendering/viewer";
+  import type { FrameMeter } from "../frame-rate";
 
   import { type Preferences, type Session } from "./session";
 
-  let { session, paused, settings, onready, onpause, onscore, onmanual, unavailable }: {
+  let {
+    session,
+    paused,
+    result,
+    settings,
+    meter,
+    onready,
+    onpause,
+    onscore,
+    onmanual,
+    unavailable,
+  }: {
     session: Session;
     paused: boolean;
+    result: boolean;
     settings: Preferences;
+    meter?: FrameMeter;
     onready: () => void;
     onpause: (denied: boolean) => void;
     onscore: (score: Match | undefined) => void;
@@ -50,13 +64,17 @@
     viewer = mountViewer(
       canvas,
       {
-        frame() {
+        frame(timestamp) {
+          if (!paused)
+            meter?.frame(timestamp);
           if (firstFrame) {
             firstFrame = false;
             onready();
           }
         },
-        reset() {},
+        reset() {
+          meter?.reset();
+        },
       },
       session.view,
       (_, _hit, _result, training) => {
@@ -114,6 +132,8 @@
     const next = session;
     untrack(() => configure(next));
   });
+  // Keep the partner's point reaction running on the result screen.
+  $effect(() => viewer?.setStill(paused && !result));
   $effect(() => sounds.setVolume(volume));
   $effect(() => viewer?.practice?.setAutomatic(settings.automatic));
   $effect(() => {

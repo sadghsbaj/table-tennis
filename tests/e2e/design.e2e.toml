@@ -123,12 +123,12 @@ key = "Space"
 
 [[steps]]
 action = "click"
-selector = "section[aria-label='Settings'] .toggle:first-of-type"
+selector = "section[aria-label='Settings'] .panel > .toggle:first-of-type"
 
 [[steps]]
 action = "expect"
 assert = "visible"
-selector = "section[aria-label='Settings'] .toggle[aria-checked='false']"
+selector = "section[aria-label='Settings'] .panel > .toggle:first-of-type[aria-checked='false']"
 
 [[steps]]
 action = "wait"

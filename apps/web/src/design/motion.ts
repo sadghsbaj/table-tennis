@@ -12,16 +12,20 @@ export type Direction = -1 | 0 | 1;
 export function arrive(_node: Element, direction: Direction): TransitionConfig {
   if (reducedMotion())
     return { duration: 0 };
+  // Keep the overlap in a single animation, so no main-thread timer
+  // has to start the incoming panel midway through the handoff.
+  const lead = direction ? .17 : 0;
   return {
-    duration: direction ? 390 : 300,
-    delay: direction ? 95 : 0,
-    easing: cubicOut,
+    duration: direction ? 455 : 300,
+    easing: (t) => cubicOut(Math.max(0, t - lead) / (1 - lead)),
     css(t, u) {
       const x = direction * 54 * u;
       const y = direction ? 0 : 16 * u;
-      const blur = direction ? 5 * u * u : 0;
-      return `opacity: ${t}; filter: blur(${blur}px); transform: translate3d(${x}px,${y}px,0) scale(${1 -
-        .025 * u})`;
+      const blur = direction ? 5 * Math.max(0, 1 - 1.3 * t) ** 2 : 0;
+      const transform = `translate3d(${x}px,${y}px,0) scale(${1 - .025 * u})`;
+      return `opacity: ${t}; filter: ${blur
+        ? "blur(" + blur + "px)"
+        : "none"}; transform: ${transform}`;
     },
   };
 }

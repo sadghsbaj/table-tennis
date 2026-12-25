@@ -81,7 +81,7 @@ function equipment(): Group {
 // A separate camera and still life keep the menu out of the game renderer.
 interface BackdropScene {
   change(weather: Weather): void;
-  setActive(active: boolean): void;
+  setMode(active: boolean, still: boolean): void;
   dispose(): void;
 }
 
@@ -109,12 +109,13 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
   const observer = new ResizeObserver(resize);
   let frame = 0;
   let active = true;
+  let still = false;
   let previous = 0;
   let orbit = 0;
   let aim = 0;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   function pointer(event: PointerEvent): void {
-    if (!active)
+    if (!active || still)
       return;
     aim = (event.clientX / window.innerWidth - 0.5) * 0.048;
   }
@@ -128,10 +129,11 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
     camera.rotation.set(-0.174, angle, 0, "YXZ");
   }
   function draw(time: number): void {
-    frame = requestAnimationFrame(draw);
+    if (!still)
+      frame = requestAnimationFrame(draw);
     // Follow the pointer at display cadence, ease off once the camera settles.
     const moving = !reduced.matches && Math.abs(aim - orbit) > 0.0001;
-    if (!moving && time - previous < 30)
+    if (!moving && !still && time - previous < 30)
       return;
     const elapsed = Math.min(0.1, (time - previous) / 1000);
     orbit = reduced.matches ? 0 : MathUtils.damp(orbit, aim, 5, elapsed);
@@ -165,11 +167,18 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
   canvas.addEventListener("webglcontextrestored", resize);
   canvas.addEventListener("webglcontextlost", resize);
   return {
-    setActive(next) {
-      if (active === next)
+    setMode(next, hold) {
+      if (active === next && still === hold)
         return;
+      const resume = active && still && !hold;
       active = next;
-      resize();
+      still = hold;
+      cancelAnimationFrame(frame);
+      if (resume && !document.hidden && !context.isContextLost()) {
+        previous = performance.now();
+        frame = requestAnimationFrame(draw);
+      } else if (active && !still)
+        resize();
     },
     change(weather: Weather) {
       environment.change(weather);

@@ -14,7 +14,9 @@ Doubles, multiplayer and invitations are unavailable.
 - Choose weather in match or training setup. The default is **Random**.
   In singles, a dot beside the score marks the server.
 - The [menus](specs/plans/014-menu-preview.md) remember sensitivity,
-  automatic flipping, sound and volume in this browser.
+  automatic flipping, sound, volume and the optional **Show FPS** setting in
+  this browser. The top-right counter shows rendered frames during play and
+  browser frame cadence in menus.
 
 ## Development lab
 

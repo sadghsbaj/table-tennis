@@ -39,6 +39,7 @@ export interface SceneViewer {
   focus(): void;
   overhead(): void;
   reset(): void;
+  setStill(still: boolean): void;
   suspend(): void;
   dispose(): void;
 }
@@ -224,6 +225,7 @@ export function mountViewer(
   let focused = false;
   let frame: number | undefined;
   let disposed = false;
+  let still = false;
   const observer = new ResizeObserver(resize);
 
   function pause(): void {
@@ -242,11 +244,13 @@ export function mountViewer(
       flight?.advance(dt);
       environment?.advance(dt);
     }
-    previous = timestamp;
+    previous = still ? undefined : timestamp;
     environment?.reflect(renderer, camera);
     renderer.render(scene, camera);
     meter.frame(timestamp);
-    frame = requestAnimationFrame(draw);
+    // A paused court keeps the last frame. Resizes and context restores
+    // can still schedule a single repaint while the controls are released.
+    frame = still ? undefined : requestAnimationFrame(draw);
   }
 
   function resize(): void {
@@ -262,7 +266,8 @@ export function mountViewer(
     const tangent = framing(camera, width, height, mode);
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent));
     camera.updateProjectionMatrix();
-    renderer.setSize(size.width, size.height, false);
+    if (canvas.width !== size.width || canvas.height !== size.height)
+      renderer.setSize(size.width, size.height, false);
     if (frame === undefined)
       frame = requestAnimationFrame(draw);
   }
@@ -351,6 +356,14 @@ export function mountViewer(
       reset() {
         focused = false;
         orbit?.reset();
+      },
+      setStill(value) {
+        if (still === value)
+          return;
+        still = value;
+        previous = undefined;
+        if (!still && frame === undefined)
+          resize();
       },
       suspend: pause,
       dispose,

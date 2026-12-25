@@ -486,6 +486,20 @@
   font-size: 1.09em;
 }
 
+.design .audio {
+  display: grid;
+  gap: var(--gap);
+  padding-top: var(--gap);
+  border-top: 1px solid #e8f4ff24;
+}
+
+.design .audio .toggle span {
+  display: flex;
+  gap: .55em;
+  align-items: center;
+  font-weight: 600;
+}
+
 .design button.toggle {
   justify-content: space-between;
   min-height: 2.15em;
@@ -581,6 +595,36 @@
 
 .design .profile:disabled svg, .design .segments button:disabled {
   opacity: .7;
+}
+
+.design .fps {
+  display: flex;
+  gap: .42em;
+  justify-content: center;
+  align-items: baseline;
+  min-width: 6.1em;
+  padding: .68em 1em;
+  border-radius: 1.65em;
+  corner-shape: squircle;
+  color: #d7e5f3;
+  font-size: .79em;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.design .fps b {
+  color: white;
+  font-size: 1.4em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.design > .fps {
+  position: absolute;
+  top: var(--vertical);
+  right: var(--pad);
+  z-index: 2;
 }
 
 .design .score {

@@ -16,10 +16,12 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import UserRoundPlus from "@lucide/svelte/icons/user-round-plus";
   import UsersRound from "@lucide/svelte/icons/users-round";
+  import Volume2 from "@lucide/svelte/icons/volume-2";
   import { opposite, type Difficulty, type Match, type Side } from "@table-tennis/game";
   import { tick } from "svelte";
   import { fade, fly } from "svelte/transition";
 
+  import { createFrameMeter } from "../frame-rate";
   import type { Weather } from "../rendering/court/weather";
 
   import avatar from "./avatar.svg";
@@ -67,9 +69,28 @@
     settings.sensitivity !== defaults.sensitivity ||
       settings.automatic !== defaults.automatic ||
       settings.volume !== defaults.volume ||
-      settings.muted !== defaults.muted,
+      settings.muted !== defaults.muted ||
+      settings.showFps !== defaults.showFps,
   );
   $effect(() => savePreferences(settings));
+
+  let fps = $state<number | null>(null);
+  const meter = createFrameMeter((value) => fps = value);
+  const playing = $derived(page === "Playing");
+
+  // In menus the 3D background may be still. Sample the UI cadence there,
+  // and count actual court renders during play using the existing frame loop.
+  $effect(() => {
+    meter.reset();
+    if (!settings.showFps || playing)
+      return;
+    let frame = requestAnimationFrame(sample);
+    function sample(time: number): void {
+      meter.frame(time);
+      frame = requestAnimationFrame(sample);
+    }
+    return () => cancelAnimationFrame(frame);
+  });
 
   let difficulty = $state<Difficulty>("Medium");
   let first = $state<Side>(Math.random() < 0.5 ? "player" : "bot");
@@ -273,7 +294,13 @@
   <title>Table Tennis</title>
 </svelte:head>
 <svelte:window onkeydown={keys} onblur={() => pause()} />
-<svelte:document onfullscreenchange={fullscreenChanged} />
+<svelte:document onfullscreenchange={fullscreenChanged} onvisibilitychange={meter.reset} />
+
+{#snippet counter()}
+  {#if settings.showFps}
+    <div class="fps glass" aria-live="off"><b>{fps ?? "–"}</b> FPS</div>
+  {/if}
+{/snippet}
 
 {#snippet fullButton()}
   <button
@@ -293,7 +320,9 @@
           bind:this={court}
           {session}
           {settings}
+          meter={settings.showFps ? meter : undefined}
           paused={page !== "Playing"}
+          result={page === "Result"}
           onready={() => entering = false}
           onpause={pause}
           onscore={updateScore}
@@ -307,10 +336,16 @@
     </div>
   {/if}
   <div class={["scenery", { covered: !!session && !entering }]}>
-    <Backdrop active={!session} weather={sky} unavailable={() => playable = false} />
+    <Backdrop
+      active={!session}
+      still={page === "Settings"}
+      weather={sky}
+      unavailable={() => playable = false}
+    />
   </div>
 
-  {#if page === "Playing"}
+  {#if playing}
+    {@render counter()}
     {#if score}
       <output class="score glass" aria-label="Match score">
         <span class={{ serving: score.server === "player" }}>You</span>
@@ -341,6 +376,7 @@
           </button>
         {/if}
         <div class="tools">
+          {@render counter()}
           {#if page !== "Settings" && page !== "Paused" && page !== "Result"}
             <button class="glass square" aria-label="Settings" onclick={() => show("Settings")}>
               <Settings />
@@ -411,23 +447,33 @@
                 <button
                   class="toggle"
                   role="switch"
-                  aria-checked={!settings.muted && settings.volume > 0}
-                  onclick={mute}
+                  aria-checked={settings.showFps}
+                  onclick={() => settings.showFps = !settings.showFps}
                 >
-                  <span>Sound</span><i></i>
+                  <span>Show FPS</span><i></i>
                 </button>
-                <label class="setting">
-                  <strong>Volume <output>{settings.volume}%</output></strong>
-                  <input
-                    aria-label="Volume"
-                    type="range"
-                    min="0"
-                    max="100"
-                    bind:value={settings.volume}
-                    oninput={() => settings.muted = false}
-                    style:--fill={settings.volume + "%"}
-                  />
-                </label>
+                <div class="audio" role="group" aria-label="Audio">
+                  <button
+                    class="toggle"
+                    role="switch"
+                    aria-checked={!settings.muted && settings.volume > 0}
+                    onclick={mute}
+                  >
+                    <span><Volume2 size={20} />Sound</span><i></i>
+                  </button>
+                  <label class="setting">
+                    <strong>Volume <output>{settings.volume}%</output></strong>
+                    <input
+                      aria-label="Volume"
+                      type="range"
+                      min="0"
+                      max="100"
+                      bind:value={settings.volume}
+                      oninput={() => settings.muted = false}
+                      style:--fill={settings.volume + "%"}
+                    />
+                  </label>
+                </div>
               {:else}
                 {#if page === "Training"}
                   <Segments

@@ -1,0 +1,175 @@
+name = "Remember the FPS overlay and only redraw a paused court when necessary"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('.fps')"
+
+[[steps]]
+action = "click"
+selector = "header [aria-label=Settings]"
+
+[[steps]]
+action = "click"
+selector = ".panel > .toggle:last-of-type"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('.fps b')?.textContent) > 0"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-fpssettings.png"
+
+[[steps]]
+action = "reload"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('.fps b')?.textContent) > 0"
+
+[[steps]]
+action = "click"
+selector = "nav button:first-child"
+
+[[steps]]
+action = "click"
+selector = "[aria-label=You]"
+
+[[steps]]
+action = "click"
+selector = ".panel .primary"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('.design > .fps b')?.textContent) > 0"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-ingamefps.png"
+
+[[steps]]
+action = "eval"
+expr = """
+const gl = document.querySelector(".court canvas").getContext("webgl2");
+const clear = gl.clear.bind(gl);
+window.draws = 0;
+gl.clear = mask => { window.draws++; clear(mask); };
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.draws > 1"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "section[aria-label='Paused']"
+
+[[steps]]
+action = "click"
+selector = "nav[aria-label='Pause'] button:nth-child(2)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('.fps b')?.textContent) > 0"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "game-pausefps.png"
+
+[[steps]]
+action = "eval"
+expr = "window.frozen = window.draws; true"
+
+[[steps]]
+action = "wait"
+ms = 200
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.draws === window.frozen"
+
+[[steps]]
+action = "viewport"
+width = 1366
+height = 768
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.draws > window.frozen"
+
+[[steps]]
+action = "click"
+selector = ".reset"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('.fps')"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.draws > window.frozen + 5 && !document.querySelector('.fps')"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"
