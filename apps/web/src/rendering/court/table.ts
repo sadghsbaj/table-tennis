@@ -3,6 +3,7 @@ import {
   BoxGeometry,
   DoubleSide,
   Group,
+  InstancedMesh,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
@@ -156,7 +157,7 @@ function net(): Group {
   return assembly;
 }
 
-export function createTable(): Group {
+export function createTableParts(): Group {
   const table = new Group();
   addTop(table);
   table.add(apron(), net());
@@ -166,6 +167,39 @@ export function createTable(): Group {
     copy.position.z = side * 0.97;
     copy.rotation.y = side < 0 ? Math.PI : 0;
     table.add(copy);
+  }
+  return table;
+}
+
+// The four legs and two net posts are clones. Submit each shared piece once
+// and keep the original transforms, materials and shadow flags. The moving
+// net and tape each have unique geometry, so they remain ordinary meshes.
+export function createTable(): Group {
+  const table = createTableParts();
+  table.updateMatrixWorld();
+  const copies = new Map<Mesh["geometry"], Mesh[]>();
+  table.traverse((part) => {
+    if (!(part instanceof Mesh))
+      return;
+    const siblings = copies.get(part.geometry);
+    if (siblings)
+      siblings.push(part);
+    else
+      copies.set(part.geometry, [part]);
+  });
+  for (const parts of copies.values()) {
+    const source = parts[0];
+    if (!source || parts.length < 2 || parts.some((part) => part.material !== source.material))
+      continue;
+    const mesh = new InstancedMesh(source.geometry, source.material, parts.length);
+    mesh.name = source.name;
+    mesh.castShadow = source.castShadow;
+    mesh.receiveShadow = source.receiveShadow;
+    parts.forEach((part, i) => {
+      mesh.setMatrixAt(i, part.matrixWorld);
+      part.removeFromParent();
+    });
+    table.add(mesh);
   }
   return table;
 }

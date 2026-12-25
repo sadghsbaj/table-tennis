@@ -1,14 +1,14 @@
 import { BALL, TABLE } from "@table-tennis/game";
-import { Box3, CanvasTexture, Group, Mesh, Vector3 } from "three";
+import { Box3, CanvasTexture, Group, InstancedMesh, Matrix4, Mesh, Vector3 } from "three";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { contactShadow } from "./contact-shadow";
 import { disposeModel } from "./model";
 import { createNetMotion } from "./net-motion";
-import { createTable } from "./table";
+import { createTable, createTableParts } from "./table";
 import { traceFlight } from "./trajectory";
 
-function model(): Group {
+function model(build = createTable): Group {
   const brush = {
     createLinearGradient: () => ({ addColorStop: vi.fn() }),
     fillRect: vi.fn(),
@@ -16,7 +16,7 @@ function model(): Group {
     scale: vi.fn(),
   };
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => brush }) });
-  return createTable();
+  return build();
 }
 
 afterEach(() => {
@@ -94,8 +94,29 @@ test("shared table resources are released once across all cloned parts", () => {
   expect(material).toHaveBeenCalledTimes(1);
 });
 
-test("all four diagonal braces connect the upright to a mount on the apron", () => {
+test("the rendered supports share draw calls without moving any of the four braces", () => {
+  const original = model(createTableParts);
+  original.updateMatrixWorld();
   const table = model();
+  const braces = table.getObjectByName("Brace");
+  if (!(braces instanceof InstancedMesh))
+    throw new Error("Missing batched braces");
+  expect(braces.count).toBe(4);
+  const matrix = new Matrix4();
+  original
+    .getObjectsByProperty("name", "Brace")
+    .forEach((part, index) => {
+      braces.getMatrixAt(index, matrix);
+      matrix.elements.forEach(
+        (value, i) => expect(value).toBeCloseTo(part.matrixWorld.elements[i] ?? NaN, 6),
+      );
+    });
+  disposeModel(original);
+  disposeModel(table);
+});
+
+test("all four diagonal braces connect the upright to a mount on the apron", () => {
+  const table = model(createTableParts);
   table.updateMatrixWorld();
   const apron = table.getObjectByName("Apron");
   if (!apron)
