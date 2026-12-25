@@ -1,3 +1,4 @@
+import { readShot, type Bot } from "./bot";
 import { planCentreHit, stepCourtFlight, type CourtContact } from "./bounce";
 import { flightAt } from "./collision";
 import { GRAVITY } from "./flight";
@@ -79,8 +80,8 @@ function openingStroke(): Counter {
 
 const FEED = openingStroke();
 
-function contactCost({ x, y, z }: Vector3): number {
-  if (Math.abs(x) > 0.96 || z > -0.68 || y < 0.915 || y > 1.45)
+function contactCost({ x, y, z }: Vector3, floor: number): number {
+  if (Math.abs(x) > 0.96 || z > -0.68 || y < floor || y > 1.45)
     return Infinity;
   return Math.abs(z + 1.4) + 2.8 * Math.abs(y - 1.02);
 }
@@ -91,7 +92,7 @@ function awayBounce(hit: CourtContact): boolean {
 
 // Predict once, after the player strikes. Choose a comfortable contact just
 // beyond the end line, reaching over the deck for short balls.
-function intercept(live: BallState): Intercept | undefined {
+function intercept(live: BallState, floor: number): Intercept | undefined {
   const ball = cloneBall(live);
   let bounced = false;
   let best: Intercept | undefined;
@@ -106,7 +107,7 @@ function intercept(live: BallState): Intercept | undefined {
     const { y, z } = ball.position;
     if (z < -1.75 || y < TABLE.height)
       break;
-    const score = bounced ? contactCost(ball.position) : Infinity;
+    const score = bounced ? contactCost(ball.position, floor) : Infinity;
     if (score < cost) {
       cost = score;
       best = { ticks, ball: flightAt(ball, "air", TICK / 2) };
@@ -136,31 +137,39 @@ export function planCounter(
   age: number,
   returns: number,
   run: number,
+  bot?: Bot,
 ): Counter | undefined {
   if (live.velocity.z >= 0)
     return;
-  const target = intercept(live);
+  const target = intercept(live, bot?.floor ?? 0.915);
   if (!target)
     return;
   const { ball, ticks } = target;
   const { x, y, z } = ball.position;
-  const lane = placement(returns, run, x);
+  const response = bot && readShot(bot, ball.position, -live.velocity.z, age, ticks, run, returns);
+  const lane = response?.lane ?? placement(returns, run, x);
+  const drive = response?.drive ?? 0;
   const pace = returns < OPENING.length ? 0 : Math.min(0.16, Math.abs(lane) - 0.13);
-  // Match the opening feed at the home end from different contact depths.
-  const forward = (0.82 - z) * 2.35 + pace;
+  // Close the face on a drive and add topspin to keep the faster ball on the table.
+  const forward = ((0.82 - z) * 2.35 + pace) * (1 + drive);
   const hit = planCentreHit(
     ball,
     {
       x: (lane - x) * forward / (1.38 - z),
-      y: 2.22 + (1.04 - y) * 2.8,
+      y: 2.22 + (1.04 - y) * 2.8 - drive * (1.85 - 0.48 * drive),
       z: forward,
     },
-    180 + (z + 1.18) * 78,
+    180 + (z + 1.18) * 78 + 170 * drive,
   );
   if (!hit || hit.normal.z < 0.65 || dot(hit.speed, hit.speed) > 8 ** 2)
     return;
   const contact = contactPose(ball.position, hit.normal);
-  return { start, contact, speed: hit.speed, at: age + ticks + 0.5, duration: ticks + 0.5 };
+  const delay = Math.round((response?.late ?? 0) * SIMULATION_HZ);
+  const reaction = Math.max(0, (response?.reaction ?? 0) * SIMULATION_HZ - 10);
+  const duration = bot
+    ? Math.max(Math.min(32, ticks + 0.5), ticks + 0.5 + delay - reaction)
+    : ticks + 0.5;
+  return { start, contact, speed: hit.speed, at: age + ticks + 0.5 + delay, duration };
 }
 
 export function blend(a: PaddlePose, b: PaddlePose, t: number): PaddlePose {

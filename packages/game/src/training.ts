@@ -1,5 +1,7 @@
+import { createBot, type Bot } from "./bot";
 import { missedTable, stepCourtFlight, type CourtContact } from "./bounce";
 import { createBallMachine, stepBallMachine, type BallMachine } from "./machine";
+import { awardPoint, opposite, type Match, type Side } from "./match";
 import { recoverPaddle, type PaddlePose } from "./paddle";
 import { blend, partnerPose, planCounter, READY, tossBall, type Counter } from "./partner";
 import { stepRallyHand, type RallyControls, type RallyHand } from "./rally";
@@ -13,7 +15,7 @@ import {
   type ServeResult,
   type Service,
 } from "./service";
-import { BALL, SIMULATION_HZ } from "./world";
+import { BALL, SIMULATION_HZ, TABLE } from "./world";
 import type { BodySweep } from "./body-contact";
 import type { TickInput } from "./input";
 import type { PaddleSweep } from "./paddle-contact";
@@ -26,11 +28,15 @@ type Outcome = ServeResult
   | "Long"
   | "Wide"
   | "Winner"
+  | "Obstruction"
   | "Double bounce";
 
 export type PartnerBody = (state: Training, previous: PaddlePose) => readonly BodySweep[];
 
 export interface Training extends BallMachine {
+  match: Match | undefined;
+  bot: Bot | undefined;
+  net: boolean;
   service: Service | undefined;
   partner: PaddlePose;
   counter: Counter | undefined;
@@ -42,11 +48,16 @@ export interface Training extends BallMachine {
   recovery: { at: number; right: number; forward: number } | undefined;
 }
 
-export function createTraining(mode?: ServeMode, turn = 0): Training {
+export function createTraining(mode?: ServeMode, turn = 0, match?: Match): Training {
   const feed = createBallMachine();
-  const service = mode && createService(mode, turn, feed.ball);
+  const service = match
+    ? createService(match.server, match.botServes, feed.ball)
+    : mode && createService(mode, turn, feed.ball);
   return {
     ...feed,
+    match,
+    bot: createBot(match?.difficulty),
+    net: false,
     age: service ? 0 : feed.age,
     service,
     partner: service ? READY : partnerPose(undefined, feed.age),
@@ -60,10 +71,21 @@ export function createTraining(mode?: ServeMode, turn = 0): Training {
   };
 }
 
+function pointWinner(state: Training, outcome: Outcome): Side {
+  if (outcome === "Obstruction")
+    return "player";
+  const { service } = state;
+  if (service && service.phase !== "live")
+    return opposite(service.server);
+  return outcome === "Winner" ? "player" : "bot";
+}
+
 function finish(state: Training, outcome: Outcome): void {
   state.outcome = outcome;
+  if (state.match && outcome !== "Let")
+    state.match = awardPoint(state.match, pointWinner(state, outcome));
   state.recovery = { at: state.age + 12, right: 0, forward: 0 };
-  state.restartAt = state.age + Math.round(0.65 * SIMULATION_HZ);
+  state.restartAt = state.age + Math.round((state.match ? 1.15 : 0.65) * SIMULATION_HZ);
 }
 
 // Allow the follow-through, then bring an idle hand back to centre. A new
@@ -106,7 +128,7 @@ function land(state: Training, z: number): void {
     return finish(state, state.struck ? "Winner" : "Double bounce");
   const away = z < 0;
   if (away !== state.struck)
-    return finish(state, state.struck ? "Too short" : "Winner");
+    return finish(state, state.struck ? state.net ? "Net" : "Too short" : "Winner");
   state.bounced = true;
   if (state.struck) {
     state.returns++;
@@ -115,27 +137,42 @@ function land(state: Training, z: number): void {
 }
 
 function strike(state: Training): void {
+  state.net = false;
   state.struck = !state.struck;
   state.bounced = false;
   if (state.struck) {
     state.recovery = { at: state.age + 21, right: 0, forward: 0 };
-    state.counter = planCounter(state.ball, state.partner, state.age, state.returns, state.feed);
+    state.counter = planCounter(
+      state.ball,
+      state.partner,
+      state.age,
+      state.returns,
+      state.feed,
+      state.bot,
+    );
   }
+}
+
+// Only the far partner has a body collider. Before its first bounce a
+// ball over the deck (or still travelling in) cannot be caught for an out.
+function obstructed(hit: CourtContact): boolean {
+  const { position, velocity } = hit.incoming;
+  const withinWidth = Math.abs(position.x) <= TABLE.width / 2 || position.x * velocity.x < 0;
+  const withinLength = position.z >= -TABLE.length / 2 || velocity.z > 0;
+  return position.y >= TABLE.height && withinWidth && withinLength;
 }
 
 function observe(state: Training, hit: CourtContact): void {
   if (hit.kind === "paddle")
     return strike(state);
   if (hit.kind === "body")
-    return finish(state, state.bounced ? "Winner" : "Long");
+    return finish(state, state.bounced ? "Winner" : obstructed(hit) ? "Obstruction" : "Long");
   if (hit.kind === "table" || hit.kind === "edge")
     return land(state, hit.point.z);
   if (hit.kind === "side")
     return finish(state, state.struck ? "Wide" : "Winner");
-  const speed = hit.outgoing.velocity.z;
-  const through = state.struck ? speed < -0.5 : speed > 0.5;
-  if (!through)
-    finish(state, state.struck ? "Net" : "Winner");
+  // A slow cord can still drop in. Let the next landing decide.
+  state.net = true;
 }
 
 function checkMiss(state: Training): void {
@@ -145,7 +182,7 @@ function checkMiss(state: Training): void {
   if (!miss && !pastPlayer)
     return;
   if (!state.struck)
-    return finish(state, miss ? "Winner" : "Miss");
+    return finish(state, state.bounced ? "Miss" : "Winner");
   if (state.bounced)
     return finish(state, "Winner");
   if (miss === "wide")
@@ -156,6 +193,8 @@ function checkMiss(state: Training): void {
 }
 
 function observeService(state: Training, service: Service, hit: CourtContact): void {
+  if (hit.kind === "body" && service.phase === "second" && obstructed(hit))
+    return finish(state, service.net ? "Let" : "Obstruction");
   const result = judgeServe(service, hit);
   if (result)
     return finish(state, result);
@@ -171,7 +210,7 @@ function observeService(state: Training, service: Service, hit: CourtContact): v
   }
   // The return planner expects only the receiving bounce ahead of it.
   if (service.phase === "second" && !service.net)
-    state.counter = planCounter(state.ball, state.partner, state.age, 0, state.feed);
+    state.counter = planCounter(state.ball, state.partner, state.age, 0, state.feed, state.bot);
 }
 
 function serviceSweep(
@@ -222,6 +261,8 @@ export function stepTraining(
   player?: PaddleSweep,
   body?: PartnerBody,
 ): CourtContact[] {
+  if (state.match?.winner)
+    return [];
   if (state.age < 0) {
     state.partner = partnerPose(undefined, state.age + 1);
     tossBall(state.ball, state.age + 1);
@@ -232,7 +273,7 @@ export function stepTraining(
     const turn = service && service.turn + Number(state.outcome !== "Let");
     Object.assign(
       state,
-      createTraining(service?.mode, turn),
+      createTraining(service?.mode, turn, state.match),
       { feed: state.feed + 1, best: state.best },
     );
     return [];

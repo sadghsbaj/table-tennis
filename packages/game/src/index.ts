@@ -1,3 +1,11 @@
+export {
+  opposite,
+  startMatch,
+  type Match,
+  type MatchOptions,
+  type Side,
+  type Difficulty,
+} from "./match";
 export type { BodySweep } from "./body-contact";
 export { missedTable, stepCourtFlight, type CourtContact, type Miss, type Surface } from "./bounce";
 export { stepFreeFlight, type FlightModel } from "./flight";
