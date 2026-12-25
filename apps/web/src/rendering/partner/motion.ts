@@ -8,7 +8,9 @@ import {
 } from "three";
 
 const { smoothstep, clamp } = MathUtils;
-const RECOVERY = 0.61;
+export const RECOVERY = 0.61;
+export const LEAD = { start: 0, end: 0.57 };
+export const TRAIL = { start: 0.29, end: 0.97 };
 export const READY_X = -0.085;
 export const READY_Z = -1.84;
 
@@ -22,6 +24,7 @@ interface Stroke {
   tuck: number;
   face: Counter["contact"];
   short: number;
+  wind: number;
   approach: number;
   recovery: number;
   load: number;
@@ -42,14 +45,14 @@ export interface Motion {
 
 // The Blender studies meet the ball at 0.70 s. Retiming the two halves
 // separately leaves enough follow-through even on a very fast return.
-function counterMotion(counter: Counter, age: number): Stroke | undefined {
+export function counterMotion(counter: Counter, age: number): Stroke | undefined {
   const { position, yaw } = counter.contact;
   const forehand = Math.cos(yaw) < 0;
   const seconds = (age - counter.at) / SIMULATION_HZ;
   if (seconds >= RECOVERY)
     return;
-  const wind = Math.min(0.58, counter.duration / SIMULATION_HZ - 0.04);
-  const approach = clamp(1 + seconds / Math.max(0.1, wind), 0, 1);
+  const wind = clamp(counter.duration / SIMULATION_HZ - 0.04, 0.1, 0.58);
+  const approach = clamp(1 + seconds / wind, 0, 1);
   const recovery = clamp(seconds / RECOVERY, 0, 1);
   const phase = 0.7 * approach + 0.9 * recovery;
   const short = smoothstep(position.z, -1.44, -0.93);
@@ -64,6 +67,7 @@ function counterMotion(counter: Counter, age: number): Stroke | undefined {
     tuck: forehand ? 0 : Math.max(short, 0.84 * (1 - smoothstep(Math.abs(position.x), 0.05, 0.70))),
     face: counter.contact,
     short,
+    wind,
     approach,
     recovery,
     load,

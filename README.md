@@ -47,12 +47,12 @@ Move with **WASD** or the arrow keys and tap **Q** or **E** to turn.
 **Space** pauses for rehearsal, **R** restarts, and **Esc** releases the
 mouse and pauses the rally. Click **Resume rally** to continue.
 
-Press **M** or use the speaker button to mute impacts in either practice
-view. The browser remembers mute and mouse sensitivity across both
-practice views. Sound starts with mouse capture. Four short table and
-rubber samples from Sound are trimmed into
-[one mono recording](apps/web/src/audio/contacts.wav). The simulation
-drives their timing, loudness, pitch and stereo position.
+Press **M** or use the speaker button to mute court audio. The browser
+remembers mute and mouse sensitivity across practice and singles. Sound
+starts with mouse capture. The [ball contacts](apps/web/src/audio/contacts.wav)
+and [shoe, net and jersey sounds](apps/web/src/audio/court.wav) are trimmed
+mono samples from Sound. A shared stereo reverb places both players in the
+hall. Quick stops and wide lunges bring out the squeak of rubber soles.
 
 ## Practice serves
 

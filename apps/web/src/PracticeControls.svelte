@@ -103,6 +103,7 @@
     muted = !muted;
     if (!muted && capture === "active")
       void sounds.start();
+    sounds.setMuted(muted);
     remember("mute", muted);
   }
 
@@ -166,6 +167,10 @@
   }
 
   onMount(() => {
+    practice.setStepListener((step) => {
+      if (!muted && capture === "active")
+        sounds.footfall(step);
+    });
     practice.setImpactListener((event, x) => {
       if (!muted && capture === "active")
         sounds.play(event, x);
@@ -184,6 +189,7 @@
     return () => {
       canvas.removeEventListener("click", activate);
       practice.setInput(undefined);
+      practice.setStepListener(undefined);
       practice.setImpactListener(undefined);
       sounds.dispose();
       controls.dispose();
@@ -300,7 +306,7 @@
     {/if}
     <button
       class="sound"
-      aria-label="Impact sounds"
+      aria-label="Court sounds"
       title={muted ? "Enable sound (M)" : "Mute (M)"}
       aria-keyshortcuts="m"
       aria-pressed={!muted}

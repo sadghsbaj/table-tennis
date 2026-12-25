@@ -25,6 +25,7 @@ import { createFixedStepClock } from "../../fixed-step";
 import type { Controls } from "../../input/controls";
 
 import { PracticeLog } from "./practice-log";
+import { partnerStep, Stride, type StepListener } from "./steps";
 import { recordFlight, type FlightPath } from "./trajectory";
 import type { DrawPaddle } from "./paddle";
 
@@ -33,6 +34,7 @@ type ImpactListener = (hit: PracticeImpact, listenerX: number) => void;
 type PracticeInput = Pick<Controls, "step" | "skipTo" | "reset">;
 
 export interface Practice {
+  setStepListener(listener: StepListener | undefined): void;
   setImpactListener(listener: ImpactListener | undefined): void;
   setInput(input: PracticeInput | undefined): void;
   advance(timestamp: number): void;
@@ -85,6 +87,8 @@ export function createPractice(
   const previousFeet = { ...player.position };
   let previousYaw = player.yaw;
   let input: PracticeInput | undefined;
+  let stride = new Stride();
+  let onStep: StepListener | undefined;
   let onImpact: ImpactListener | undefined;
   let hand = createRallyHand(player);
   const training = drawPartner ? createTraining(serve, 0, match && startMatch(match)) : undefined;
@@ -146,6 +150,14 @@ export function createPractice(
     if (feed !== machine.feed)
       beginFlight();
     recordImpacts(hits, live);
+    if (onStep) {
+      const near = stride.step(player);
+      const far = training && partnerStep(training, player.position.x);
+      if (near)
+        onStep(near);
+      if (far)
+        onStep(far);
+    }
     if (training?.age === 0 && !training.service)
       onImpact?.("feed", player.position.x);
     updateLog(feed, outgoing);
@@ -224,6 +236,9 @@ export function createPractice(
   display(0);
   return {
     log,
+    setStepListener(listener) {
+      onStep = listener;
+    },
     setImpactListener(listener) {
       onImpact = listener;
     },
@@ -263,6 +278,7 @@ export function createPractice(
       controls = options;
       alternate = vary;
       log.next();
+      stride = new Stride();
       player = practicePlayer();
       hand = createRallyHand(player);
       if (training)

@@ -2,7 +2,7 @@ import { BOT_TOSS, MACHINE_OUTLET, TABLE, type Training } from "@table-tennis/ga
 import { Euler, MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D } from "three";
 
 import { joint, Limb, rotate } from "./limb";
-import { createMotion, READY_X, READY_Z, type Motion } from "./motion";
+import { createMotion, LEAD, READY_X, READY_Z, TRAIL, type Motion } from "./motion";
 
 const { smoothstep } = MathUtils;
 const FEED_STEP = new Vector3(-0.041, 0, 0.21);
@@ -25,8 +25,7 @@ function footTarget(leg: Limb, side: number, motion: Motion): Target {
   const dx = stroke?.dx ?? FEED_STEP.x;
   const dz = stroke?.dz ?? (motion.serving ? SERVE_STEP.z : FEED_STEP.z);
   const lead = (Math.abs(dx) > Math.abs(dz) ? dx : -dz) * side > 0;
-  const start = lead ? 0 : 0.29;
-  const end = lead ? 0.57 : 0.97;
+  const { start, end } = lead ? LEAD : TRAIL;
   const out = smoothstep(stroke?.approach ?? feed, start, end);
   const back = smoothstep(stroke?.recovery ?? 0, 1 - end, 1 - start);
   const step = out - back;
