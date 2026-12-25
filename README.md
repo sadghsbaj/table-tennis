@@ -260,6 +260,6 @@ Screenshots are in `.mimir/cache/e2e/runs/`.
 - [apps/web](apps/web) contains the Svelte UI and browser entry point.
 - [packages/game](packages/game) contains the TypeScript game model shared by the UI and tests.
 - [specs](specs) tracks [decisions](specs/adrs), [plans](specs/plans) and [reviews](specs/reviews).
-- [Mimir reports](specs/mimir) document tooling issues with reproducible examples.
+- Use [Mimir reports](AGENTS.md#mimir-issues) to submit tooling issues and verify fixes.
 
 Start with the [roadmap](specs/roadmap.md) and [gameplay proposal](specs/design/gameplay.md).

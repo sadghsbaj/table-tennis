@@ -9,13 +9,16 @@ description: >-
   SQLite codebase map (`mimir map`, `mimir map hotspots`), Mimir's AST-exact atomic
   refactoring (`mimir refactor`), Mimir's unified testing, UI chaos & native Chrome-CDP
   browser platform (`mimir test`, `mimir test e2e`, `mimir test chaos`, `mimir browser`),
-  and Mimir's Node/Browser performance & leak profiler (`mimir perf`).
+  and Mimir's Node/Browser performance & leak profiler (`mimir perf`), plus
+  Mimir's local-first bug reporting & fix verification workflow (`mimir report`).
   Use whenever initializing, configuring, validating, checking, formatting,
   linting, testing, running E2E/chaos/browser automation, profiling performance
-  or memory/DOM leaks, refactoring, querying codebase symbols/refs/callers/impact/hotspots/SQL,
-  or writing plugins for `mimir`, `mimir.toml`, `mimir check`, `mimir fmt`, `mimir lint`,
-  `mimir verify`, `mimir map`, `mimir refactor`, `mimir test`, `mimir browser`, `mimir perf`,
-  `mimir config`, `mimir validate`, `mimir init`, `mimir schema`, or `mimir skill`.
+  or memory/DOM leaks, reporting Mimir bugs or verifying fixes, refactoring,
+  querying codebase symbols/refs/callers/impact/hotspots/SQL, or writing plugins
+  for `mimir`, `mimir.toml`, `mimir check`, `mimir fmt`, `mimir lint`,
+  `mimir verify`, `mimir map`, `mimir refactor`, `mimir test`, `mimir browser`,
+  `mimir perf`, `mimir report`, `mimir config`, `mimir validate`, `mimir init`,
+  `mimir schema`, or `mimir skill`.
 ---
 
 # Mimir CLI & Configuration Runbook
@@ -24,12 +27,12 @@ description: >-
 
 - **100% explicit, fail-fast, zero silent runtime defaults:** `mimir.toml` is strictly required for `validate`, `check`, `fmt`, `lint` (except `lint --list-rules`), `verify`, `map`, and `refactor`. Every required key in an enabled section must be specified; unknown sections or keys fail immediately.
 - **Modular opt-in sections:** `[workspace]` is always required. `[check]` (for `mimir check`), `[fmt]` (for `mimir fmt`), `[lint]` (with optional `[lint.complexity]`, for `mimir lint`), `[map]` (optional overrides for `mimir map`, which works out-of-the-box with `[workspace]` alone), and `[test]` (`[test.mutate]`, `[test.fuzz]`, `[test.e2e]`, `[test.e2e.chaos]` — optional; `mimir test` and `mimir browser` fall back to canonical defaults when `mimir.toml` is absent) are optional.
-- **`.mimir/` is version-controlled:** Holds project assets and native Odin lint plugins (`.mimir/plugins/*.odin`, which must be explicitly listed in `[lint].plugins`; `mimir init` creates `.mimir/` with no `.gitignore` inside). **NEVER** add `.mimir/` to `.gitignore`. All generated caches (`map/`, `test/`, `mutate/`, `fuzz/`, `e2e/`, `browser/`, `perf/`) live under `[workspace].cache_dir` (default `.mimir/cache`), where Mimir auto-creates `<cache_dir>/.gitignore` with `*\n` to keep generated artifacts untracked.
+- **`.mimir/` is version-controlled:** Holds project assets and native Odin lint plugins (`.mimir/plugins/*.odin`, which must be explicitly listed in `[lint].plugins`; `mimir init` creates `.mimir/` with no `.gitignore` inside). **NEVER** add `.mimir/` to `.gitignore`. All generated caches (`map/`, `test/`, `mutate/`, `fuzz/`, `e2e/`, `browser/`, `perf/`, `reports/`) live under `[workspace].cache_dir` (default `.mimir/cache`), where Mimir auto-creates `<cache_dir>/.gitignore` with `*\n` to keep generated artifacts untracked.
 - **AI-first deterministic output:**
   - Default `stdout`: ultra-compact single-line diagnostics, symbol/graph listings, or `ok: ...` summary.
   - Optional `--json`: strict RFC 8259 minified JSONL on `stdout` (`mimir check --json`, `mimir lint --json`, and clean `mimir fmt --check --json` emit empty `stdout` on 0 diagnostics; `mimir validate --json` emits `{"ok":true,"config":"..."}` on valid config).
   - CLI usage errors, missing config/section, plugin setup errors, ambiguous `map` target disambiguation lists, and I/O errors always write to `stderr`.
-- **Implemented scope only:** Only `check`, `fmt`, `lint`, `verify`, `map`, `refactor`, `test`, `browser`, `perf`, `config`, `validate`, `init`, `schema`, `skill`, `version`, and `help` exist. Do not invent or assume unimplemented commands or config sections (`build`, `[perf]`).
+- **Implemented scope only:** Only `check`, `fmt`, `lint`, `verify`, `map`, `refactor`, `test`, `browser`, `perf`, `report`, `config`, `validate`, `init`, `schema`, `skill`, `version`, and `help` exist. Do not invent or assume unimplemented commands or config sections (`build`, `[perf]`, `[report]`).
 
 ## 2. Commands & Exit Codes
 
@@ -53,6 +56,7 @@ description: >-
 | `mimir test chaos [url] [--seed <u64\|0x...>] [--steps <N>] [--time <dur>] [--profile <csv>] [--ignore-selector <sel>] [--replay <seed\|file>] [--no-shrink] [--viewport <v>] [--browser <path>] [--chrome-arg <f>] [--headed\|--headless] [--no-sandbox <m>] [--config <path>] [--json]` | Stufe B autonomous coverage-guided UI chaos explorer on native Chrome-CDP with `X9480..X9488` oracles, ddmin shrinking, and `.e2e.toml` repro export under `<cache_dir>/e2e/chaos-repros/`. |
 | `mimir browser <start\|run\|snapshot\|inspect\|audit\|screenshot\|status\|stop> [args] [flags]` | Persistent interactive Chrome-CDP background daemon for AI agents (AF_UNIX IPC + 128-bit token + peer UID auth, shorthand actions, batch `--steps`/`--file` + `--timeout-ms`, A11y `@eN` snapshots, CSS `inspect`, layout `audit`, workspace-confined PNG/JPEG screenshots). |
 | `mimir perf [run\|e2e\|list\|delete] [targets...] [flags]` | Node.js (>= 22) & Chrome-CDP performance/hotspot/leak profiler: 3-phase timing + V8 CPU/heap sampling + GC OLS leak check (`run`), Web Vitals + layout thrashing + DOM/listener/heap leaks (`e2e`), and Mann-Whitney U SQLite baselines (`<cache_dir>/perf/perf.v1.sqlite`). |
+| `mimir report <config\|new\|list\|push\|sync\|inbox\|show\|resolve\|verify\|reopen\|delete> [args] [flags]` | Local-first bidirectional bug reporting & fix verification (`<cache_dir>/reports/` + global `~/.config/mimir/report.toml` via `gh` Issues or local dir) with pre-push secret scan, binary freshness checks, and local-only `--run-repro`. |
 | `mimir skill [sync] [--dir <path>] [--no-odin]` | Install or update this embedded skill in `<dir>/mimir` (default `<dir>`: `.agents/skills`); also provisions `odin-modern` when no user Odin skill exists (disable with `--no-odin`). Never touches sibling skills or untracked user files. |
 | `mimir version` / `-V` / `--version` | Print `mimir <version> (<os>/<arch>)`. |
 | `mimir help [command]` / `-h` / `--help` | Print top-level or per-command usage and flags. |
@@ -173,6 +177,13 @@ mimir perf e2e tests/e2e/app.e2e.toml --runs 5 --cpu --leak --json   # Web Vital
 mimir perf list && mimir perf delete base                            # Manage saved baselines in perf.v1.sqlite
 ```
 
+### Reporting Mimir Bugs & Verifying Fixes (`mimir report`)
+```bash
+mimir report new --title "..." --cmd "..." --code X12345 --repro "..." --expected "..." --observed "..." --workaround "..." && mimir report push
+mimir report sync                    # After updating mimir: pull resolution & check binary freshness
+mimir report verify <id> --run-repro # Verify fix locally (or reopen <id> --note "...") & remove workaround
+```
+
 ### Upgrading `mimir.toml` Safely Across Mimir Versions
 ```bash
 mimir config status [--json]                  # Check template status (up_to_date|clean_outdated|modified_by_user|unmanaged) & counts
@@ -202,4 +213,5 @@ mimir skill sync --dir .claude/skills # Syncs into custom skills directory
 - [Testing Platform Reference](./references/test.md): `mimir test` unit runner, `--changed` blast-radius scoping & escalation, dual-path informative `--coverage` (`v8`/`istanbul`/`mimir-v8` + map export joins), `mimir test mutate`, `mimir test fuzz`, UI chaos testing (`mimir test e2e --chaos`, `mimir test chaos`, `X9480..X9488`), exit codes, and `X9401..X9405` / `X9420..X9426` / `X19100..X19109` diagnostics.
 - [Browser & E2E Reference](./references/browser.md): `mimir test e2e` & `mimir browser` native Chrome-CDP engine (`inspect`, `audit`, `snapshot --diff`, dynamic dev-server ports), daemon security, locator grammar, all 39 step kinds (incl. `mock.passthrough`), all 20 `expect` assertions (incl. `style` & `no_overflow`), `.e2e.toml` scenarios, screenshots/video, and `X9450..X9479` diagnostics.
 - [Performance & Leak Profiling Reference](./references/perf.md): `mimir perf run` (Node.js >= 22 3-phase timing/V8 CPU+heap/GC OLS leak check), `mimir perf e2e` (Web Vitals, layout thrashing, JS CPU, DOM/EventListener/heap leak loop), Mann-Whitney U SQLite baselines (`perf.v1.sqlite`), and `X19200..X19249` diagnostics.
+- [Bug Reporting & Fix Verification Reference](./references/report.md): `mimir report` local-first reporting (`<cache_dir>/reports/` + global `~/.config/mimir/report.toml` via `gh` Issues or local dir), all 11 subcommands (`config`, `new`, `list`, `push`, `sync`, `inbox`, `show`, `resolve`, `verify`, `reopen`, `delete`), binary freshness (`included_exact`/`likely_included`/`outdated`), workflows, `+++` frontmatter, secret scanning, and local-only `--run-repro` security invariants.
 - [Native Odin Plugins Reference](./references/plugins.md): `.mimir/plugins/*.odin` registration & confinement (`X17101..X17106`), automatic shared-library build cache, exact C-ABI v1 structs/constants, concurrency rules, runnable example plugin, and `*_test.odin` unit-testing contract.

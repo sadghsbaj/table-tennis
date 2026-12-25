@@ -1,15 +1,19 @@
 # Mimir issues
 
-When a suspected Mimir bug affects work in this repository, record it in
-[`specs/mimir/`](specs/mimir/) before handing the work back. Update the existing
-report if the same issue recurs. For a new issue, increment the highest numeric
-prefix and use `NNNN-short-description.md`. Keep the original number after a fix.
+Use the [Mimir report workflow](.agents/skills/mimir/references/report.md).
+When a reproducible Mimir bug affects the project, check `mimir report list`
+for duplicates and submit new reports with `mimir report new ... --push`.
+Tell the user in chat what happened and include the report ID and push status.
+If delivery fails, keep the draft and retry with `mimir report push <id>`.
 
-Write each report in English so it can be forwarded on its own. Include the
-affected build and project revision, a minimal reproduction, expected and
-observed behavior, and the impact on this project. Record any workaround or
-verification of a fix in the same file. Keep personal paths and secrets out of
-reports and include the steps needed to recreate any temporary files.
+Write reports in English. Include the command, diagnostic, minimal local
+reproduction, expected and observed behavior, project revision, impact and
+any workaround. Keep private paths and secrets out of reports.
+
+After a Mimir update, run `mimir skill sync` and `mimir report sync`. Check
+binary freshness and review the local reproduction before running
+`mimir report verify <id> --run-repro`. Remove obsolete workarounds after
+verification. Use `mimir report reopen <id> --note "..."` for regressions.
 
 # Art reviews
 
