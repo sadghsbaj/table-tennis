@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { HybridPlayback } from "./hybrid";
 import {
   createGameState,
   createRallyHand,
@@ -111,8 +112,8 @@ test.each([
   120,
   200,
 ])("at %i ms a buffered rally hides late hits without changing the physics", (ping) => {
-  const raw = rally({ ping, smooth: false });
-  const smooth = rally({ ping, smooth: true });
+  const raw = rally({ ping, playback: "Raw" });
+  const smooth = rally({ ping, playback: "Smooth" });
 
   expect(raw.timeline[0]).toBe(rally({ ping: 0 }, 200).timeline[0]);
   expect(smooth.timeline).toEqual(raw.timeline);
@@ -175,3 +176,87 @@ test("footwork and paddle arrive together after both legs of the trip", () => {
     }
   }
 });
+
+test.each([
+  0,
+  20,
+  40,
+  80,
+  120,
+  200,
+])("hybrid at %i ms previews only received strokes and keeps the same results", (ping) => {
+  const settings = { ping, jitter: ping ? 30 : 0, loss: ping ? 5 : 0, outage: ping ? 150 : 0 };
+  const hybrid = rally({ ...settings, playback: "Hybrid" });
+  const raw = rally({ ...settings, playback: "Raw" });
+  expect(hybrid.stats.corrections).toBe(0);
+  if (ping >= 80)
+    expect(hybrid.stats.anticipated).toBe(hybrid.stats.returns);
+  if (!ping)
+    expect(hybrid.stats.anticipated).toBe(0);
+  expect(hybrid.returns).toBeGreaterThanOrEqual(15);
+  expect(hybrid.timeline).toEqual(raw.timeline);
+  expect(hybrid.ball).toEqual(raw.ball);
+  expect(hybrid.feed).toEqual(raw.feed);
+  expect(hybrid.returns).toEqual(raw.returns);
+  expect(hybrid.home).toEqual(raw.home);
+  expect(hybrid.away).toEqual(raw.away);
+  expect(hybrid.peakDelay).toBeLessThanOrEqual(7);
+});
+
+test.each([40, 80, 120, 200])("a hard diagonal shot at %i ms produces a single predicted contact", (
+  ping,
+) => {
+  const settings = { ping, jitter: 30, loss: 5, outage: 150 };
+  const hybrid = rally({ ...settings, playback: "Hybrid" }, 340, true);
+  const raw = rally({ ...settings, playback: "Raw" }, 340, true);
+  expect(hybrid.stats.anticipated).toBe(1);
+  expect(hybrid.stats.corrections).toBe(0);
+  expect(hybrid.ball).toEqual(raw.ball);
+  expect(hybrid.away).toEqual(raw.away);
+});
+
+test(
+  "a revised flight eases into place without changing the source or delaying near play",
+  () => {
+    const playback = new HybridPlayback();
+    const state = createTraining();
+    state.age = 150;
+    state.ball.position = { x: 0, y: 1, z: -1 };
+    const source = { state, hits: [] };
+    playback.present(source, state, 1, false);
+    const from = { x: 0.3, y: 1, z: -1 };
+    playback.correct(from, state.ball.position);
+    let error = from.x;
+    for (let i = 2; i <= 10; i++) {
+      const displayed = playback.present(source, state, i, false);
+      expect(displayed.state.ball.position.x).toBeLessThan(error);
+      error = displayed.state.ball.position.x;
+      expect(state.ball.position.x).toBe(0);
+    }
+    expect(error).toBe(0);
+    state.ball.position.z = 0.8;
+    playback.correct(from, state.ball.position);
+    expect(playback.present(source, state, 11, false).state.ball).toEqual(state.ball);
+  },
+);
+
+test(
+  "the avatar waits for confirmation before reacting to the apparent end of a rally",
+  () => {
+    const playback = new HybridPlayback();
+    const remote = createTraining();
+    remote.age = 185;
+    const state = createTraining();
+    state.age = 205;
+    state.outcome = "Winner";
+    state.decision = { at: 202, winner: "player" };
+    state.restartAt = 280;
+    const frame = { state, hits: [] };
+    const pending = playback.present(frame, remote, 205, true);
+    expect(pending.state.decision).toBeUndefined();
+    expect(pending.state.outcome).toBeUndefined();
+    const confirmed = playback.present(frame, state, 205, false);
+    expect(confirmed.state.decision).toEqual({ at: 202, winner: "player" });
+    expect(confirmed.state.outcome).toBe("Winner");
+  },
+);

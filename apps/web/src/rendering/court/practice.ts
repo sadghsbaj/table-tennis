@@ -264,7 +264,11 @@ export function createPractice(
       sampleFlight(track, (age - 4) / SIMULATION_HZ, gaze.head);
       const blend = Math.min(1, Math.max(0, phase));
       const poseAge = (network?.partnerAge ?? training.age) - 1 + blend;
-      drawPartner?.(previousPartner, training.partner, blend, training, poseAge, gaze);
+      const pose = network?.partnerAt(age);
+      if (pose)
+        drawPartner?.(pose, pose, 1, training, age, gaze);
+      else
+        drawPartner?.(previousPartner, training.partner, blend, training, poseAge, gaze);
     }
     const ready = loadTicks > 0 && age < 0 ? Math.max(0, 1 + age / loadTicks) : 0;
     const time = (training ? age : Math.max(0, age)) / SIMULATION_HZ;

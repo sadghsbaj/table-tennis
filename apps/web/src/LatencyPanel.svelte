@@ -14,10 +14,22 @@
   let options = $state({ ...DEFAULT_LINK });
   let link = new LatencyRally(DEFAULT_LINK);
   let stats = $state.raw(link.stats);
+  const modes: LinkSettings["playback"][] = ["Raw", "Smooth", "Hybrid"];
+  const description = {
+    Raw: "Show late opponent hits as soon as they arrive.",
+    Smooth: "Buffer the far end of the flight and catch up as the ball returns.",
+    Hybrid: "Preview the received swing and adapt the buffer to the connection.",
+  };
   const pings = [0, 20, 40, 80, 120, 200];
-  const choices: { key: "jitter" | "loss"; label: string; values: number[]; unit: string }[] = [
+  const choices: {
+    key: "jitter" | "loss" | "outage";
+    label: string;
+    values: number[];
+    unit: string;
+  }[] = [
     { key: "jitter", label: "Jitter", values: [0, 10, 30], unit: " ms" },
     { key: "loss", label: "Loss", values: [0, 2, 5], unit: "%" },
+    { key: "outage", label: "Outage", values: [0, 75, 150], unit: " ms" },
   ];
 
   function select(change: Partial<LinkSettings>): void {
@@ -32,7 +44,7 @@
     if (ping !== undefined)
       select({ ping });
     if (event.code === "KeyG")
-      select({ smooth: !options.smooth });
+      select({ playback: modes[modes.indexOf(options.playback) + 1] ?? "Raw" });
   }
 
   onMount(() => {
@@ -87,29 +99,31 @@
       <div class="row">
         Ball
         <div class="group" role="group" aria-label="Ball playback">
-          <button aria-pressed={!options.smooth} onclick={() => select({ smooth: false })}>
-            Raw
-          </button>
-          <button aria-pressed={options.smooth} onclick={() => select({ smooth: true })}>
-            Smooth
-          </button>
+          {#each modes as playback (playback)}
+            <button
+              aria-pressed={options.playback === playback}
+              onclick={() => select({ playback })}
+            >
+              {playback}
+            </button>
+          {/each}
         </div>
       </div>
-      <p>
-        {options.smooth
-          ? "Buffer the far end of the flight and catch up as the ball returns."
-          : "Show late opponent hits as soon as they arrive."}
-      </p>
+      <p>{description[options.playback]} {options.outage ? "Outages repeat every 3 s." : ""}</p>
       <p>Changes restart the rally. Use 1–6 for ping and G to switch playback.</p>
     {:else}
-      <h2>{options.ping} ms · {options.smooth ? "Smooth" : "Raw"} <small>Simulated</small></h2>
+      <h2>{options.ping} ms · {options.playback} <small>Simulated</small></h2>
     {/if}
     {#if playing || stats.localFeet}
       <div class="readout">
         <div>Received <strong>{stats.age} ms ago</strong></div>
         <div>Bot hits <strong>{stats.returns}</strong></div>
         <div>Corrections <strong>{stats.corrections} · {stats.peak} cm max</strong></div>
-        {#if options.loss}
+        <div>Ball buffer <strong>{stats.buffer} ms</strong></div>
+        {#if options.playback === "Hybrid"}
+          <div>Predicted hits <strong>{stats.anticipated}</strong></div>
+        {/if}
+        {#if options.loss || options.outage}
           <div>Lost packets <strong>{stats.lost}</strong></div>
         {/if}
       </div>

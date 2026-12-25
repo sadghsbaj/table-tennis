@@ -35,13 +35,17 @@ Open **Latency** at `/lab#latency` and click **Play rally**. Start at 0 ms,
 then try 80 ms. Move sideways and swipe to compare your position and blade
 (mint) with the latest pose delivered to the bot (orange).
 
-- **1–6** select 0, 20, 40, 80, 120 or 200 ms round-trip time. **G** toggles
-  ball playback. Each change restarts the rally. **Esc** opens the controls
-  for jitter and packet loss.
+- **1–6** select 0, 20, 40, 80, 120 or 200 ms round-trip time. **G** cycles
+  through the three playback modes. Each change restarts the rally. **Esc**
+  opens the controls for jitter, packet loss and brief outages every 3 s.
+- **Hybrid** (default) previews a received bot stroke using the same contact
+  physics and adjusts the ball buffer to the age of incoming updates.
+  **Predicted hits** counts previews later confirmed on the same tick.
 - **Raw** shows the predicted flight until the remote contact arrives.
   **Smooth** buffers the far end of the flight and catches up on the way
   back. Your own movement and paddle always respond locally.
-- **Received** shows the age of the latest delivered pose. **Corrections**
+- **Received** shows the age of the latest delivered pose. **Ball buffer**
+  shows the extra presentation delay applied to the ball. **Corrections**
   counts revisions over 1 cm to an already presented ball position and
   shows the largest revision since restart.
 

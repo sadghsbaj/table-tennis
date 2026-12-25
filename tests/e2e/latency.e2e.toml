@@ -27,6 +27,15 @@ action = "click"
 selector = "[aria-label='Loss'] button:nth-child(3)"
 
 [[steps]]
+action = "click"
+selector = "[aria-label='Outage'] button:nth-child(3)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('[aria-label=\"Ball playback\"] button[aria-pressed=true]')?.textContent.trim() === 'Hybrid'"
+
+[[steps]]
 action = "screenshot"
 out = "link.png"
 
@@ -37,7 +46,7 @@ selector = "button.control"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "document.querySelector('aside.playing h2')?.textContent.includes('120 ms · Smooth')"
+expr = "document.querySelector('aside.playing h2')?.textContent.includes('120 ms · Hybrid')"
 
 [[steps]]
 action = "expect"
@@ -60,6 +69,16 @@ window.requestAnimationFrame = fn => raf(now => {
 });
 true
 """
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside .readout div:nth-child(5) strong')?.textContent === '1'"
+timeout_ms = 20000
+
+[[steps]]
+action = "screenshot"
+out = "hybrid.png"
 
 [[steps]]
 action = "press"
@@ -88,6 +107,15 @@ timeout_ms = 20000
 [[steps]]
 action = "screenshot"
 out = "playing.png"
+
+[[steps]]
+action = "press"
+key = "g"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside.playing h2')?.textContent.includes('80 ms · Smooth')"
 
 [[steps]]
 action = "expect"
