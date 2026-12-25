@@ -40,7 +40,8 @@ export interface Practice {
   setInput(input: PracticeInput | undefined): void;
   advance(timestamp: number): void;
   suspend(): void;
-  setPaused(paused: boolean): void;
+  setPaused(paused: boolean, rehearse?: boolean): void;
+  setAutomatic(automatic: boolean): void;
   restart(
     controls?: RallyControls,
     alternate?: boolean,
@@ -106,6 +107,7 @@ export function createPractice(
   const loadTicks = -machine.age;
   let track = recordFlight(machine.ball, machine.age / SIMULATION_HZ);
   let clock = createFixedStepClock(step, skip);
+  let frozen = false;
   let rehearsal: ReturnType<typeof createFixedStepClock> | undefined;
 
   function readyBlade(): PaddlePose {
@@ -260,7 +262,7 @@ export function createPractice(
         }
         return;
       }
-      if (rehearsal && match)
+      if (frozen)
         return;
       if (rehearsal) {
         const alpha = rehearsal.advance(timestamp);
@@ -277,13 +279,17 @@ export function createPractice(
       finish.pause();
       input?.reset();
     },
-    setPaused(value) {
-      if (value && !match)
+    setAutomatic(automatic) {
+      hand.paddle.manual = !automatic;
+    },
+    setPaused(value, rehearse = !match) {
+      frozen = value && !rehearse;
+      if (value && rehearse)
         cancelStroke(hand);
       clock.pause();
       // Rehearse without consuming the fractional tick of the paused feed.
-      rehearsal = value ? createFixedStepClock(move, skip) : undefined;
-      if (!match)
+      rehearsal = value && rehearse ? createFixedStepClock(move, skip) : undefined;
+      if (rehearse)
         rememberPose();
     },
     restart(options = controls, vary = alternate, mode = serve, next = match) {
@@ -311,6 +317,7 @@ export function createPractice(
       rememberPose();
       clock = createFixedStepClock(step, skip);
       rehearsal = undefined;
+      frozen = false;
       display(0);
     },
   };

@@ -508,3 +508,34 @@ test(
     expect(gameAge).toBe(0);
   },
 );
+
+test("a menu pause freezes footwork and changing flip mode preserves the feed", () => {
+  let manual = false;
+  let frames = 0;
+  let time = 0;
+  const practice = createPractice(
+    (_, age) => time = age,
+    undefined,
+    (_x, _z, locked) => {
+      manual = locked;
+      frames++;
+    },
+  );
+  for (let ms = 0; ms <= 1200; ms += 50)
+    practice.advance(ms);
+  const elapsed = time;
+  const count = frames;
+  practice.setPaused(true, false);
+  practice.setAutomatic(false);
+  practice.advance(1300);
+  practice.advance(7000);
+  expect(frames).toBe(count);
+  practice.setPaused(false, false);
+  practice.advance(8000);
+  expect(time).toBe(elapsed);
+  expect(manual).toBe(true);
+  practice.setAutomatic(true);
+  practice.advance(8100);
+  expect(manual).toBe(false);
+  expect(time).toBeGreaterThan(elapsed);
+});
