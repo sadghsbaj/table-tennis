@@ -44,10 +44,15 @@ bounces of a serve, lets, obstruction and scoring. The existing score fields
 `player` and `bot` denote home and away. Use the seat ID to identify a hitter.
 The controller stays outside the simulation. The [test opponent](../../packages/game/src/duel-opponent.ts)
 only supplies inputs. Local replay gives it the immediate reference state.
-In a network duel it sees its own predicted state.
+In a network duel Blue steers its own predicted hand and feet. It chooses
+an interception only after the other player's stroke is confirmed. This
+keeps a speculative passive block from setting the target for a real
+angled drive. Time already spent predicting counts towards the 125 ms
+reaction window.
 
-During its 125 ms reaction delay, Blue previews at most one candidate per
-tick on a copy of the game. It varies footwork, timing, power and lateral
+Blue previews at most one candidate per tick on a copy of the game. When
+packets arrive late, it can refine the shot while already moving.
+It varies footwork, timing, power and lateral
 brush to find a landing clear of the net and edges. Only mouse and movement
 inputs enter the live game and replay. Both seats can lean over the table
 by stepping up and extending the arm.

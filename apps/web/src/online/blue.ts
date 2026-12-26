@@ -27,7 +27,9 @@ self.onmessage = ({ data }: MessageEvent<Connection>) => {
       client.prediction.reconcile();
       due = Math.max(due, now - 80);
       while (due <= now) {
-        client.step(opponent.sample(client.prediction.live, data.side));
+        client.step(
+          opponent.sample(client.prediction.live, data.side, client.prediction.confirmed),
+        );
         due += 1000 / (SIMULATION_HZ * client.prediction.pace);
       }
     },

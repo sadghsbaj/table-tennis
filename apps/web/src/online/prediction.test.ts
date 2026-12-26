@@ -18,9 +18,9 @@ import { Prediction } from "./prediction";
 
 type Frame = Extract<Update, { type: "frame" }>;
 
-function deliver(packets: Frame[], local: Prediction, remote: Prediction): void {
+function deliver(packets: Frame[], ...clients: Prediction[]): void {
   for (const packet of packets)
-    if (!local.confirm(packet) || !remote.confirm(packet))
+    if (!clients.every((client) => client.confirm(packet)))
       throw new Error("Desync at tick " + packet.tick);
 }
 
@@ -46,8 +46,8 @@ function delayedRally(side: Team, latency: number): {
   for (let tick = 1; tick <= 1250; tick++) {
     local.reconcile();
     remote.reconcile();
-    const a = local.play(player.sample(local.live, side));
-    const b = remote.play(peer.sample(remote.live, remote.side));
+    const a = local.play(player.sample(local.live, side, local.confirmed));
+    const b = remote.play(peer.sample(remote.live, remote.side, remote.confirmed));
     if (!a || !b)
       throw new Error("Unexpected stall");
     const [home, away] = side === "home" ? [a.sample, b.sample] : [b.sample, a.sample];
@@ -199,4 +199,43 @@ test("backpressure preserves a serve click without combining stalled mouse trave
   ).toBe(true);
   expect(local.play(idle)?.sample).toEqual([0, 0, 0, 0, 41]);
   expect(local.live.service.phase).toBe("toss");
+});
+
+// A late lateral swipe looks like a straight passive block to Blue until
+// the packet arrives. Exercise the same serve and swipe on either side.
+function lateSwipe(side: Team, latency: number, sweep: number): number {
+  const server = createDuel(side);
+  const blue = new DuelOpponent();
+  const peer = new Prediction(side);
+  peer.reset(structuredClone(server));
+  const queue: Frame[] = [];
+  for (let tick = 1; tick <= 440 && !server.outcome && server.returns < 2; tick++) {
+    peer.reconcile();
+    const shot = unpackInput([0, 0, tick >= 219 && tick < 225 ? sweep : 0, 0, 1]);
+    const response = blue.sample(peer.live, side, peer.confirmed);
+    const { home, away } = side === "away"
+      ? { home: shot, away: response }
+      : { home: response, away: shot };
+    stepDuel(server, { home, away });
+    if (!peer.play(response))
+      throw new Error("Unexpected stall");
+    queue.push({
+      type: "frame",
+      tick,
+      epoch: 1,
+      pairs: [[packInput(home), packInput(away)]],
+      check: duelCheck(server),
+    });
+    if (tick % 2 === 0 && queue.length > latency)
+      deliver(queue.splice(0, 2), peer);
+  }
+  return server.returns;
+}
+
+test.each(["home", "away"] as const)("Blue at %s follows the confirmed angle after a late swipe", (
+  side,
+) => {
+  for (const sweep of [-13, 7])
+    for (const lag of [0, 8, 16])
+      expect(lateSwipe(side, lag, sweep)).toBe(2);
 });

@@ -13,17 +13,17 @@ const CONTACT = 1.35;
 const STANCE_GAP = 0.42;
 const SWING_LEAD = 0.2;
 
-function contactPoint(ball: BallState, serve: boolean): Vector3 | undefined {
+function contactPoint(ball: BallState, serve: boolean, bounced: boolean): Vector3 | undefined {
   // Read serve pace after the first bounce. Give a deep, fast serve room
   // to rise off the second bounce. Step into a soft one before it drops.
   const depth = serve
     ? Math.max(1.25, Math.min(1.55, CONTACT + 0.3 * (-ball.velocity.z - 4.5)))
     : CONTACT;
-  const shot = intercept(ball, 0.88, depth)?.ball;
+  const shot = intercept(ball, 0.88, depth, bounced)?.ball;
   // The grip limits how low the hand can reach over the table. If the
   // ball is already falling below that height, meet it nearer its peak.
   if (!shot || shot.position.y < TABLE.height + 0.16 && shot.velocity.y < 0)
-    return intercept(ball, 0.84, 1.18)?.ball.position ?? shot?.position;
+    return intercept(ball, 0.84, 1.18, bounced)?.ball.position ?? shot?.position;
   return shot.position;
 }
 
@@ -148,6 +148,7 @@ class Receive {
   private readonly base: Stroke;
   best: Stroke;
   private cost = Infinity;
+  private attempt = 0;
 
   constructor(game: Duel, point: Vector3) {
     this.base = {
@@ -161,12 +162,12 @@ class Receive {
     this.best = this.base;
   }
 
-  // At most one preview per tick during reaction time. Keep a safe
-  // first choice and commit before the feet start moving.
+  // Preview at most one candidate per tick. When the packet arrived
+  // late we can still refine the stroke as the feet start moving.
   consider(game: Duel, side: Team): void {
-    if (game.tick >= this.base.reactAt || this.cost < 0.49)
+    if (this.cost < 0.49 || this.attempt >= OPTIONS.length)
       return;
-    const option = OPTIONS[game.tick + REACTION - this.base.reactAt];
+    const option = OPTIONS[this.attempt++];
     if (!option)
       return;
     const { step = 0, push, lead, brush = 0 } = option;
@@ -180,21 +181,32 @@ class Receive {
   }
 }
 
+// A predicted impact can be a completely different stroke once the
+// other player's mouse deltas arrive. Read only the confirmed flight.
+// Reaction time runs from that sample while steering uses our live hand.
+function read(game: Duel, side: Team, confirmed: Duel): Receive | null | undefined {
+  if (game.feed !== confirmed.feed || game.struck !== confirmed.struck || confirmed.outcome)
+    return;
+  const { ball, service, phase } = confirmed;
+  if (service.phase !== "second" && service.phase !== "live")
+    return;
+  const incoming = side === "away" ? ball : turnBall(ball);
+  const point = contactPoint(incoming, service.phase === "second", phase === "open");
+  return point ? new Receive(confirmed, point) : null;
+}
+
 export class DuelOpponent {
   // Undefined awaits a read. Null means the shot is out of reach.
   private receive?: Receive | null;
 
-  sample(game: Duel, side: Team): SeatInput {
-    const { service, struck, phase, ball, outcome } = game;
+  sample(game: Duel, side: Team, confirmed = game): SeatInput {
+    const { service, struck, outcome } = game;
     const incoming = side === "away" ? struck : !struck;
     const reading = service.phase === "second" || service.phase === "live";
     if (!incoming || !reading || outcome)
       this.receive = undefined;
-    else if (this.receive === undefined && phase === "waiting") {
-      const incomingBall = side === "away" ? ball : turnBall(ball);
-      const point = contactPoint(incomingBall, service.phase === "second");
-      this.receive = point ? new Receive(game, point) : null;
-    }
+    else if (this.receive === undefined)
+      this.receive = read(game, side, confirmed);
     this.receive?.consider(game, side);
     return steer(game, side, this.receive?.best);
   }

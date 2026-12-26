@@ -94,9 +94,9 @@ function awayBounce(hit: CourtContact): boolean {
 
 // Predict once, after the player strikes. Choose a comfortable contact just
 // beyond the end line, reaching over the deck for short balls.
-export function intercept(live: BallState, floor: number, depth = 1.4): Intercept | undefined {
+export function intercept(live: BallState, floor: number, depth = 1.4, bounced = false): Intercept
+  | undefined {
   const ball = cloneBall(live);
-  let bounced = false;
   let best: Intercept | undefined;
   let cost = Infinity;
   for (let ticks = 1; ticks <= SIMULATION_HZ * 1.6; ticks++) {

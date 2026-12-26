@@ -83,7 +83,7 @@ class Seat {
       return;
     this.fraction--;
     client.reconcile();
-    const input = this.opponent.sample(client.live, client.side);
+    const input = this.opponent.sample(client.live, client.side, client.confirmed);
     if (client.live.service.phase === "live" && input.paddle.forward >= 10)
       input.paddle.forward = 58;
     const next = client.play(input);
