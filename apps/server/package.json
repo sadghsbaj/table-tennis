@@ -1,0 +1,8 @@
+{
+  "name": "@table-tennis/server",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node start.mjs" },
+  "dependencies": { "@table-tennis/game": "workspace:*", "ws": "8.23.4" },
+  "devDependencies": { "@types/node": "22.20.8", "@types/ws": "8.18.2", "tsx": "4.23.16" }
+}

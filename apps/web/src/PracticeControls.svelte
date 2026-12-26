@@ -12,6 +12,7 @@
   import { onMount } from "svelte";
 
   import { ContactSounds } from "./audio/contacts";
+  import { readPreferences } from "./design/session";
   import DuelPanel from "./DuelPanel.svelte";
   import { bindControls, type Capture, type Controls } from "./input/controls";
   import LatencyPanel from "./LatencyPanel.svelte";
@@ -96,8 +97,13 @@
   function activate(): void {
     if (controls.active)
       return;
-    if (score?.winner)
-      configure({ difficulty: score.difficulty, first: opposite(score.first) });
+    if (score?.winner) {
+      if (practice.duel?.network) {
+        restart();
+        score = undefined;
+      } else
+        configure({ difficulty: score.difficulty, first: opposite(score.first) });
+    }
     settings = false;
     if (!muted)
       void sounds.start();
@@ -144,6 +150,8 @@
   function restart(): void {
     paused = false;
     practice.restart();
+    if (practice.duel)
+      practice.setAutomatic(readPreferences().automatic);
     if (rally && capture !== "active") {
       started = false;
       practice.setPaused(true);
@@ -152,6 +160,8 @@
 
   function updateDrill(): void {
     practice.restart({ block }, alternate, serve ? serveMode : undefined);
+    if (practice.duel)
+      practice.setAutomatic(readPreferences().automatic);
     if (paused || rally)
       practice.setPaused(true);
   }
@@ -199,6 +209,11 @@
   }
 
   onMount(() => {
+    if (practice.duel) {
+      const preferences = readPreferences();
+      sensitivity = preferences.sensitivity;
+      practice.setAutomatic(preferences.automatic);
+    }
     practice.setStepListener((step) => {
       if (!muted && capture === "active")
         sounds.footfall(step);
@@ -225,6 +240,7 @@
       practice.setImpactListener(undefined);
       sounds.dispose();
       controls.dispose();
+      practice.duel?.network?.dispose();
     };
   });
 </script>
@@ -400,7 +416,10 @@
             max="3"
             step="0.05"
             bind:value={sensitivity}
-            onchange={() => remember("sensitivity", sensitivity)}
+            onchange={() => {
+              if (!practice.duel)
+                remember("sensitivity", sensitivity);
+            }}
           />
         </label>
         {#if serve}

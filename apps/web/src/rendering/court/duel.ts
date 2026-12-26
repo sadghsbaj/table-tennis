@@ -7,6 +7,8 @@ import {
   type TickInput,
 } from "@table-tennis/game";
 
+import { networkSession } from "../../online/session";
+
 import type { DrawPaddle } from "./paddle";
 
 const idle = {
@@ -16,6 +18,7 @@ const idle = {
 };
 
 export class DuelDrill {
+  readonly network = networkSession();
   profile: DuelProfile = "Mixed";
   probe = new DuelProbe(this.profile);
   private opponent = new DuelOpponent();
@@ -27,7 +30,13 @@ export class DuelDrill {
     this.paddle = paddle;
   }
 
+  get finished(): boolean {
+    return !this.network && !!this.probe.live.match.winner;
+  }
+
   restart(first: "home" | "away"): void {
+    if (this.network)
+      return this.network.client.restart();
     this.probe = new DuelProbe(this.profile, first);
     this.opponent = new DuelOpponent();
     this.remote = this.previous = duelPose(this.probe.live.away).blade;
@@ -35,10 +44,13 @@ export class DuelDrill {
 
   step(block: boolean, input: TickInput = idle): CourtContact[] {
     const { live } = this.probe;
-    const contacts = this.probe.step({
-      home: { ...input, block, manual: live.home.hand.paddle.manual },
-      away: this.opponent.sample(live, "away"),
-    });
+    const home = { ...input, block, manual: live.home.hand.paddle.manual };
+    const contacts = this.network
+      ? this.network.step(live, home)
+      : this.probe.step({
+        home,
+        away: this.opponent.sample(live, "away"),
+      });
     this.previous = this.remote;
     this.remote = duelPose(live.away).blade;
     return contacts;

@@ -1,10 +1,10 @@
-# 8.1 Independent singles inputs
+# 8. Multiplayer lab
 
 Can two players move, switch faces, serve and change a return up to contact
 without sharing a planned swing? Can another simulation recover the same
 score when their input streams arrive at different times?
 
-## Local test
+## 8.1 Local input replay
 
 Open **Input replay** at `/lab#duel`. Play a match against the blue paddle.
 The visible game is the immediate reference. A second simulation waits
@@ -43,27 +43,65 @@ The shared [point rules](../../packages/game/src/point.ts) handle the two
 bounces of a serve, lets, obstruction and scoring. The existing score fields
 `player` and `bot` denote home and away. Use the seat ID to identify a hitter.
 The controller stays outside the simulation. The [test opponent](../../packages/game/src/duel-opponent.ts)
-only supplies inputs and has access to the immediate reference game.
+only supplies inputs. Local replay gives it the immediate reference state.
+In a network duel it sees its own predicted state.
 
 During its 125 ms reaction delay, Blue previews at most one candidate per
 tick on a copy of the game. It varies footwork, timing, power and lateral
 brush to find a landing clear of the net and edges. Only mouse and movement
 inputs enter the live game and replay. Both seats can lean over the table
-by stepping up and extending the arm. Soft block also opens the visible
-face for slow balls with little topspin.
+by stepping up and extending the arm.
 
-## Next checks
+Without topspin the first wrist model needed a very open face to clear the
+net. Small changes of contact height then sent easy drives long. Soft block
+now models an upward rubber brush at contact. Only tangential surface speed
+changes. A rim hit, a missed swing and a serve bypass this assistance. Blue
+prefers ordinary topspin returns over flat, fast drives when both land well.
 
-1. **8.2** Run the authority in a separate process with two browser clocks.
-   Send tick-numbered input batches and acknowledge processed ticks. Start
-   with a second browser driving the blue paddle, then two human players.
-   Measure both round trips, time between updates and bytes per second.
-2. **8.3** Delay inputs and snapshots independently. Compare local prediction
-   with confirmed contacts, correction distance and time left before the
-   return. Test late direction changes, missed packets and reconnects.
-3. **8.4** Measure the actual Pi route through Caddy and Cloudflare from an
-   external network. Compare median and p95 latency with the LAN baseline.
-   Choose buffering and transport based on those measurements.
+## 8.2 Network duel
 
-The replay checks reproducibility. It cannot measure internet latency,
-prediction quality or how much time a remote opponent has to react.
+Use [the network lab](../../README.md#play-a-network-duel) with the Vite
+dev server. It proxies the same-origin `/lab/socket` to a separate Node
+process on loopback. A room has two seats. Solo mode runs the other seat
+in a Web Worker. Both clients use the same WebSocket protocol.
+
+- Clients batch two 120 Hz inputs with the number of the first tick.
+  The server bounds the queue and rejects gaps, duplicate ticks, invalid
+  axes and attempts to take an occupied seat.
+- The [room](../../apps/server/src/room.ts) steps only when it has both
+  inputs. It clocks the simulation and commits scores. Each acknowledgement
+  carries the input pairs, the final tick and a check value over ball,
+  spin, footwork, blade, rally and score data.
+- Both clients simulate the same coordinate system. Rotate the guest's
+  view at the rendering boundary, including the ball spin and impacts.
+- Joining, pausing, resuming, resyncing and restarting create a new epoch.
+  Both seats start from the same authoritative snapshot. Late batches
+  from older epochs are ignored. Rooms live until the last seat leaves.
+
+## 8.3 Prediction and playback
+
+[Prediction](../../apps/web/src/online/prediction.ts) advances the local hand
+immediately. Extrapolate remote movement briefly and never repeat mouse travel,
+clicks or flips. Check confirmed ticks, then replay only unacknowledged
+inputs. At 48 pending ticks, wait for the other seat. Keep button edges
+without accumulating a burst of mouse movement.
+
+[Playback](../../apps/web/src/online/playback.ts) buffers the remote blade
+and ball together on the far half. Catch up on the return so the local
+player strikes at simulation time. Emit contacts as the display clock
+crosses them. The score always comes from the confirmed timeline.
+
+**Ping** shows both WebSocket round trips. **Server** shows the committed
+tick and local lead. **Data** estimates JSON payload in both directions
+and the mean interval between updates. **Prediction** counts corrections
+over 1 cm before visual smoothing. **Sync** counts disagreements on confirmed
+ticks and requests a fresh snapshot after a mismatch.
+
+## Remaining checks
+
+Compare LAN measurements with the Pi through Caddy and Cloudflare. Measure
+median and p95 ping, late contacts, correction sizes and time to react to
+hard drives. Include asymmetric delay and long stalls. Reliable ordered
+delivery can still stall both players. Test real packet loss and reconnects
+before choosing production buffering. Add authenticated seats and expiry
+before public hosting. Online doubles and the main menu remain separate work.

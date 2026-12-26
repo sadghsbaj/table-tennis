@@ -12,6 +12,65 @@
     onscore: (match: Match) => void;
   } = $props();
 
+  let copied = $state(false);
+  let linkFailed = $state(false);
+
+  async function invite(): Promise<void> {
+    if (!drill.network)
+      return;
+    try {
+      await navigator.clipboard.writeText(drill.network.invite);
+      copied = true;
+    } catch {
+      linkFailed = true;
+    }
+  }
+
+  function connection(): {
+      mode: string;
+      serve: boolean;
+      delay: number;
+      error: string;
+      ready: boolean;
+      playing: boolean;
+      tick: number;
+      lead: number;
+      peak: number;
+      corrections: number;
+      best: number;
+      resets: number;
+      rtt: number;
+      peer: number;
+      rate: string;
+      interval: number;
+    }
+    | undefined {
+    const session = drill.network;
+    if (!session)
+      return;
+    const { client, config } = session;
+    const { confirmed, lead, peak, corrections } = client.prediction;
+    return {
+      mode: session.mode,
+      serve: config.side === "away",
+      delay: config.delay,
+      error: client.error,
+      ready: client.connected,
+      playing: client.playing,
+      tick: confirmed.tick,
+      lead,
+      peak: Math.round(100 * peak),
+      corrections,
+      best: confirmed.best,
+      resets: client.mismatches,
+      rtt: client.rtt,
+      peer: client.peer,
+      rate: client.rate.toFixed(1),
+      interval: Math.round(client.interval),
+    };
+  }
+
+  let net = $state.raw(connection());
   const profiles: DuelProfile[] = ["Direct", "Mixed", "Stress"];
 
   function snapshot(): {
@@ -25,7 +84,8 @@
     status: string;
   } {
     const { live, profile, lag, peak, replay, mismatches } = drill.probe;
-    const { match, service, outcome } = live;
+    const { service, outcome } = live;
+    const match = drill.network?.score ?? live.match;
     const serve = service.seat === "home:1";
     const ready = service.phase === "ready";
     const cue = serve ? ready ? "Click to toss" : "Swipe forward" : "Blue serves";
@@ -49,6 +109,7 @@
   const attempts = $derived(blue.landed + blue.out + blue.short + blue.missed);
 
   function refresh(): void {
+    net = connection();
     stats = snapshot();
     onscore(stats.match);
   }
@@ -69,35 +130,114 @@
 </script>
 
 {#if !hidden}
-  <aside class={{ playing }} aria-label="Input replay">
-    <h2>You {stats.match.player} – {stats.match.bot} Blue <span>{stats.status}</span></h2>
-    {#if !playing}
-      <p>
-        Play locally. A second simulation checks the same inputs from both paddles after a delay.
-      </p>
-      <div role="group" aria-label="Replay profile">
-        {#each profiles as profile (profile)}
-          <button aria-pressed={stats.profile === profile} onclick={() => change(profile)}>
-            {profile}
-          </button>
-        {/each}
+  {#if net}
+    <aside
+      class={{ playing }}
+      aria-label="Network duel"
+      data-tick={net.tick}
+      data-sync={net.resets}
+      data-best={net.best}
+      data-live={net.playing}
+    >
+      <h2>
+        You {stats.match.player} – {stats.match.bot} Blue
+        <span
+          >{net.error ||
+            (!net.ready
+              ? "Waiting for peer"
+              : !net.playing && !stats.match.winner
+                ? playing ? "Waiting for play" : "Paused"
+                : stats.status)}</span
+        >
+      </h2>
+      {#if !playing}
+        {#if net.mode === "solo"}
+          <p>Blue plays on a separate connection. Add round-trip delay to both clients.</p>
+          <div role="group" aria-label="Added round trip">
+            {#each [0, 60, 120, 200] as ms (ms)}
+              <a
+                href={"?net=solo&delay=" + ms + (net.serve ? "&serve" : "") + "#duel"}
+                aria-current={net.delay === ms ? "page" : undefined}
+                >{ms ? "+" + ms : "LAN"}</a
+              >
+            {/each}
+          </div>
+          <div class="links" role="group" aria-label="First serve">
+            <a
+              href={"?net=solo&delay=" + net.delay + "#duel"}
+              aria-current={!net.serve ? "page" : undefined}
+              >Blue serves</a
+            >
+            <a
+              href={"?net=solo&delay=" + net.delay + "&serve#duel"}
+              aria-current={net.serve ? "page" : undefined}
+              >You serve</a
+            >
+          </div>
+        {:else}
+          <p>Both players press Start match. Either can pause with Space.</p>
+          {#if net.mode === "host"}
+            <div>
+              <button onclick={invite}>{copied ? "Link copied" : "Copy invite link"}</button>
+            </div>
+            {#if linkFailed}<input
+              readonly
+              aria-label="Invite link"
+              value={drill.network?.invite}
+              onclick={(e) => e.currentTarget.select()}
+            />{/if}
+          {/if}
+        {/if}
+        <p>Server confirms both inputs at 120 Hz. Your own paddle responds immediately.</p>
+        <div>Data · update <b>{net.rate} kB/s · {net.interval} ms</b></div>
+        <div>Prediction &gt; 1 cm <b>{net.corrections} · max {net.peak} cm</b></div>
+        <div>Best rally <b>{net.best} returns</b></div>
+      {/if}
+      <div>Ping · you / Blue <b>{net.rtt} / {net.peer} ms</b></div>
+      <div>Server <b>{net.tick} ticks · +{net.lead}</b></div>
+      <div>Sync <b class={{ bad: net.resets > 0 }}>{net.resets} mismatches</b></div>
+      {#if !playing}
+        <div class="links">
+          <a href="?net=solo#duel">Solo</a><a href="?net=host#duel">Host</a><a href="/lab#duel"
+            >Replay</a
+          >
+        </div>
+      {/if}
+    </aside>
+  {:else}
+    <aside class={{ playing }} aria-label="Input replay" data-tick={stats.ticks}>
+      <h2>You {stats.match.player} – {stats.match.bot} Blue <span>{stats.status}</span></h2>
+      {#if !playing}
+        <p>
+          Play locally. A second simulation checks the same inputs from both paddles after a delay.
+        </p>
+        <div role="group" aria-label="Replay profile">
+          {#each profiles as profile (profile)}
+            <button aria-pressed={stats.profile === profile} onclick={() => change(profile)}>
+              {profile}
+            </button>
+          {/each}
+        </div>
+        <p>
+          Simulated one-way delays · {link.home} / {link.away} ms<br /> Jitter ±{link.jitter} ms ·
+          Stalls {link.stall} ms<br />Changing profiles restarts the match.
+        </p>
+      {/if}
+      <div>
+        {stats.profile} replay
+        <b class={{ bad: stats.mismatches > 0 }}>{stats.mismatches} mismatches</b>
       </div>
-      <p>
-        Simulated one-way delays · {link.home} / {link.away} ms<br /> Jitter ±{link.jitter} ms ·
-        Stalls {link.stall} ms<br />Changing profiles restarts the match.
-      </p>
-    {/if}
-    <div>
-      {stats.profile} replay
-      <b class={{ bad: stats.mismatches > 0 }}>{stats.mismatches} mismatches</b>
-    </div>
-    <div>Checked <b>{stats.ticks} ticks</b></div>
-    <div>Behind <b>{stats.lag} ms · Peak {stats.peak} ms</b></div>
-    {#if !playing && attempts}
-      <div>Blue returns <b>{blue.landed} / {attempts} in</b></div>
-      <div>{blue.out} out · {blue.short} short · {blue.missed} missed</div>
-    {/if}
-  </aside>
+      <div>Checked <b>{stats.ticks} ticks</b></div>
+      <div>Behind <b>{stats.lag} ms · Peak {stats.peak} ms</b></div>
+      {#if !playing && attempts}
+        <div>Blue returns <b>{blue.landed} / {attempts} in</b></div>
+        <div>{blue.out} out · {blue.short} short · {blue.missed} missed</div>
+      {/if}
+      {#if !playing}
+        <nav><a href="?net=solo#duel">Solo network</a><a href="?net=host#duel">Host 1v1</a></nav>
+      {/if}
+    </aside>
+  {/if}
 {/if}
 
 <style>
@@ -149,7 +289,27 @@
     color: #ffa290;
   }
 
-  button {
+  nav, .links {
+    display: flex;
+    gap: .35rem;
+    margin-top: .8rem;
+  }
+
+  input {
+    width: 100%;
+  }
+
+  a {
+    text-align: center;
+    text-decoration: none;
+  }
+
+  nav a:first-child, a[aria-current] {
+    color: #142a46;
+    background: #d7edff;
+  }
+
+  a, button {
     flex: 1;
     padding: .5rem;
     border: 0;
@@ -161,7 +321,7 @@
     cursor: default;
   }
 
-  button:hover {
+  a:hover, button:hover {
     background: #ffffff25;
   }
 

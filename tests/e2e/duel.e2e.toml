@@ -29,7 +29,7 @@ selector = "button.control"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "parseInt(document.querySelector('aside.playing div:nth-of-type(2) b')?.textContent) > 400"
+expr = "Number(document.querySelector('aside.playing')?.dataset.tick) > 400"
 timeout_ms = 25000
 
 [[steps]]
@@ -61,7 +61,7 @@ selector = "[aria-label='Replay profile'] button:first-child"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "document.querySelector('aside div:nth-last-child(2) b')?.textContent === '0 ticks'"
+expr = "document.querySelector('aside')?.dataset.tick === '0'"
 
 [[steps]]
 action = "expect"

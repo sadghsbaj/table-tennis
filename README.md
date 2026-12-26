@@ -2,8 +2,8 @@
 
 Play at `/` in a desktop browser with WebGL 2. Choose **Singleplayer** for
 **1v1** or **2v2**, or **Training** for the ball machine, rallies and serves.
-The first side to 11 with a two-point lead wins. Online play and invitations
-are still disabled.
+The first side to 11 with a two-point lead wins. The main menu keeps online play disabled while the
+[network lab](#play-a-network-duel) tests two independent clients.
 
 - Move with **WASD** or the arrow keys. Swipe the mouse to strike.
   Right-click to switch to manual flipping. Turn **Auto flip paddle** back
@@ -78,6 +78,23 @@ inputs with independent delays and stalls. **Behind** can rise during a
 stall. **Mismatches** should stay at zero. Changing the profile starts a
 new match. See the [test plan](specs/plans/017-multiplayer.md) for what
 this local comparison measures.
+
+## Play a network duel
+
+With `pnpm dev` running, open **Solo network** from `/lab#duel` or go to
+`/lab?net=solo#duel`. Start with **LAN** and **Blue serves**. Then try
+**+120** and **You serve**. Each selection starts a new room. The delay
+adds milliseconds to each client's round trip on top of the real connection.
+The second player runs in a worker with a separate WebSocket.
+
+For two human players, open **Host 1v1** at `/lab?net=host#duel`. Copy the
+invite link to a second computer that can reach the same dev URL. Use a
+reachable hostname on a trusted LAN. A localhost link stays on that machine.
+Both players click **Start match**. Either can pause with Space or release
+the mouse with Esc. Both must be active to resume. Reloading the original
+link reclaims a vacant seat while the other player remains connected.
+Closing both connections deletes the room. Keep this unauthenticated lab
+on a trusted network.
 
 ## Simulate latency
 
@@ -267,7 +284,10 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local URL printed by Vite. No game server or credentials are required.
+Open the local URL printed by Vite. The dev command also starts a loopback
+WebSocket server for network duels. Restart Vite after editing server or shared
+simulation code to reload both processes. The main game still runs locally.
+Static builds require a separate WebSocket route for the network lab.
 
 | Command           | Purpose                                    |
 | ----------------- | ------------------------------------------ |
@@ -281,6 +301,8 @@ Open the local URL printed by Vite. No game server or credentials are required.
 Run `mimir test e2e` with Chrome or Chromium. Mimir starts Vite on a free
 local port and enables GPU access for WebGL 2 in headless Chrome. On machines
 without GPU access, opt into software rendering for the local scenarios.
+If Vite is already running, use `mimir test e2e --url http://localhost:5173`
+with its actual URL.
 
 ```sh
 mimir test e2e --chrome-arg --use-gl=angle --chrome-arg --use-angle=swiftshader
@@ -290,6 +312,7 @@ Screenshots are in `.mimir/cache/e2e/runs/`.
 
 ## Project layout
 
+- [apps/server](apps/server) runs the authoritative 1v1 lab rooms.
 - [apps/web](apps/web) contains the Svelte UI and browser entry point.
 - [packages/game](packages/game) contains the TypeScript game model shared by the UI and tests.
 - [specs](specs) tracks [decisions](specs/adrs), [plans](specs/plans) and [reviews](specs/reviews).

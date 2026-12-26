@@ -1,0 +1,88 @@
+name = "Play against a separate WebSocket peer and pause together"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/lab#duel"
+
+[[steps]]
+action = "click"
+selector = "a[href='?net=solo#duel']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "aside[aria-label='Network duel']"
+
+[[steps]]
+action = "click"
+selector = "a[href='?net=solo&delay=120#duel']"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('aside.playing')?.dataset.tick) > 400"
+timeout_ms = 27000
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('aside')?.dataset.best) >= 2 && document.querySelector('aside')?.dataset.sync === '0'"
+timeout_ms = 12000
+
+[[steps]]
+action = "screenshot"
+out = "online-live.png"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside:not(.playing)')?.dataset.live === 'false'"
+
+[[steps]]
+action = "screenshot"
+out = "online-paused.png"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('aside.playing')?.dataset.tick) > 540 && document.querySelector('aside')?.dataset.sync === '0'"
+timeout_ms = 20000
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "click"
+selector = "a[href='?net=solo&delay=120&serve#duel']"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('aside.playing')?.dataset.tick) > 80 && document.querySelector('aside')?.textContent.includes('Click to toss')"
+timeout_ms = 9000
+
+[[steps]]
+action = "screenshot"
+out = "online-guest.png"

@@ -1,0 +1,50 @@
+name = "A second browser context can join the invite, leave and take its seat again"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/lab?net=host#duel"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "new URLSearchParams(location.search).get('room')?.length === 24 && document.querySelector('aside')?.textContent.includes('Waiting for peer')"
+
+[[steps]]
+action = "eval"
+expr = """
+const guest = document.createElement('iframe');
+guest.id = "guest";
+guest.src = location.href.replace('net=host','net=join');
+guest.style.cssText = "width:640px;height:540px;position:fixed;right:0;top:82px;z-index:99";
+document.body.appendChild(guest);
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside')?.textContent.includes('Paused') && document.querySelector('#guest')?.contentDocument.querySelector('aside')?.textContent.includes('Paused')"
+timeout_ms = 15000
+
+[[steps]]
+action = "screenshot"
+out = "both-views.png"
+
+[[steps]]
+action = "eval"
+expr = "document.querySelector('#guest').src = 'about:blank'"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside')?.textContent.includes('Waiting for peer')"
+
+[[steps]]
+action = "eval"
+expr = "document.querySelector('#guest').src = location.href.replace('net=host','net=join')"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside')?.textContent.includes('Paused') && document.querySelector('#guest')?.contentDocument.querySelector('aside')?.textContent.includes('Paused')"
+timeout_ms = 15000

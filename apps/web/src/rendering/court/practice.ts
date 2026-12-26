@@ -189,7 +189,12 @@ export function createPractice(
     if (duel) {
       rememberPose();
       const sample = input?.step(endMs);
-      advanceBall(() => duel.step(controls.block, sample));
+      advanceBall(() => {
+        const hits = duel.step(controls.block, sample);
+        player = duel.probe.live.home.player;
+        hand = duel.probe.live.home.hand;
+        return hits;
+      });
       current = hand.blade;
       return;
     }
@@ -227,8 +232,11 @@ export function createPractice(
     const feed = machine.feed;
     const outgoing = machine.struck;
     const live = !training?.outcome && !team?.outcome && !duel?.probe.live.outcome;
+    const age = machine.age;
     const hits = simulate();
-    if (feed !== machine.feed)
+    if (duel?.network && machine.age === age && feed === machine.feed)
+      return;
+    if (feed !== machine.feed || machine.age < age)
       beginFlight();
     recordImpacts(hits, live);
     if (onStep)
@@ -368,7 +376,7 @@ export function createPractice(
       input = source;
     },
     advance(timestamp) {
-      if (duel?.probe.live.match.winner)
+      if (duel?.finished)
         return;
       if (training?.match?.winner || team?.match?.winner) {
         if (finishTicks < 2.4 * SIMULATION_HZ) {
@@ -400,9 +408,11 @@ export function createPractice(
       input?.reset();
     },
     setAutomatic(automatic) {
+      duel?.network?.setAutomatic(automatic);
       hand.paddle.manual = !automatic;
     },
     setPaused(value, rehearse = !match && !team && !duel) {
+      duel?.network?.client.ready(!value);
       frozen = value && !rehearse;
       if (value && rehearse)
         cancelStroke(hand);

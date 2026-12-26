@@ -24,7 +24,7 @@
   const machine = $derived(mode === "machine" || pairDrill || rally);
   const titles = {
     match: "Singles",
-    duel: "Input replay",
+    duel: new URLSearchParams(location.search).has("net") ? "Network duel" : "Input replay",
     doubles: "Free Doubles",
     pair: "Pair drill",
     serve: "Serve",

@@ -69,3 +69,17 @@ export { LatencyRally, DEFAULT_LINK, type LinkSettings } from "./latency";
 export { createDuel, stepDuel, duelPose, type Duel, type SeatInput, type DuelInputs } from "./duel";
 export { DuelOpponent } from "./duel-opponent";
 export { DuelProbe, DUEL_PROFILES, type DuelProfile } from "./duel-probe";
+export type { Team } from "./paddle-contact";
+export {
+  MAX_LEAD,
+  packInput,
+  unpackInput,
+  validSample,
+  duelCheck,
+  duelView,
+  turnContact,
+  type Sample,
+  type Command,
+  type Update,
+} from "./duel-wire";
+export { turnBall } from "./team-body";
