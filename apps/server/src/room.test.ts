@@ -158,3 +158,18 @@ test("a brief outage on both seats keeps the last confirmed tick until expiry", 
   room.leave("home");
   expect(room.expired(performance.now())).toBe(true);
 });
+
+test("only the original account can reclaim a disconnected seat", () => {
+  const room = new Room();
+  const updates: Update[] = [];
+  const send = (update: Update): void => {
+    updates.push(update);
+  };
+  expect(room.join("home", send, "a")).toBe(true);
+  expect(room.join("away", send, "b")).toBe(true);
+  room.leave("home", true);
+  expect(room.join("home", send, "b")).toBe(false);
+  expect(room.join("home", send, "c")).toBe(false);
+  expect(room.join("home", send, "a")).toBe(true);
+  expect(updates.at(-1)).toMatchObject({ type: "state", connected: true });
+});

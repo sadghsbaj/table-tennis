@@ -1,100 +1,45 @@
-import type { IncomingMessage } from "node:http";
+import { mkdir } from "node:fs/promises";
+import { createServer } from "node:http";
+import paths from "node:path";
 
-import { WebSocket, WebSocketServer } from "ws";
-import type { Update } from "@table-tennis/game";
+import { attachDuels } from "./duels";
+import { handler, identity } from "./http";
+import { openProfiles } from "./profiles";
 
-import { Room } from "./room";
-
-const rooms = new Map<string, Room>();
-// Abnormal WebSocket termination or a deliberate interruption in the lab.
-const interruptions = new Set([1006, 4001]);
-const server = new WebSocketServer({
-  host: "127.0.0.1",
-  port: Number(process.env.PORT ?? 8787),
-  path: "/lab/socket",
-  maxPayload: 8192,
-  verifyClient: ({ origin, req }: { origin: string; req: IncomingMessage }) =>
-    URL.canParse(origin) && new URL(origin).host === req.headers.host,
-});
-
-server.on("listening", () => {
-  const address = server.address();
-  if (typeof address === "object" && address) {
-    if (process.send)
-      process.send(address.port);
-    else
-      process.stdout.write("Duel server listening on loopback port " + address.port + "\n");
-  }
-});
-
-function monitor(socket: WebSocket): () => void {
-  let alive = true;
-  const heartbeat = setInterval(
-    () => {
-      if (!alive)
-        return socket.terminate();
-      alive = false;
-      socket.ping();
-    },
-    // Retire a half-open connection before the client watchdog retries.
-    2500,
+async function start(): Promise<void> {
+  const origin = new URL(process.env.APP_ORIGIN ?? "");
+  if (origin.protocol !== "https:" || origin.origin !== process.env.APP_ORIGIN)
+    throw new Error("APP_ORIGIN must be the external HTTPS origin");
+  const data = process.env.DATA_DIR;
+  if (!data)
+    throw new Error("Set DATA_DIR outside the release directory");
+  await mkdir(data, { recursive: true, mode: 0o700 });
+  const profiles = await openProfiles(paths.join(data, "tabletennis.sqlite"));
+  const server = createServer(
+    { requestTimeout: 15000, headersTimeout: 10000 },
+    handler(process.env.WEB_ROOT ?? "web", origin, profiles),
   );
-  socket.on("pong", () => {
-    alive = true;
-  });
-  return () => clearInterval(heartbeat);
+  const stop = attachDuels(
+    server,
+    (req) => req.headers.origin === origin.origin ? identity(req, origin) : undefined,
+  );
+  server.listen(
+    Number(process.env.PORT ?? 8021),
+    "127.0.0.1",
+    () => {
+      const address = server.address();
+      if (address && typeof address === "object") {
+        process.send?.(address.port);
+        process.stdout.write("Table Tennis listening on loopback port " + address.port + "\n");
+      }
+    },
+  );
+  function shutdown(): void {
+    stop();
+    server.close(() => profiles.close());
+  }
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
 }
 
-function send(socket: WebSocket, message: Update): void {
-  if (socket.bufferedAmount > 128 * 1024)
-    socket.terminate();
-  else if (socket.readyState === WebSocket.OPEN)
-    socket.send(JSON.stringify(message));
-}
-
-server.on("connection", (socket, req) => {
-  const query = new URL(req.url ?? "/", "http://localhost").searchParams;
-  const id = query.get("room") ?? "";
-  const side = query.get("side");
-  if (!/^[a-f0-9]{24}$/.test(id) || side !== "home" && side !== "away") {
-    socket.close(1008, "Invalid room");
-    return;
-  }
-  const room = rooms.get(id) ?? new Room();
-  if (!room.join(side, (message) => send(socket, message))) {
-    socket.close(1008, "Seat occupied");
-    return;
-  }
-  rooms.set(id, room);
-  const stopHeartbeat = monitor(socket);
-  socket.on("message", (data) => {
-    try {
-      if (Buffer.isBuffer(data) && room.receive(side, JSON.parse(data.toString("utf8"))))
-        return;
-    } catch {
-      // Ignore malformed commands and release their seat.
-    }
-    socket.close(1008, "Invalid command");
-  });
-  socket.on("error", () => socket.terminate());
-  socket.on("close", (code) => {
-    stopHeartbeat();
-    room.leave(side, interruptions.has(code));
-    if (room.expired(performance.now()))
-      rooms.delete(id);
-  });
-});
-
-setInterval(
-  () => {
-    const now = performance.now();
-    for (const [id, room] of rooms) {
-      if (room.expired(now))
-        rooms.delete(id);
-      else
-        room.advance(now);
-    }
-  },
-  1000 / 60,
-);
-process.on("disconnect", () => process.exit());
+void start();

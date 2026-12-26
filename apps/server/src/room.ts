@@ -23,6 +23,7 @@ const STEP = 1000 / SIMULATION_HZ;
 
 export class Room {
   private seats: Partial<Record<Team, Peer>> = {};
+  private owners: Partial<Record<Team, string>> = {};
   private game = createDuel();
   private epoch = 0;
   private due = 0;
@@ -32,9 +33,11 @@ export class Room {
     return !this.seats.home && !this.seats.away;
   }
 
-  join(side: Team, send: Peer["send"]): boolean {
-    if (this.seats[side])
+  join(side: Team, send: Peer["send"], user = "local"): boolean {
+    // Hold the original seat across a reconnect. Solo lab uses both seats.
+    if (this.seats[side] || this.owners[side] && this.owners[side] !== user)
       return false;
+    this.owners[side] = user;
     this.seats[side] = { send, ready: false, rtt: 0, queue: [] };
     this.transition();
     return true;
@@ -52,6 +55,10 @@ export class Room {
     this.transition();
   }
 
+  private get playing(): boolean {
+    return !!this.seats.home?.ready && !!this.seats.away?.ready && !this.game.match.winner;
+  }
+
   private state(): Extract<Update, { type: "state" }> {
     const { home, away } = this.seats;
     return {
@@ -59,7 +66,7 @@ export class Room {
       game: this.game,
       epoch: this.epoch,
       connected: !!home && !!away,
-      playing: !!home?.ready && !!away?.ready && !this.game.match.winner,
+      playing: this.playing,
     };
   }
 
@@ -124,7 +131,7 @@ export class Room {
   }
 
   private enqueue(seat: Peer, cmd: Extract<Command, { type: "input" }>): boolean {
-    if (cmd.epoch !== this.epoch || !this.state().playing)
+    if (cmd.epoch !== this.epoch || !this.playing)
       return true;
     const { tick, samples } = cmd;
     if (
@@ -141,7 +148,7 @@ export class Room {
 
   advance(now: number): void {
     const { home, away } = this.seats;
-    if (!home || !away || !this.state().playing)
+    if (!home || !away || !this.playing)
       return;
     // Keep a small catch-up budget after a late packet. Neither a fast
     // sender nor a backlog can run the authority ahead of wall time.

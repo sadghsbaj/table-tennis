@@ -2,7 +2,15 @@
   "name": "@table-tennis/server",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node start.mjs" },
+  "scripts": {
+    "dev": "node start.mjs",
+    "build": "esbuild server=src/main.ts database=src/database.ts --bundle --platform=node --format=cjs --target=node22 --out-extension:.js=.cjs --outdir=dist"
+  },
   "dependencies": { "@table-tennis/game": "workspace:*", "ws": "8.23.4" },
-  "devDependencies": { "@types/node": "22.20.8", "@types/ws": "8.18.2", "tsx": "4.23.16" }
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.16"
+  }
 }

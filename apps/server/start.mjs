@@ -1,3 +1,3 @@
 import "tsx";
 
-await import("./src/main.ts");
+await import("./src/dev.ts");
