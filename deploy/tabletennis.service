@@ -1,0 +1,26 @@
+# Managed by table-tennis deploy.sh
+[Unit]
+Description=Table Tennis HTTP and multiplayer server
+After=network.target
+
+[Service]
+Type=exec
+User=@USER@
+WorkingDirectory=/srv/tabletennis/current
+EnvironmentFile=/srv/tabletennis/current/server.env
+Environment=NODE_ENV=production PORT=8021 DATA_DIR=/srv/tabletennis/data
+ExecStart=/usr/bin/node server.cjs
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/tabletennis/data
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

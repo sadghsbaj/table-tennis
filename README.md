@@ -106,7 +106,7 @@ Both players click **Start match**. Either can pause with Space or release
 the mouse with Esc. Both must be active to resume. Reloading the original
 link reclaims a vacant seat while the other player remains connected.
 Leaving normally deletes an empty room. If the last socket drops unexpectedly,
-the server keeps the room for 15 seconds. Keep this unauthenticated lab on a
+the server keeps the room for 15 seconds. Keep the unauthenticated Vite server on a
 trusted network.
 
 ## Simulate latency
@@ -289,7 +289,7 @@ movement yet.
 
 ## Local development
 
-Use Node.js 22.12+ on the 22.x line or Node.js 24 LTS and pnpm 12.25.1.
+Use Node.js 22.13+ on the 22.x line or Node.js 24 LTS and pnpm 12.25.1.
 From the repository root, run
 
 ```sh
@@ -300,14 +300,15 @@ pnpm dev
 Open the local URL printed by Vite. The dev command also starts a loopback
 WebSocket server for network duels. Restart Vite after editing server or shared
 simulation code to reload both processes. The main game still runs locally.
-Static builds require a separate WebSocket route for the network lab.
+For the production service, see [Deployment](deploy/README.md).
 
 | Command           | Purpose                                    |
 | ----------------- | ------------------------------------------ |
 | `pnpm test`       | Run all colocated Vitest tests once        |
 | `pnpm test:watch` | Rerun tests as files change                |
-| `pnpm build`      | Build the browser app into `apps/web/dist` |
-| `pnpm preview`    | Serve the last production build locally    |
+| `pnpm build`      | Bundle the browser and the Node server into their respective `dist` directories |
+| `pnpm test:server` | Test the built service with a temporary database and two WebSocket clients |
+| `pnpm preview`    | Preview the browser bundle without a game server |
 
 ## Browser checks
 
@@ -325,7 +326,7 @@ Screenshots are in `.mimir/cache/e2e/runs/`.
 
 ## Project layout
 
-- [apps/server](apps/server) runs the authoritative 1v1 lab rooms.
+- [apps/server](apps/server) serves the game, profiles and authoritative 1v1 lab rooms.
 - [apps/web](apps/web) contains the Svelte UI and browser entry point.
 - [packages/game](packages/game) contains the TypeScript game model shared by the UI and tests.
 - [specs](specs) tracks [decisions](specs/adrs), [plans](specs/plans) and [reviews](specs/reviews).

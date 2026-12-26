@@ -124,10 +124,25 @@ within an epoch. **Server** shows the committed tick and local lead.
 **Sync** counts disagreements on confirmed ticks. A disagreement requests
 a fresh snapshot.
 
+## 8.4 Private deployment
+
+The [Node service](../../apps/server/src/main.ts) binds to loopback. The
+development server and the production service both use the same room and
+simulation code. Only Vite starts the anonymous development entry point.
+In production the first verified user on each side owns that seat for the
+life of the room. One account may take both seats for the solo network lab.
+Keep lab matches out of player statistics.
+
+Run the [deployment checks](../../deploy/README.md) before publishing the
+route. Test a failed activation and a successful update. Verify that SQLite
+survives both. Compare confirmed frames between the desktop and the Pi
+using identical inputs.
+
 ## Remaining checks
 
 Compare LAN measurements with the Pi through Caddy and Cloudflare. Measure
 median and p95 ping, late contacts, correction sizes and time to react to
 hard drives. Test real packet loss and reconnects. Ordered delivery can
-still stall both players. Add authenticated seats before public hosting.
+still stall both players. Verify login, group access and socket upgrades
+through the real proxy before inviting players.
 Online doubles and the main menu remain separate work.
