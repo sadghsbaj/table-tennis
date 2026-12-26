@@ -6,6 +6,7 @@ import {
   createTeamMatch,
   createTeamRally,
   createTraining,
+  defaultLook,
   DuelOpponent,
   duelPose,
   SIMULATION_HZ,
@@ -14,10 +15,12 @@ import {
   stepTeamRally,
   stepTraining,
   stepTrainingHand,
+  styles,
   TABLE,
   teamHand,
   TOSS_TICKS,
   unpackInput,
+  type Appearance,
   type Difficulty,
   type PaddlePose,
   type PartnerBody,
@@ -41,14 +44,17 @@ import { paddleModel, poseBlade } from "../court/paddle";
 
 import { createActor } from "./actor";
 import { createBody } from "./body";
+import { fitHair, outfit } from "./figure";
+import hairUrl from "./hair.glb?url&inline";
 import { joint } from "./limb";
+import femaleUrl from "./partner-female.glb?url&inline";
 import rigUrl from "./partner.glb?url&inline";
 import { gripPose, RemoteMotion } from "./remote";
 import { teamAnimation, teammateVisibility } from "./team";
 
 // Load the shipped rig, clip channels and bind transforms. Only image
 // decoding needs a browser and is covered by the WebGL scenario.
-async function loadRig(): Promise<GLTF> {
+async function parse(url: string): Promise<GLTF> {
   const loader = new GLTFLoader();
   loader.register(
     () => ({
@@ -56,11 +62,51 @@ async function loadRig(): Promise<GLTF> {
       loadTexture: () => Promise.resolve(new Texture()),
     }),
   );
-  const file = await (await fetch(rigUrl)).arrayBuffer();
+  const file = await (await fetch(url)).arrayBuffer();
   return loader.parseAsync(file, "");
 }
 
-async function player(): Promise<
+type Body = Appearance["body"];
+async function loadRig(body: Body = "Male"): Promise<GLTF> {
+  const rig = await parse(body === "Male" ? rigUrl : femaleUrl);
+  const cuts = await parse(hairUrl);
+  fitHair(rig.scene, cuts.scene, body);
+  return rig;
+}
+
+test.each(styles.body)("%s keeps the built-in cut on court without the extra hairstyles", async (
+  body,
+) => {
+  const { scene } = await parse(body === "Male" ? rigUrl : femaleUrl);
+  fitHair(scene, undefined, body);
+  const kit = outfit(scene);
+  kit.change({ ...defaultLook, body, hair: "Bob", shade: "Copper" });
+  expect(joint(scene, body === "Male" ? "Parted" : "Buns").visible).toBe(true);
+  expect(kit.materials.find((m) => m.name === "Hair")?.color.getHex()).toBe(0xa74323);
+});
+
+test.each(styles.body)("%s styles are cosmetic and keep the original grip and skeleton", async (
+  body,
+) => {
+  const { scene, animations } = await loadRig(body);
+  const socket = joint(scene, "Paddle");
+  const kit = outfit(scene);
+  const before = socket.getWorldPosition(new Vector3());
+  expect(animations.map((a) => a.name)).toContain("17 Ready");
+  for (const hair of styles.hair) {
+    kit.change({ ...defaultLook, body, hair, kit: "Ocean", eyes: "Green" });
+    expect(joint(scene, hair).visible).toBe(true);
+    expect(socket.getWorldPosition(new Vector3())).toEqual(before);
+    for (const other of styles.hair) {
+      const undercut = body === "Female" && hair === "Parted" && other === "Crop";
+      if (other !== hair && !undercut)
+        expect(joint(scene, other).visible).toBe(false);
+    }
+  }
+  expect(kit.materials.find((m) => m.name === "Team")?.color.getHex()).toBe(0x246ed9);
+});
+
+async function player(body: Body = "Male"): Promise<
   {
     scene: Object3D;
     draw(training: Training, previous?: PaddlePose, alpha?: number): Vector3;
@@ -68,7 +114,7 @@ async function player(): Promise<
     body: PartnerBody;
   }
 > {
-  const { scene, animations } = await loadRig();
+  const { scene, animations } = await loadRig(body);
   const animate = createActor(scene, animations);
   const blade = paddleModel(true);
   const bounds = new Box3();
@@ -100,8 +146,10 @@ async function player(): Promise<
   return { scene, draw, palm, body: createBody(scene, animate) };
 }
 
-test("the palm presents the real ball and the opening swing meets it", async () => {
-  const { draw, palm } = await player();
+test.each(styles.body)("%s palm presents the real ball and the opening swing meets it", async (
+  body,
+) => {
+  const { draw, palm } = await player(body);
   const match = createTraining();
   const start = draw(match);
   expect(palm.getWorldPosition(new Vector3()).distanceTo(match.ball.position)).toBeCloseTo(
@@ -116,10 +164,10 @@ test("the palm presents the real ball and the opening swing meets it", async () 
   expect(draw(createTraining()).distanceTo(start)).toBeLessThan(0.0001);
 });
 
-test(
-  "the serving hand releases behind the line and the live blade meets the falling ball",
-  async () => {
-    const { draw, palm } = await player();
+test.each(styles.body)(
+  "%s serving hand releases behind the line and the live blade meets the falling ball",
+  async (body) => {
+    const { draw, palm } = await player(body);
     for (let turn = 0; turn < 6; turn++) {
       const match = createTraining("bot", turn);
       const at = match.service?.at ?? 0;
@@ -159,17 +207,13 @@ function shot(tick: number, direction: number, power: number): TickInput {
   };
 }
 
-test.each([
-  { direction: -1, power: 0 },
-  { direction: 1, power: 0 },
-  { direction: -1, power: 32 },
-  { direction: 1, power: 32 },
-  { direction: -1, power: 120 },
-  { direction: 1, power: 120 },
-])(
-  "meet the live ball at the half tick and recover smoothly ($direction, power $power)",
-  async ({ direction, power }: { direction: number; power: number }) => {
-    const { draw, scene, body } = await player();
+const returns = styles.body.flatMap(
+  (rig) => [-1, 1].flatMap((direction) => [0, 32, 120].map((power) => ({ rig, direction, power }))),
+);
+test.each(returns)(
+  "$rig meets the live ball at the half tick and recovers smoothly ($direction, power $power)",
+  async ({ rig, direction, power }) => {
+    const { draw, scene, body } = await player(rig);
     const head = joint(scene, "Head");
     const hips = joint(scene, "pelvis");
     const match = createTraining();
@@ -292,8 +336,10 @@ test.each([
   expect(match.best).toBe(count);
 });
 
-test("the ready pose covers the visible partner and leaves space beside the head", async () => {
-  const { body } = await player();
+test.each(styles.body)("%s body follows the ready pose and leaves space beside the head", async (
+  rig,
+) => {
+  const { body } = await player(rig);
   function target(x: number, y: number): string | undefined {
     const match = createTraining();
     match.age = 90;
@@ -309,13 +355,15 @@ test("the ready pose covers the visible partner and leaves space beside the head
   expect(target(-0.055, 1.53)).toBe("head");
   expect(target(0.13, 1.53)).toBeUndefined();
   expect(target(-0.30, 1.22)).toBe("arm");
-  expect(target(0.27, 1.17)).toBe("hand");
+  // The free hand sits further in on the narrower frame.
+  const palm = rig === "Male" ? target(0.27, 1.17) : target(0.21, 1.13);
+  expect(palm).toBe("hand");
   expect(target(-0.055, 1.2)).toBe("torso");
   expect(target(0.24, 0.05)).toBe("foot");
 });
 
-test("head and eyes follow placement without moving a collision capsule", async () => {
-  const { scene, body, draw } = await player();
+test.each(styles.body)("%s eyes track the ball without moving a collision capsule", async (rig) => {
+  const { scene, body, draw } = await player(rig);
   const state = createTraining("player");
   state.age = 95;
   const head = joint(scene, "Head");
@@ -399,8 +447,8 @@ test("all three doubles grips meet the simulated ball at sub-tick contact", asyn
   const team = createTeamRally();
   const rigs = new Map([
     ["away:1", await player()],
-    ["away:2", await player()],
-    ["home:2", await player()],
+    ["away:2", await player("Female")],
+    ["home:2", await player("Female")],
   ]);
   const view = createTraining();
   const seen = new Set<string>();
@@ -515,8 +563,10 @@ function jerseyClearance(scene: Object3D, blade: Object3D): number {
   return closest;
 }
 
-test("remote grip follows the live blade through the toss, contact and recovery", async () => {
-  const { scene, animations } = await loadRig();
+test.each(
+  styles.body,
+)("%s remote grip follows the live blade through the toss, contact and recovery", async (body) => {
+  const { scene, animations } = await loadRig(body);
   const act = createActor(scene, animations);
   const paddle = paddleModel(true, true);
   const socket = joint(scene, "Paddle");
@@ -562,8 +612,10 @@ test("remote grip follows the live blade through the toss, contact and recovery"
   expect(jump).toBeLessThan(0.035);
 });
 
-test("remote steps and face changes preserve the handle and both rubber planes", async () => {
-  const { scene, animations } = await loadRig();
+test.each(
+  styles.body,
+)("%s remote steps and face changes preserve the handle and both rubber planes", async (body) => {
+  const { scene, animations } = await loadRig(body);
   const act = createActor(scene, animations);
   const blade = paddleModel(true, true);
   const reference = paddleModel(false, true);
@@ -642,29 +694,34 @@ function forearmGap(scene: Object3D): number {
   return gap;
 }
 
-test("the remote forearm clears the shirt and the free hand opens on a wide backhand", async () => {
-  const { scene, animations } = await loadRig();
-  const act = createActor(scene, animations);
-  const blade = paddleModel(true, true);
-  const palm = joint(scene, "middle_01_l");
-  const game = createDuel("home");
-  const motion = new RemoteMotion(game);
-  const home = unpackInput([0, 0, 0, 0, 3]);
-  for (let i = 0; i < 72; i++) {
-    const away = unpackInput([0, 0, i < 20 ? -17 : 0, 0, i === 40 ? 7 : 3]);
-    const hits = stepDuel(game, { home, away });
-    motion.update(game.age, hits);
-    const pose = gripPose(duelPose(game.away).blade);
-    poseBlade(blade, pose, pose, 1);
-    act(blade, motion, game.age);
-    if (i === 34)
-      expect(blade.position.x - motion.root.x).toBeGreaterThan(0.4);
-    if (i % 4 === 0) {
-      expect(forearmGap(scene)).toBeGreaterThan(0.06);
-      expect(palm.getWorldPosition(new Vector3()).distanceTo(blade.position)).toBeGreaterThan(0.14);
+test.each(styles.body)(
+  "%s the remote forearm clears the shirt and the free hand opens on a wide backhand",
+  async (body) => {
+    const { scene, animations } = await loadRig(body);
+    const act = createActor(scene, animations);
+    const blade = paddleModel(true, true);
+    const palm = joint(scene, "middle_01_l");
+    const game = createDuel("home");
+    const motion = new RemoteMotion(game);
+    const home = unpackInput([0, 0, 0, 0, 3]);
+    for (let i = 0; i < 72; i++) {
+      const away = unpackInput([0, 0, i < 20 ? -17 : 0, 0, i === 40 ? 7 : 3]);
+      const hits = stepDuel(game, { home, away });
+      motion.update(game.age, hits);
+      const pose = gripPose(duelPose(game.away).blade);
+      poseBlade(blade, pose, pose, 1);
+      act(blade, motion, game.age);
+      if (i === 34)
+        expect(blade.position.x - motion.root.x).toBeGreaterThan(0.4);
+      if (i % 4 === 0) {
+        expect(forearmGap(scene)).toBeGreaterThan(0.06);
+        expect(palm.getWorldPosition(new Vector3()).distanceTo(blade.position)).toBeGreaterThan(
+          0.14,
+        );
+      }
     }
-  }
-});
+  },
+);
 
 test(
   "the whole remote pose interpolates with the blade through a running face change",
@@ -697,8 +754,10 @@ test(
   },
 );
 
-test("a full reach at the net keeps the remote hips behind the end line", async () => {
-  const { scene, animations } = await loadRig();
+test.each(
+  styles.body,
+)("%s a full reach at the net keeps the remote hips behind the end line", async (body) => {
+  const { scene, animations } = await loadRig(body);
   const act = createActor(scene, animations);
   const blade = paddleModel(true, true);
   const game = createDuel("home");

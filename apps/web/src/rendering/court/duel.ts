@@ -1,4 +1,5 @@
 import {
+  decodeLook,
   DuelOpponent,
   duelPose,
   DuelProbe,
@@ -41,7 +42,7 @@ export class DuelDrill {
     );
     this.previous = this.remote = duelPose(this.probe.live.away).blade;
     if (this.network) {
-      this.avatar = createPartner(scene, true);
+      this.avatar = createPartner(scene, decodeLook(ticket?.opponent));
       this.motion = new RemoteMotion(this.probe.live);
     } else
       this.paddle = createPracticePaddle(scene, true);

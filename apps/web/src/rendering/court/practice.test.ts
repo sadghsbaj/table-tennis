@@ -5,6 +5,7 @@ import {
   FOOTWORK,
   MACHINE_OUTLET,
   SIMULATION_HZ,
+  styles,
   TABLE,
   type CourtContact,
   type PaddlePose,
@@ -18,6 +19,30 @@ import { disposeModel } from "./model";
 import { paddleModel, poseBlade } from "./paddle";
 import { createPractice, type Practice } from "./practice";
 import { sampleFlight } from "./trajectory";
+
+test(
+  "the player's paddle finish never changes the contact geometry or another player's blade",
+  () => {
+    const paddle = paddleModel(false);
+    const other = paddleModel(true);
+    const reference = new Box3().setFromObject(paddle, true);
+    const colors = new Set<number>();
+    const otherColor = other.rubber.color.getHex();
+    for (const style of styles.paddle) {
+      paddle.refinish(style);
+      const remote = paddleModel(true, false, style);
+      colors.add(paddle.rubber.color.getHex());
+      expect(remote.rubber.color.equals(paddle.rubber.color)).toBe(true);
+      expect(new Box3().setFromObject(paddle, true)).toEqual(reference);
+      expect(new Box3().setFromObject(remote, true)).toEqual(reference);
+      expect(other.rubber.color.getHex()).toBe(otherColor);
+      disposeModel(remote);
+    }
+    expect(colors.size).toBe(styles.paddle.length);
+    disposeModel(paddle);
+    disposeModel(other);
+  },
+);
 
 test("Q and E have no effect on a central drive", () => {
   function drive(keys: string[]): CourtContact[] {

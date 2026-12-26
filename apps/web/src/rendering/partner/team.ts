@@ -11,10 +11,9 @@ import {
 import {
   Group,
   MathUtils,
-  MeshStandardMaterial,
-  SkinnedMesh,
   Vector3,
   type AnimationClip,
+  type MeshStandardMaterial,
   type Object3D,
 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -25,45 +24,12 @@ import { paddleModel, poseBlade } from "../court/paddle";
 import type { Gaze } from "../court/practice";
 
 import { createActor, type PoseActor } from "./actor";
+import { loadFigure, outfit } from "./figure";
+import { doublesLooks } from "./palette";
 
 export type DrawTeam = (team: TeamRally, age: number, alpha: number, gaze: Gaze) => void;
 
 type Slot = "mate" | "left" | "right";
-const uniforms = {
-  mate: { Team: 0x1265b8, Sea: 0x58caff, Coral: 0xdaf6ff, Hair: 0x493227 },
-  left: { Team: 0xc13e29, Sea: 0xffb451, Coral: 0xffaf35, Hair: 0x1e2334 },
-  right: { Team: 0xc13e29, Sea: 0xffb451, Coral: 0xffaf35, Hair: 0x874934 },
-};
-
-// The three skeletons share geometry and textures. Only the near model
-// needs transparent materials. Keep its blade opaque throughout.
-function kit(model: Object3D, slot: Slot): MeshStandardMaterial[] {
-  const materials = new Map<MeshStandardMaterial, MeshStandardMaterial>();
-  const colors: Record<string, number> = uniforms[slot];
-  function dress(source: MeshStandardMaterial): MeshStandardMaterial {
-    const shared = materials.get(source);
-    if (shared)
-      return shared;
-    const material = source.clone();
-    const color = colors[source.name];
-    if (color !== undefined)
-      material.color.setHex(color);
-    if (slot === "mate") {
-      material.transparent = true;
-      material.depthWrite = true;
-      material.forceSinglePass = true;
-    }
-    materials.set(source, material);
-    return material;
-  }
-  model.traverse((part) => {
-    if (!(part instanceof SkinnedMesh))
-      return;
-    part.frustumCulled = false;
-    part.material = Array.isArray(part.material) ? part.material.map(dress) : dress(part.material);
-  });
-  return [...materials.values()];
-}
 
 export function teammateVisibility(team: TeamRally, ball: Vector3): number {
   const { x, z } = team.pair.local.player.position;
@@ -122,7 +88,7 @@ class Player {
 
   constructor(parent: Object3D, slot: Slot) {
     this.slot = slot;
-    this.blade = paddleModel(true, slot === "mate");
+    this.blade = paddleModel(true, false, doublesLooks[slot].paddle);
     this.root.add(this.blade, this.floor);
     parent.add(this.root);
     this.shadow = contactShadow(parent, 0.22, 0.1, BLADE.radius);
@@ -131,7 +97,9 @@ class Player {
   }
 
   bind(model: Object3D, animations: AnimationClip[]): void {
-    this.materials = kit(model, this.slot);
+    const kit = outfit(model, this.slot === "mate");
+    kit.change(doublesLooks[this.slot]);
+    this.materials = kit.materials;
     this.root.add(model);
     this.floor.visible = true;
     const act = createActor(model, animations);
@@ -193,17 +161,18 @@ export function createTeamView(scene: Object3D): DrawTeam {
       player.draw(team, age, alpha, gaze, dt);
     previous = age;
   };
-  void import("three/addons/loaders/GLTFLoader.js")
-    .then(async ({ GLTFLoader }) => {
-      const asset = await new GLTFLoader().loadAsync(
-        new URL("./partner.glb", import.meta.url).href,
-      );
+  void Promise
+    .all([loadFigure("Male", doublesLooks.left.hair), loadFigure("Female", "All")])
+    .then(([male, female]) => {
       if (!root.parent) {
-        disposeModel(asset.scene);
+        disposeModel(male.scene);
+        disposeModel(female.scene);
         return;
       }
-      for (const player of players)
+      for (const player of players) {
+        const asset = doublesLooks[player.slot].body === "Male" ? male : female;
         player.bind(clone(asset.scene), asset.animations);
+      }
       loaded = true;
       if (last)
         draw(...last);

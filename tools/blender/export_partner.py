@@ -1,4 +1,4 @@
-"""Export the live rally rig from the local 009 motion study. See plan 009."""
+"""Export the shared six rally clips from study 009 or 010. See plan 018."""
 
 from pathlib import Path
 
@@ -6,9 +6,12 @@ import bpy
 
 
 def export():
-    directory = Path(__file__).resolve().parents[2] / "apps/web/src/rendering/partner"
-    target = directory / "partner.glb"
-    temporary = directory / ".partner.export.glb"
+    # Stage new candidates away from the shipped model.
+    outputs = {"009-Male-Rally": "partner", "010-Female-Rally": "partner-female"}
+    name = outputs[Path(bpy.data.filepath).stem]
+    target = Path("art/work/player") / (name + ".glb")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix(".export.glb")
     # The simulation supplies the only ball and paddle. Keep the empty
     # paddle node as the original shakehand grip relative to hand_r.
     paddle = bpy.data.objects["Paddle"]

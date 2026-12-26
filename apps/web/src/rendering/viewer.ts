@@ -1,4 +1,12 @@
 import {
+  decodeLook,
+  type Appearance,
+  type CourtContact,
+  type SeatTicket,
+  type TeamRally,
+  type Training,
+} from "@table-tennis/game";
+import {
   DirectionalLight,
   MathUtils,
   PCFShadowMap,
@@ -7,7 +15,6 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { CourtContact, SeatTicket, TeamRally, Training } from "@table-tennis/game";
 
 import type { FrameMeter } from "../frame-rate";
 
@@ -25,6 +32,7 @@ import { createPractice, type DrawPlayer, type Practice } from "./court/practice
 import { returnResult } from "./court/shots";
 import { createTable } from "./court/table";
 import { createEnvironment, type Environment, type Weather } from "./court/weather";
+import { rivalLook } from "./partner/palette";
 import { createPartner } from "./partner/partner";
 import { createTeamView } from "./partner/team";
 import { viewport } from "./renderer";
@@ -170,6 +178,7 @@ function setupPractice(
   mode: PracticeMode,
   drawPlayer: DrawPlayer,
   ticket?: SeatTicket,
+  look?: Appearance,
 ): Practice {
   const launcher = mode === "machine" || mode === "pair";
   const signal = launcher ? createLauncher(scene) : undefined;
@@ -177,7 +186,7 @@ function setupPractice(
   const showNet = createNetMotion(scene);
   const partner = launcher || mode === "duel" || mode === "doubles"
     ? undefined
-    : createPartner(scene);
+    : createPartner(scene, rivalLook(look));
   const paired = mode === "pair";
   const solo = mode === "duel";
   let currentFeed = 0;
@@ -222,7 +231,7 @@ function setupPractice(
   };
   return createPractice(
     draw,
-    createPracticePaddle(scene),
+    createPracticePaddle(scene, false, look?.paddle),
     drawPlayer,
     { block: true },
     partner,
@@ -245,6 +254,7 @@ export function mountViewer(
   onFeed: OnFeed,
   onMove: DrawPlayer,
   ticket?: SeatTicket,
+  look?: Appearance,
 ): SceneViewer | null {
   const character = mode === "character";
   const context = canvas.getContext("webgl2", { antialias: true, alpha: character });
@@ -357,6 +367,7 @@ export function mountViewer(
             onMove(x, z, manual);
           },
           ticket,
+          decodeLook(ticket?.character) ?? look,
         );
       else if (mode === "flight")
         flight = createFlightPreview(scene);

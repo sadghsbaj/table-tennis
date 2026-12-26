@@ -1,5 +1,5 @@
-import { BLADE, type PartnerBody } from "@table-tennis/game";
-import { Group, SkinnedMesh, type Object3D } from "three";
+import { BLADE, defaultLook, type Appearance, type PartnerBody } from "@table-tennis/game";
+import { Group, type Object3D } from "three";
 
 import { contactShadow } from "../court/contact-shadow";
 import { disposeModel, softShadow } from "../court/model";
@@ -8,26 +8,18 @@ import type { DrawPartner } from "../court/practice";
 
 import { createActor, type PoseActor } from "./actor";
 import { createBody } from "./body";
+import { loadFigure, outfit } from "./figure";
 
-async function loadPartner(parent: Group): Promise<
+async function loadPartner(parent: Group, look: Appearance): Promise<
   { body: PartnerBody; pose: PoseActor } | undefined
 > {
-  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-  if (!parent.parent)
-    return;
-  const url = new URL("./partner.glb", import.meta.url);
-  const { scene, animations } = await new GLTFLoader().loadAsync(url.href);
+  const { scene, animations } = await loadFigure(look.body, look.hair);
   if (!parent.parent) {
     disposeModel(scene);
     return;
   }
+  outfit(scene).change(look);
   const act = createActor(scene, animations);
-  // Multiple garments share one skeleton. Avoid recomputing a skinned
-  // bounding sphere for each small mesh every time the player moves.
-  scene.traverse((part) => {
-    if (part instanceof SkinnedMesh)
-      part.frustumCulled = false;
-  });
   const floor = softShadow(1.35, 0.74);
   floor.material.opacity = 0.48;
   parent.add(scene, floor);
@@ -40,10 +32,10 @@ async function loadPartner(parent: Group): Promise<
 
 type Partner = DrawPartner<Parameters<PoseActor>[1]>;
 
-export function createPartner(scene: Object3D, blue = false): Partner {
+export function createPartner(scene: Object3D, look: Appearance = defaultLook): Partner {
   const group = new Group();
   scene.add(group);
-  const blade = paddleModel(true, blue);
+  const blade = paddleModel(true, false, look.paddle);
   group.add(blade);
   const shadow = contactShadow(group, 0.22, 0.1, BLADE.radius);
   let pose: PoseActor | undefined;
@@ -58,7 +50,7 @@ export function createPartner(scene: Object3D, blue = false): Partner {
     shadow(blade.position);
   };
   // The rally can already be paused at the toss when loading finishes.
-  void loadPartner(group)
+  void loadPartner(group, look)
     .then((actor) => {
       pose = actor?.pose;
       draw.body = actor?.body;
