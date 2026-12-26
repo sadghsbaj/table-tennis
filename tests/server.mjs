@@ -285,10 +285,11 @@ test(
     assert.equal((await call(port, asset, {})).status, 401);
     assert.match((await call(port, asset)).headers["cache-control"], /immutable/);
     const path = "/api/me/character";
-    const body = JSON.stringify({ character: "test-player" });
+    const body = JSON.stringify({ character: "v1-1322312" });
     const auth = { ...player, Origin: origin };
     assert.equal((await call(port, path, player, body)).status, 403);
     assert.equal((await call(port, path, auth, "{}")).status, 400);
+    assert.equal((await call(port, path, auth, '{"character":"v1-1922312"}')).status, 400);
     assert.equal((await call(port, path, auth, "x".repeat(513))).status, 400);
     assert.equal((await call(port, path, auth, body)).text, body);
     assert.equal(
@@ -299,7 +300,7 @@ test(
     const db = new DatabaseSync(join(dir, "tabletennis.sqlite"));
     assert.equal(db.prepare("PRAGMA journal_mode").get().journal_mode, "wal");
     db.exec("BEGIN IMMEDIATE");
-    const blocked = call(port, path, auth, '{"character":"locked"}');
+    const blocked = call(port, path, auth, '{"character":"v1-0001000"}');
     try {
       // Both players must advance while the write is still waiting on disk.
       assert.equal(

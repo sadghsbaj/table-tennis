@@ -1,3 +1,4 @@
+export { styles, defaultLook, encodeLook, decodeLook, type Appearance } from "./appearance";
 export {
   createTeamRally,
   createTeamMatch,

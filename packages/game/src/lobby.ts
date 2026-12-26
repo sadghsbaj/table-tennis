@@ -8,10 +8,13 @@ export interface TableOptions {
 export interface PlayerCard {
   id: string;
   name: string;
+  character?: string;
   status: "Online" | "In lobby" | "Playing" | "Reconnecting";
 }
 
 export interface SeatTicket {
+  character?: string;
+  opponent?: string;
   token: string;
   reportId: string;
   side: "home" | "away";
@@ -37,6 +40,7 @@ export interface SocialState {
 }
 
 export type SocialAction = { type: "busy"; active: boolean }
+  | { type: "character"; character: string }
   | { type: "create"; options: TableOptions }
   | { type: "accept" | "decline"; invitation: string }
   | { type: "invite"; lobby: string; player: string }

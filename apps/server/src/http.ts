@@ -2,6 +2,8 @@ import { createReadStream, readdirSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 
+import { decodeLook } from "@table-tennis/game";
+
 import type { Profiles } from "./profiles";
 
 const types: Record<string, string> = {
@@ -74,7 +76,7 @@ async function readCharacter(req: IncomingMessage): Promise<string | undefined> 
   }
   try {
     const value = JSON.parse(Buffer.concat(chunks).toString("utf8"))?.character;
-    if (typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,31}$/.test(value))
+    if (typeof value === "string" && decodeLook(value))
       return value;
   } catch {
     return;

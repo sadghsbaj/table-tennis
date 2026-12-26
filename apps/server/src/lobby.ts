@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { decodeLook } from "@table-tennis/game";
 import type {
   LobbyView,
   PlayerCard,
@@ -23,6 +24,7 @@ export interface Presence {
 interface Member {
   id: string;
   name: string;
+  character?: string;
   link?: Presence;
   expires: number;
   busy: boolean;
@@ -47,7 +49,7 @@ interface Lobby {
   options: TableOptions;
   ready: boolean;
   outgoing?: Invitation;
-  match?: { room: Room; weather: Sky; reportId: string };
+  match?: { room: Room; weather: Sky; reportId: string; home?: string; away?: string };
 }
 
 interface Admission {
@@ -66,7 +68,7 @@ function status(member: Member): PlayerCard["status"] {
 }
 
 function card(member: Member): PlayerCard {
-  return { id: member.id, name: member.name, status: status(member) };
+  return { id: member.id, name: member.name, character: member.character, status: status(member) };
 }
 
 function view(lobby: Lobby, member: Member): LobbyView {
@@ -81,6 +83,8 @@ function view(lobby: Lobby, member: Member): LobbyView {
     ticket: match &&
       {
         weather: match.weather,
+        character: host === member ? match.home : match.away,
+        opponent: host === member ? match.away : match.home,
         reportId: match.reportId,
         side: host === member ? "home" : "away",
         token: member.token,
@@ -158,6 +162,9 @@ function start(lobby: Lobby): void {
   lobby.host.token = randomUUID();
   lobby.guest.token = randomUUID();
   lobby.match = {
+    // Pin both looks for the whole match, including resuming from another tab.
+    home: lobby.host.character,
+    away: lobby.guest.character,
     // Both players can pair exported reports without exposing either seat.
     reportId: randomUUID().replaceAll("-", "").slice(0, 12),
     room: new Room(home ? "home" : "away"),
@@ -268,6 +275,11 @@ export class LobbyDirectory {
   }
 
   private apply(member: Member, action: SocialAction, now: number): void {
+    if (action.type === "character") {
+      if (decodeLook(action.character))
+        member.character = action.character;
+      return;
+    }
     if (action.type === "busy" && !member.lobby && typeof action.active === "boolean") {
       member.busy = action.active;
       if (member.busy)

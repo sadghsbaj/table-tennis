@@ -206,3 +206,28 @@ test(
     expect(guest.state.lobby?.options).toEqual({ first: "Host", weather: "Snow" });
   },
 );
+
+test(
+  "appearance follows the seat, survives reconnects and stays fixed during a match",
+  () => {
+    const { directory, host, guest, lobby, invitation, ready } = setup();
+    const a = "v1-1322312";
+    const b = "v1-0143241";
+    host.send({ type: "character", character: a });
+    guest.send({ type: "character", character: b });
+    guest.send({ type: "character", character: "v1-9999999" });
+    expect(guest.state.invite?.from.character).toBe(a);
+    expect(host.state.people[0]?.character).toBe(b);
+    guest.send({ type: "accept", invitation });
+    guest.send(ready);
+    host.send({ type: "start", lobby });
+    expect(host.state.lobby?.ticket).toMatchObject({ character: a, opponent: b });
+    guest.drop(200);
+    const resumed = new Player(directory, "Sam", 500);
+    resumed.send({ type: "character", character: a }, 600);
+    expect(resumed.state.lobby?.ticket).toMatchObject({ character: b, opponent: a });
+    expect(host.state.lobby?.ticket?.opponent).toBe(b);
+    resumed.send({ type: "return", lobby }, 700);
+    expect(host.state.lobby?.guest?.character).toBe(a);
+  },
+);
