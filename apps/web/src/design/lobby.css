@@ -20,6 +20,40 @@
   font-size: 1.2em;
 }
 
+.design .social .readiness {
+  border-radius: 1.6em;
+  box-shadow: inset 0 1px 0 #ffffff26;
+  background-color: #9acaff20;
+}
+
+.design .readiness[aria-checked=false]:enabled:hover {
+  background-color: #9acaff35;
+}
+
+.design .readiness[aria-checked=true] {
+  color: var(--ink);
+  background-color: var(--accent);
+}
+
+.design .readiness i {
+  flex: none;
+  font-size: .86em;
+  transition: background-color .18s, scale .2s var(--ease);
+}
+
+.design .readiness[aria-checked=true] i {
+  outline-color: var(--ink);
+  background-color: var(--ink);
+}
+
+.design .readiness:enabled:active i {
+  scale: .94;
+}
+
+.design .readiness:disabled {
+  opacity: .6;
+}
+
 .design .match-line, .design .person, .design .tag, .design .initial, .design .invite-actions {
   display: flex;
   gap: .75em;

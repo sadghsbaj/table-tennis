@@ -98,8 +98,32 @@ assert = "eval"
 expr = "visit('.seats')?.textContent.includes('Alex') && document.querySelector('.seats').textContent.includes('Not ready') && document.querySelector('.lobby-grid .primary').disabled"
 
 [[steps]]
+action = "expect"
+assert = "eval"
+expr = "visit('.setup [role=switch][aria-checked=false]')?.textContent.trim() === 'Mark as ready'"
+
+[[steps]]
 action = "eval"
-expr = "visit('.lobby-grid .primary').click(); true"
+expr = "visit('.setup [role=switch]').click(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "visit('.setup [role=switch][aria-checked=true]')?.textContent.trim() === 'Ready' && !document.querySelector('.lobby-grid .primary').disabled"
+
+# Revoking readiness must immediately block the host from starting.
+[[steps]]
+action = "eval"
+expr = "visit('.setup [role=switch]').click(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "visit('.setup [role=switch][aria-checked=false]') && document.querySelector('.lobby-grid .primary').disabled"
+
+[[steps]]
+action = "eval"
+expr = "visit('.setup [role=switch]').click(); true"
 
 [[steps]]
 action = "expect"
@@ -113,11 +137,11 @@ selector = ".host-test button[aria-label=Sunny]"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "visit('.rules')?.textContent.includes('Sunny') && document.querySelector('.lobby-grid .primary').disabled"
+expr = "visit('.rules')?.textContent.includes('Sunny') && visit('.setup [role=switch][aria-checked=false]') && document.querySelector('.lobby-grid .primary').disabled"
 
 [[steps]]
 action = "eval"
-expr = "visit('.lobby-grid .primary').click(); true"
+expr = "visit('.setup [role=switch]').click(); true"
 
 [[steps]]
 action = "expect"
@@ -131,7 +155,7 @@ expr = "window.beforeGuest = document.querySelector('#guest').contentDocument; d
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "window.beforeGuest !== document.querySelector('#guest').contentDocument && visit('.tag.ready') && visit('.rules')?.textContent.includes('Host') && !document.querySelector('.lobby-grid .primary').disabled"
+expr = "window.beforeGuest !== document.querySelector('#guest').contentDocument && visit('.tag.ready') && visit('.setup [role=switch][aria-checked=true]') && visit('.rules')?.textContent.includes('Host') && !document.querySelector('.lobby-grid .primary').disabled"
 
 [[steps]]
 action = "wait"

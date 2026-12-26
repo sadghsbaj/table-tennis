@@ -6,7 +6,6 @@
   import Shuffle from "@lucide/svelte/icons/shuffle";
   import UserRoundPlus from "@lucide/svelte/icons/user-round-plus";
   import UsersRound from "@lucide/svelte/icons/users-round";
-  import X from "@lucide/svelte/icons/x";
   import { fade } from "svelte/transition";
   import type { PlayerCard, SocialAction, SocialState, TableOptions } from "@table-tennis/game";
 
@@ -42,15 +41,6 @@
       send({ type: "settings", lobby: lobby.id, options: patch });
     else
       draft = next;
-  }
-
-  function primary(): void {
-    if (!lobby)
-      send({ type: "create", options: draft });
-    else if (host)
-      send({ type: "start", lobby: lobby.id });
-    else
-      send({ type: "ready", lobby: lobby.id, active: !ready, options });
   }
 </script>
 
@@ -125,30 +115,34 @@
         value={options.weather}
         change={(weather) => change({ weather: weather as TableOptions["weather"] })}
       />
+      <button
+        class="glass primary row"
+        disabled={!connected || !playable || !!(lobby && (!ready || guest?.status === "Reconnecting"))}
+        onclick={() => send(lobby ? { type: "start", lobby: lobby.id } : { type: "create", options: draft })}
+      >
+        {#if lobby}
+          <Play />
+        {:else}
+          <UsersRound />
+        {/if}
+        <span>{lobby ? "Start match" : "Create lobby"}</span><ArrowRight />
+      </button>
     {:else}
       <div class="rules">
         <strong>First serve <output>{options.first}</output></strong>
         <strong>Weather <output>{options.weather}</output></strong>
       </div>
+      <button
+        class="row toggle readiness"
+        role="switch"
+        aria-label="Mark as ready"
+        aria-checked={ready}
+        disabled={!connected || !playable}
+        onclick={() => lobby && send({ type: "ready", lobby: lobby.id, active: !ready, options })}
+      >
+        <span>{ready ? "Ready" : "Mark as ready"}</span> <i aria-hidden="true"></i>
+      </button>
     {/if}
-    <button
-      class="glass primary row"
-      disabled={!connected || !playable || !!(host && lobby && (!ready || guest?.status === "Reconnecting"))}
-      onclick={primary}
-    >
-      {#if !lobby}
-        <UsersRound />
-      {:else if host}
-        <Play />
-      {:else if ready}
-        <X />
-      {:else}
-        <Check />
-      {/if}
-      <span
-        >{!lobby ? "Create lobby" : host ? "Start match" : ready ? "Cancel ready" : "Ready"}</span
-      ><ArrowRight />
-    </button>
   </div>
   <div class="panel roster" aria-label="Online players">
     <i class="glass surface"></i>

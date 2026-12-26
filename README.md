@@ -25,8 +25,9 @@ with a two-point lead wins.
    **Create lobby**. The list shows other players currently in the game.
 2. Select **Invite** next to a name. The other player can accept or decline
    directly in the menu. Invitations expire after a minute.
-3. The guest selects **Ready**. Changing the rules clears readiness. The host
-   clicks **Start match** and the guest clicks **Enter match** for mouse capture.
+3. The guest turns on **Mark as ready**. Click **Ready** to switch it off.
+   Changing the rules also clears readiness. The host clicks **Start match**
+   and the guest clicks **Enter match** for mouse capture.
 4. Either player can pause. **Back to lobby** ends the match for both and
    keeps the pair together. **Leave lobby** frees a guest seat or closes
    the lobby if the host leaves.
