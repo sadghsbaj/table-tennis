@@ -13,6 +13,7 @@ const FEED_STEP = new Vector3(-0.041, 0, 0.21);
 const SERVE_STEP = FEED_STEP.clone();
 SERVE_STEP.z += BOT_TOSS.z - MACHINE_OUTLET.z;
 const HIP_TURN = new Vector3(1, 0, 0);
+const UP = new Vector3(0, 1, 0);
 const BACKHAND = new Vector3(-0.12, -0.106, 0.114);
 
 interface Target {
@@ -47,12 +48,12 @@ function footTarget(leg: Limb, side: number, motion: Motion, anchor?: Vector3): 
 
 // The study was animated in open space. At a real table keep the hips
 // behind the apron and hinge forward without pitching the face or wrists.
-function hinge(model: Object3D, hips: Object3D, preserve: Object3D[]): void {
+function hinge(model: Object3D, hips: Object3D, preserve: Object3D[], reach = 0): void {
   const position = hips.getWorldPosition(new Vector3());
   const tuck = position.z + TABLE.length / 2 + 0.36;
   if (tuck <= 0)
     return;
-  const turn = new Quaternion().setFromAxisAngle(HIP_TURN, Math.min(0.53, tuck * 2.75));
+  const turn = new Quaternion().setFromAxisAngle(HIP_TURN, Math.min(0.53, tuck * 2.75) + reach);
   model.position.z -= tuck;
   model.position.y += smoothstep(tuck, 0, 0.14) * (0.836 - position.y);
   const rotations = preserve.map(
@@ -86,38 +87,58 @@ function balance(model: Object3D, hips: Object3D, preserve: Object3D[], motion: 
   hinge(model, hips, preserve);
 }
 
-// For a cross-body grip reserve part of the arm span for depth. Moving
-// directly towards a distant wrist can put the chest through the rubber.
-// Keep the hand fixed and let the shoulder carry the remaining reach.
-function placeShoulder(arm: Limb, goal: Vector3, remote: boolean): void {
-  const offset = goal.clone().sub(arm.top.getWorldPosition(new Vector3()));
-  const reach = arm.length - 0.008;
-  if (!remote) {
+// A mouse-driven wrist can cross the whole torso. Measure the reach
+// relative to the shoulders and reserve depth for the bent elbow.
+function placeShoulder(arm: Limb, goal: Vector3, blade: Object3D, other?: Object3D): Vector3
+  | undefined {
+  const origin = arm.top.getWorldPosition(new Vector3());
+  const offset = goal.clone().sub(origin);
+  if (!other) {
+    const reach = arm.length - 0.008;
     const extra = offset.length() - reach;
     if (extra > 0)
       arm.model.position.addScaledVector(offset.normalize(), extra);
     return;
   }
-  const line = offset.clone().clampLength(0, reach);
-  const clearance = 0.26 * smoothstep(line.x, 0.09, 0.28);
-  if (line.z < clearance) {
-    line.z = 0;
-    line.clampLength(0, Math.sqrt(reach ** 2 - clearance ** 2));
-    line.z = clearance;
-  }
+  const side = other.getWorldPosition(new Vector3()).sub(origin).setY(0).normalize();
+  const front = new Vector3(-side.z, 0, side.x);
+  // Let the elbow fold as the handle rotates towards the body. The
+  // shoulder should only follow part of the arc of a face change.
+  const curl = Math.max(0, blade.position.z - goal.z);
+  const x = offset.x;
+  const across = smoothstep(x, -0.07, 0.39);
+  const stretch = smoothstep(offset.z + curl, 0.375, 0.61);
+  const reach = arm.length - 0.008 - (0.008 + 0.012 * across) * (1 - stretch);
+  const line = offset.clone();
+  const depth = 0.24 + 0.15 * smoothstep(Math.abs(x), 0, 0.56);
+  line.z = MathUtils.lerp(depth, 0.39, smoothstep(line.z + curl, depth - 0.065, 0.47)) +
+    stretch * 0.07 -
+    0.66 * curl;
+  line.z = Math.min(line.z, reach - 0.01);
+  const span = Math.sqrt(reach ** 2 - line.z ** 2);
+  const length = Math.hypot(line.x, line.y);
+  // A soft maximum hands excess reach to the torso continuously.
+  // A hard clamp here makes the head jerk as the arm straightens.
+  const weight = span / Math.pow(span ** 6 + length ** 6, 1 / 6);
+  line.set(line.x * weight, line.y * weight, line.z);
   arm.model.position.add(offset.sub(line));
+  // Keep the elbow out at the side in ready stance. Lead with it in
+  // front of the ribs when reaching across for a backhand.
+  return side
+    .negate()
+    .setY(-1.10 + 0.52 * across)
+    .addScaledVector(front, -0.60 + 1.25 * across + curl);
 }
 
-function bindGrip(arm: Limb, grip: Object3D): (
+function bindGrip(arm: Limb, grip: Object3D, free: Limb): (
   blade: Object3D,
   motion: Motion,
-  remote: boolean,
 ) => void {
   const inverse = grip.quaternion.clone().normalize().invert();
   // The Blender paddle origin sits 47 mm below the centre of its rubber.
   const offset = new Vector3(0, 0.047, 0).applyQuaternion(grip.quaternion).add(grip.position);
-  return (blade, motion, remote) => {
-    const { stroke } = motion;
+  return (blade, motion) => {
+    const { stroke, remote } = motion;
     const contact = remote ? 1 : motion.contact;
     const lift = remote ? 0 : motion.lift;
     const wrist = arm.end.getWorldQuaternion(new Quaternion());
@@ -138,18 +159,18 @@ function bindGrip(arm: Limb, grip: Object3D): (
       const centre = offset.clone().applyQuaternion(wrist).add(goal);
       const clearance = smoothstep(centre.z, -1.53, -1.30) * lift;
       goal.y += clearance * Math.max(0, TABLE.height + 0.21 - centre.y);
-      placeShoulder(arm, goal, remote);
-      arm.solve(goal, wrist.clone());
+      const pole = placeShoulder(arm, goal, blade, remote ? free.top : undefined);
+      arm.solve(goal, wrist.clone(), pole);
     }
     blade.quaternion.copy(wrist).multiply(grip.quaternion).normalize();
     blade.position.copy(offset).applyQuaternion(wrist).add(goal);
   };
 }
 
-function present(free: Limb, palm: Object3D, motion: Motion, remote?: RemoteMotion): void {
+function present(free: Limb, palm: Object3D, motion: Motion): void {
   if (!motion.hold)
     return;
-  const ball = remote?.toss ?? (motion.serving ? BOT_TOSS : MACHINE_OUTLET);
+  const ball = motion.remote?.toss ?? (motion.serving ? BOT_TOSS : MACHINE_OUTLET);
   const shift = new Vector3().copy(ball).sub(palm.getWorldPosition(new Vector3()));
   shift.y -= 0.051;
   const hand = free.end.getWorldPosition(new Vector3()).addScaledVector(shift, motion.hold);
@@ -191,11 +212,12 @@ export function createActor(model: Object3D, clips: AnimationClip[]): PoseActor 
   const right = new Limb(model, ["thigh_r", "calf_r", "foot_r"]);
   const left = new Limb(model, ["thigh_l", "calf_l", "foot_l"]);
   const hips = joint(model, "pelvis");
+  const spine = joint(model, "spine_01");
   const head = joint(model, "Head");
   const preserve = [head, arm.top, free.top];
-  const swing = bindGrip(arm, joint(model, "Paddle"));
+  const swing = bindGrip(arm, joint(model, "Paddle"), free);
   const palm = joint(model, "middle_01_l");
-  const pose = authoredPose([...expression.bones, hips], [arm, free, right, left]);
+  const pose = authoredPose([...expression.bones, hips, spine], [arm, free, right, left]);
 
   return (blade, training, age, gaze) => {
     pose.restore();
@@ -203,19 +225,27 @@ export function createActor(model: Object3D, clips: AnimationClip[]): PoseActor 
     pose.save();
 
     model.position.set(READY_X, 0, READY_Z);
-    const remote = "game" in training ? training : undefined;
-    const first = footTarget(right, -1, motion, remote?.shuffle.feet[0]);
-    const second = footTarget(left, 1, motion, remote?.shuffle.feet[1]);
+    const { remote } = motion;
+    const first = footTarget(right, -1, motion, remote?.feet[0]);
+    const second = footTarget(left, 1, motion, remote?.feet[1]);
     if (remote) {
       model.position.set(READY_X + remote.root.x, -0.05 * remote.swing, remote.root.z + 0.03);
-      hinge(model, hips, preserve);
+      hinge(model, hips, preserve, 0.33 * smoothstep(blade.position.z, -1.08, -0.65));
       model.position.z -= remote.setback;
+      const look = head.getWorldQuaternion(new Quaternion());
+      const twist = new Quaternion().setFromAxisAngle(UP, remote.turn);
+      rotate(spine, spine.getWorldQuaternion(new Quaternion()).premultiply(twist));
+      rotate(head, look);
+      const open = new Quaternion().setFromEuler(
+        new Euler(0, 0.38 * remote.turn, 0.32 * remote.turn),
+      );
+      rotate(free.top, free.top.getWorldQuaternion(new Quaternion()).premultiply(open));
     } else
       balance(model, hips, preserve, motion);
     if (gaze !== null)
       expression.apply("game" in training ? training.game : training, age, motion, free, gaze);
-    swing(blade, motion, !!remote);
-    present(free, palm, motion, remote);
+    swing(blade, motion);
+    present(free, palm, motion);
     right.solve(first.position, first.rotation);
     left.solve(second.position, second.rotation);
   };

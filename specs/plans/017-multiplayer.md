@@ -193,7 +193,9 @@ Keep the newest 4,096 events in memory. Report overwritten entries as
 samples. Individual snapshots also carry cumulative client counters.
 Download exports a local file on demand. No reports are sent to the server.
 
-## 8.9 Receiving on the move
+## 8.9 Multiplayer rallies
+
+### 8.9.1 Receiving on the move
 
 Both online seats and the two-input lab use the same fixed-step guard.
 Once a serve clears the net, the receiver can lower the blade towards
@@ -207,6 +209,21 @@ The visible blade and the collision sweep share a pose. Ball flight,
 rubber, legal contact, scoring and the solo controls stay unchanged.
 Replay wide serves on both sides, a fast drive with and without a step,
 and deliberate sidespin in [the receive tests](../../packages/game/src/duel-receive.test.ts).
+
+### 8.9.2 Reading the other player
+
+The remote grip stays attached to the simulated blade. A wide backhand
+turns the shoulders, brings the elbow in front of the ribs and opens
+the free arm. On a long reach, hinge at the hips and keep the feet planted.
+Interpolate the pose and the blade at the same time between network samples.
+
+Drive the swing from the displayed ball and the hand's motion relative
+to the feet. A slower bounce can delay contact without rewinding the
+wind-up. Only a hit triggers follow-through. Between points, prepare the
+next toss on the free palm while the previous ball rolls away.
+These changes affect the remote character only. Check the shipped rig in
+[the pose tests](../../apps/web/src/rendering/partner/actor.test.ts) and
+[the motion tests](../../apps/web/src/rendering/partner/remote.test.ts).
 
 ## Remaining checks
 

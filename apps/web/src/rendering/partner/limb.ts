@@ -34,7 +34,7 @@ export class Limb {
     this.length = this.upper + this.lower;
   }
 
-  solve(goal: Vector3, rotation: Quaternion): void {
+  solve(goal: Vector3, rotation: Quaternion, hint?: Vector3): void {
     const origin = this.top.getWorldPosition(new Vector3());
     const upper = this.middle.getWorldPosition(new Vector3()).sub(origin);
     const reach = this.end.getWorldPosition(new Vector3()).sub(origin);
@@ -47,9 +47,14 @@ export class Limb {
       Math.min(axis.length(), this.length - 0.0001),
     );
     axis.normalize();
-    const line = reach.normalize();
-    const pole = upper.clone().addScaledVector(line, -line.dot(upper)).normalize();
-    pole.applyQuaternion(new Quaternion().setFromUnitVectors(line, axis));
+    const pole = new Vector3();
+    if (hint)
+      pole.copy(hint).addScaledVector(axis, -axis.dot(hint)).normalize();
+    if (pole.lengthSq() < 1e-10) {
+      const line = reach.normalize();
+      pole.copy(upper).addScaledVector(line, -line.dot(upper)).normalize();
+      pole.applyQuaternion(new Quaternion().setFromUnitVectors(line, axis));
+    }
     const along = (distance ** 2 + this.upper ** 2 - this.lower ** 2) / (2 * distance);
     const across = Math.sqrt(Math.max(0, this.upper ** 2 - along ** 2));
     const bend = pole.multiplyScalar(across).addScaledVector(axis, along);

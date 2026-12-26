@@ -107,7 +107,7 @@ export class Expression {
       this.react(free, lift, dip);
     // Pick up the next toss as the free hand returns to its starting pose.
     const setup = training.decision && motion.hold > 0;
-    const toss = motion.serving ? BOT_TOSS : MACHINE_OUTLET;
+    const toss = motion.remote?.toss ?? (motion.serving ? BOT_TOSS : MACHINE_OUTLET);
     const weight = setup ? motion.hold : look * (motion.feed + (1 - motion.feed) * fade);
     watch(this.head, this.neck, setup ? toss : gaze?.head ?? training.ball.position, weight);
     for (const eye of this.eyes)

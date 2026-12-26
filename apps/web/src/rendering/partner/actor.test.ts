@@ -24,7 +24,16 @@ import {
   type TickInput,
   type Training,
 } from "@table-tennis/game";
-import { Box3, Matrix4, Quaternion, SkinnedMesh, Texture, Vector3, type Object3D } from "three";
+import {
+  Box3,
+  Line3,
+  Matrix4,
+  Quaternion,
+  SkinnedMesh,
+  Texture,
+  Vector3,
+  type Object3D,
+} from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { expect, test } from "vitest";
 
@@ -604,4 +613,107 @@ test("remote steps and face changes preserve the handle and both rubber planes",
   expect(forehand).toBeGreaterThan(0.9);
   expect(distance).toBeLessThan(0.001);
   expect(jump).toBeLessThan(0.06);
+});
+
+// Measure the skinned front of the shirt, excluding the moving sleeves.
+// The blade itself can be well clear while the forearm cuts through it.
+function forearmGap(scene: Object3D): number {
+  scene.updateMatrixWorld(true);
+  const arm = new Line3(
+    joint(scene, "lowerarm_r").getWorldPosition(new Vector3()),
+    joint(scene, "hand_r").getWorldPosition(new Vector3()),
+  );
+  const vertex = new Vector3();
+  const closest = new Vector3();
+  let gap = Infinity;
+  scene.traverse((part) => {
+    if (!(part instanceof SkinnedMesh) || !part.name.startsWith("Match_jersey"))
+      return;
+    const indices = part.geometry.getAttribute("skinIndex");
+    for (let i = 0; i < indices.count; i++) {
+      if (part.skeleton.bones[indices.getX(i)]?.name.startsWith("upperarm"))
+        continue;
+      part.getVertexPosition(i, vertex).applyMatrix4(part.matrixWorld);
+      arm.closestPointToPoint(vertex, true, closest);
+      gap = Math.min(gap, closest.distanceTo(vertex));
+    }
+  });
+  expect(Number.isFinite(gap)).toBe(true);
+  return gap;
+}
+
+test("the remote forearm clears the shirt and the free hand opens on a wide backhand", async () => {
+  const { scene, animations } = await loadRig();
+  const act = createActor(scene, animations);
+  const blade = paddleModel(true, true);
+  const palm = joint(scene, "middle_01_l");
+  const game = createDuel("home");
+  const motion = new RemoteMotion(game);
+  const home = unpackInput([0, 0, 0, 0, 3]);
+  for (let i = 0; i < 72; i++) {
+    const away = unpackInput([0, 0, i < 20 ? -17 : 0, 0, i === 40 ? 7 : 3]);
+    const hits = stepDuel(game, { home, away });
+    motion.update(game.age, hits);
+    const pose = gripPose(duelPose(game.away).blade);
+    poseBlade(blade, pose, pose, 1);
+    act(blade, motion, game.age);
+    if (i === 34)
+      expect(blade.position.x - motion.root.x).toBeGreaterThan(0.4);
+    if (i % 4 === 0) {
+      expect(forearmGap(scene)).toBeGreaterThan(0.06);
+      expect(palm.getWorldPosition(new Vector3()).distanceTo(blade.position)).toBeGreaterThan(0.14);
+    }
+  }
+});
+
+test(
+  "the whole remote pose interpolates with the blade through a running face change",
+  async () => {
+    const { scene, animations } = await loadRig();
+    const act = createActor(scene, animations);
+    const blade = paddleModel(true, true);
+    const game = createDuel("home");
+    const motion = new RemoteMotion(game);
+    const home = unpackInput([0, 0, 0, 0, 3]);
+    const parts = ["Head", "hand_l", "lowerarm_r", "foot_r"].map((name) => joint(scene, name));
+    const positions = (): Vector3[] => parts.map((part) => part.getWorldPosition(new Vector3()));
+    let previous = gripPose(duelPose(game.away).blade);
+    for (let i = 0; i < 42; i++) {
+      poseBlade(blade, previous, previous, 1);
+      act(blade, motion, game.age, null);
+      const before = positions();
+      const away = unpackInput([-1, 0, i < 18 ? -9 : 0, 0, i === 19 ? 7 : 3]);
+      const hits = stepDuel(game, { home, away });
+      motion.update(game.age, hits);
+      const next = gripPose(duelPose(game.away).blade);
+      // Sampling another time first must not accumulate the inverse kinematics.
+      for (const alpha of [0.5, 1, 0]) {
+        poseBlade(blade, previous, next, alpha);
+        act(blade, motion, motion.time(alpha), null);
+      }
+      expect(positions()).toEqual(before);
+      previous = next;
+    }
+  },
+);
+
+test("a full reach at the net keeps the remote hips behind the end line", async () => {
+  const { scene, animations } = await loadRig();
+  const act = createActor(scene, animations);
+  const blade = paddleModel(true, true);
+  const game = createDuel("home");
+  const motion = new RemoteMotion(game);
+  const home = unpackInput([0, 0, 0, 0, 3]);
+  for (let i = 0; i < 85; i++) {
+    const away = unpackInput([0, 1, i < 20 ? 7 : 0, i < 20 ? 55 : 0, 3]);
+    const hits = stepDuel(game, { home, away });
+    motion.update(game.age, hits);
+  }
+  const pose = gripPose(duelPose(game.away).blade);
+  poseBlade(blade, pose, pose, 1);
+  act(blade, motion, game.age);
+  expect(blade.position.z).toBeGreaterThan(-0.75);
+  expect(joint(scene, "pelvis").getWorldPosition(new Vector3()).z).toBeLessThan(
+    -TABLE.length / 2 - 0.12,
+  );
 });

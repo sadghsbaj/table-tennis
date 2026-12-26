@@ -14,11 +14,12 @@ import {
   type Object3D,
 } from "three";
 
-import type { RemoteMotion } from "./remote";
+import type { RemoteMotion, RemotePose } from "./remote";
 
 const { smoothstep, clamp } = MathUtils;
 export { counterMotion, LEAD, TRAIL, RECOVERY, READY_X, READY_Z } from "@table-tennis/game";
 export interface Motion {
+  remote?: RemotePose;
   stroke: Stroke | undefined;
   contact: number;
   hold: number;
@@ -51,6 +52,7 @@ function openingMotion(training: Training, age: number): {
 }
 
 function pose(training: Training | RemoteMotion, age: number): {
+  remote?: RemotePose;
   elapsed: number;
   feed: number;
   time: number;
@@ -61,8 +63,9 @@ function pose(training: Training | RemoteMotion, age: number): {
   forehand: number;
 } {
   if ("game" in training) {
-    const { phase, swing, short, forehand } = training;
-    return { ...training.opening(age), phase, swing, short, forehand };
+    const remote = training.at(age);
+    const { phase, swing, short, forehand } = remote;
+    return { ...training.opening(age), remote, phase, swing, short, forehand };
   }
   const stroke = training.counter && counterMotion(training.counter, age);
   const phase = stroke?.phase ?? 0;
@@ -100,9 +103,8 @@ export function createMotion(model: Object3D, clips: AnimationClip[]): (
   const backShort = action("08 Backhand push");
 
   return (training, age) => {
-    const remote = "game" in training ? training : undefined;
     const sample = pose(training, age);
-    const { elapsed, feed, phase, stroke, short: touch, forehand } = sample;
+    const { elapsed, feed, phase, stroke, short: touch, forehand, remote } = sample;
     serve.weight = feed;
     serve.time = sample.time;
     const swing = sample.swing * (1 - feed);
@@ -124,6 +126,7 @@ export function createMotion(model: Object3D, clips: AnimationClip[]): (
     const lean = tuck * smoothstep(seconds, -0.28, -0.065) * (1 - smoothstep(seconds, 0.07, 0.30));
     const hold = feed * (1 - smoothstep(serve.time, 1.1, 1.32));
     return {
+      remote,
       stroke,
       contact: remote?.swing ?? contact,
       lift: smoothstep(seconds, -0.31, -0.23) *
