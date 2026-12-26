@@ -1,11 +1,15 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { label, children }: { label: string; children: Snippet<[string]> } = $props();
+  let { label, children, below = false }: {
+    label: string;
+    children: Snippet<[string]>;
+    below?: boolean;
+  } = $props();
   const id = $props.id();
 </script>
 
-<div class="anchor">
+<div class={["anchor", { below }]}>
   {@render children(id)} <span {id} role="tooltip" class="glass">{label}</span>
 </div>
 
@@ -36,6 +40,13 @@
     opacity: 1;
     transform: translate(-50%, 0);
     transition-delay: .32s;
+  }
+
+  .below [role=tooltip] {
+    top: calc(100% + 10px);
+    bottom: auto;
+    transform: translate(-50%, -4px) scale(.97);
+    transform-origin: center top;
   }
 
   @media (max-width: 740px) {

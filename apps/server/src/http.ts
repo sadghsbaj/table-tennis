@@ -28,6 +28,16 @@ function staticFiles(root: string): Map<string, Asset> {
   const page = { path: index, size: statSync(index).size, type: "text/html; charset=utf-8" };
   for (const route of ["/", "/lab", "/lab/"])
     files.set(route, page);
+  // These stable URLs share the page's authentication and freshness policy.
+  for (const [name, type] of Object.entries({
+    "app.webmanifest": "application/manifest+json",
+    "icon.svg": "image/svg+xml",
+    "icon-192.png": "image/png",
+    "icon-512.png": "image/png",
+  })) {
+    const path = paths.join(root, name);
+    files.set("/" + name, { path, size: statSync(path).size, type });
+  }
   for (const item of readdirSync(paths.join(root, "assets"), { withFileTypes: true })) {
     const type = types[paths.extname(item.name)];
     if (type && item.isFile()) {

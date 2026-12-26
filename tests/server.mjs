@@ -72,6 +72,33 @@ function connect(port, headers, from = origin, side = "home") {
   );
 }
 
+async function probeDesktopApp(port, html) {
+  const manifest = await call(port, "/app.webmanifest");
+  assert.equal(manifest.status, 200);
+  assert.equal(manifest.headers["content-type"], "application/manifest+json");
+  assert.match(manifest.headers["cache-control"], /no-store/);
+  const link = html.match(/<link[^>]+rel="manifest"[^>]*>/)[0];
+  assert.match(link, /href="\/app\.webmanifest"/);
+  assert.match(link, /crossorigin="use-credentials"/);
+  const app = JSON.parse(manifest.text);
+  assert.equal(app.display, "standalone");
+  assert.equal(app.id, "/");
+  assert.equal(app.start_url, "/");
+  assert.equal(app.scope, "/");
+  assert.ok(app.name);
+  assert.deepEqual(app.icons.map((icon) => icon.sizes).sort(), ["192x192", "512x512"]);
+  const favicon = await call(port, "/icon.svg");
+  assert.equal(favicon.headers["content-type"], "image/svg+xml");
+  assert.match(favicon.text, /viewBox="0 0 64 64"/);
+  for (const icon of app.icons) {
+    const response = await call(port, icon.src);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers["content-type"], "image/png");
+    assert.equal(icon.type, "image/png");
+    assert.equal((await call(port, icon.src, {})).status, 401);
+  }
+}
+
 async function probeMusic(port) {
   const dir = "apps/web/dist/assets";
   const tracks = (await readdir(dir)).filter((name) => name.endsWith(".mp3"));
@@ -239,7 +266,7 @@ test(
     });
     const { port } = server;
     assert.equal((await call(port, "/healthz", { Host: "127.0.0.1:" + port })).text, "ok");
-    for (const path of ["/", "/lab", "/api/me"])
+    for (const path of ["/", "/lab", "/api/me", "/app.webmanifest", "/icon.svg"])
       assert.equal((await call(port, path, {})).status, 401);
     assert.equal((await call(port, "/api/me", { "X-Auth-User": ["a", "b"] })).status, 401);
     assert.equal((await call(port, "/", { ...player, Host: "other.example.test" })).status, 401);
@@ -253,6 +280,7 @@ test(
     const page = await call(port, "/lab?net=solo");
     assert.equal(page.status, 200);
     assert.equal(page.text, (await call(port, "/")).text);
+    await probeDesktopApp(port, page.text);
     const asset = page.text.match(/src="(\/assets\/[^"]+\.js)"/)[1];
     assert.equal((await call(port, asset, {})).status, 401);
     assert.match((await call(port, asset)).headers["cache-control"], /immutable/);

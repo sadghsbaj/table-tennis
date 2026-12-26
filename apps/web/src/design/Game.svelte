@@ -7,6 +7,7 @@
   import LogOut from "@lucide/svelte/icons/log-out";
   import Maximize from "@lucide/svelte/icons/maximize";
   import Minimize from "@lucide/svelte/icons/minimize";
+  import MonitorDown from "@lucide/svelte/icons/monitor-down";
   import Play from "@lucide/svelte/icons/play";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Settings from "@lucide/svelte/icons/settings";
@@ -39,6 +40,7 @@
   import avatar from "./avatar.svg";
   import Backdrop from "./Backdrop.svelte";
   import Court from "./Court.svelte";
+  import { watchInstall, type InstallPrompt } from "./install";
   import Lobby from "./Lobby.svelte";
   import Menu from "./Menu.svelte";
   import { arrive, depart, reducedMotion, type Direction } from "./motion";
@@ -104,6 +106,7 @@
   let choice = $state(0);
   let weather = $state<Weather | "Random">("Random");
   let fullscreen = $state(!!document.fullscreenElement);
+  let installPrompt = $state.raw<InstallPrompt>();
   let escapeLocked = $state(false);
   const keyboard = (navigator as Navigator
   & {
@@ -160,6 +163,8 @@
       ? resultTitle(score?.winner)
       : page === "Multiplayer" && lobby ? "Lobby" : page,
   );
+
+  onMount(() => watchInstall((prompt) => installPrompt = prompt));
 
   onMount(() => {
     const stopAudio = audio.mount();
@@ -517,6 +522,18 @@
       menu?.keys(event);
   }
 
+  async function install(): Promise<void> {
+    const request = installPrompt;
+    if (!request)
+      return;
+    installPrompt = undefined;
+    try {
+      await request.prompt();
+    } catch {
+      notify("Try installing from your browser menu");
+    }
+  }
+
   async function toggleFullscreen(): Promise<void> {
     audio.play("click");
     try {
@@ -644,6 +661,20 @@
         {/if}
         <div class="tools">
           {@render counter()}
+          {#if home && installPrompt && !fullscreen}
+            <Tooltip label="Install app" below>
+              {#snippet children(id)}
+                <button
+                  class="glass square"
+                  aria-labelledby={id}
+                  data-cue="click"
+                  onclick={install}
+                >
+                  <MonitorDown />
+                </button>
+              {/snippet}
+            </Tooltip>
+          {/if}
           {#if page !== "Settings" && page !== "Paused" && page !== "Result"}
             <button class="glass square" aria-label="Settings" onclick={() => show("Settings")}>
               <Settings />

@@ -1,0 +1,163 @@
+name = "Offer desktop installation only from the main menu and keep fullscreen optional"
+viewport = "1280x1000"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "nav[aria-label=Play]"
+
+[[steps]]
+action = "eval"
+expr = """
+(async () => {
+  const link = document.querySelector('link[rel=manifest]');
+  if (link.crossOrigin !== 'use-credentials') throw Error('Missing SSO credentials');
+  const response = await fetch(link.href, {credentials: 'include'});
+  const manifest = await response.json();
+  if (manifest.display !== 'standalone' || manifest.start_url !== '/') throw Error('Invalid window mode');
+  for (const icon of manifest.icons) {
+    const image = new Image();
+    image.src = icon.src;
+    await image.decode();
+    if (image.naturalWidth + 'x' + image.naturalHeight !== icon.sizes) throw Error('Incorrect icon size');
+  }
+  window.iconsReady = true;
+})()
+"""
+
+[[steps]]
+action = "eval"
+expr = """
+window.installButton = () => document.querySelector('.tools button[aria-labelledby]');
+window.prompts = 0;
+window.offer = () => {
+  const event = new Event('beforeinstallprompt', {cancelable: true});
+  event.prompt = async () => {
+    prompts++;
+    return {outcome:'dismissed'};
+  };
+  window.dispatchEvent(event);
+  if (!event.defaultPrevented) throw Error('Install prompt was not deferred');
+};
+window.dispatchEvent(new Event('appinstalled'));
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.iconsReady && !installButton() && !document.fullscreenElement"
+
+# Headless and private browser contexts may suppress native install offers.
+[[steps]]
+action = "click"
+selector = "header [aria-label=Settings]"
+
+[[steps]]
+action = "eval"
+expr = "offer(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!installButton() && prompts === 0"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "hover"
+selector = ".tools button[aria-labelledby]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+(() => {
+  const tip = document.getElementById(installButton().getAttribute('aria-labelledby'));
+  return tip.textContent === 'Install app' && getComputedStyle(tip).opacity === '1' &&
+    tip.getBoundingClientRect().top > installButton().getBoundingClientRect().bottom;
+})()
+"""
+
+[[steps]]
+action = "screenshot"
+out = "desktop-install.png"
+
+[[steps]]
+action = "click"
+selector = ".tools button[aria-labelledby]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "prompts === 1 && !installButton() && !document.fullscreenElement"
+
+[[steps]]
+action = "eval"
+expr = "offer(); true"
+
+[[steps]]
+action = "click"
+selector = "header [aria-label=Fullscreen]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!document.fullscreenElement && !installButton()"
+
+[[steps]]
+action = "click"
+selector = "header [aria-label='Exit fullscreen']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.fullscreenElement && !!installButton()"
+
+[[steps]]
+action = "eval"
+expr = "window.dispatchEvent(new Event('appinstalled')); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "prompts === 1 && !installButton()"
+
+[[steps]]
+action = "click"
+selector = "nav[aria-label=Play] button:last-child"
+
+[[steps]]
+action = "click"
+selector = ".panel .primary"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!document.pointerLockElement && !document.fullscreenElement"
+
+[[steps]]
+action = "viewport"
+width = 1720
+height = 1320
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+(() => {
+  const canvas = document.querySelector('.court canvas');
+  return canvas.clientWidth === innerWidth && canvas.clientHeight === innerHeight &&
+    Math.abs(canvas.width/canvas.height - innerWidth/innerHeight) < .01;
+})()
+"""
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

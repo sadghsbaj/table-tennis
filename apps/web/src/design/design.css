@@ -363,7 +363,7 @@
   font: inherit;
 }
 
-.design header > button, .design .tools > button {
+.design header > button, .design .tools button {
   animation: arrive .25s var(--ease);
 }
 

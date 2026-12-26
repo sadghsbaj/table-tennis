@@ -24,6 +24,18 @@ with a two-point lead wins.
   play and sounds muffled on pause. See [audio credits](apps/web/src/audio/CREDITS.md)
   or choose **Music credits** in the sound settings.
 
+## Play in a desktop window
+
+Open the game in Chrome or Edge and sign in. Choose **Install app** beside
+Settings when the browser offers installation, or install from the browser
+menu. Choose the window option if prompted. Launch **Table Tennis** from
+your desktop, then resize or tile it like any other window. The fullscreen
+button and **F** during play still work.
+
+The app opens the same site and uses the same sign-in as your browser
+profile. It needs a connection to launch. Close the original tab when
+switching to the app so only one window owns your multiplayer seat.
+
 ## Invite a friend
 
 1. Open **Multiplayer**. Pick the first server and weather, then choose
@@ -335,6 +347,21 @@ For the production service, see [Deployment](deploy/README.md).
 | `pnpm build`      | Bundle the browser and the Node server into their respective `dist` directories |
 | `pnpm test:server` | Test the built service with a temporary database and two WebSocket clients |
 | `pnpm preview`    | Preview the browser bundle without a game server |
+
+### App icon
+
+Edit [the SVG favicon](apps/web/public/icon.svg) and regenerate the two
+launcher icons with ImageMagick and librsvg when the artwork changes.
+The checked-in PNGs keep the build independent of those tools.
+
+```sh
+(
+  cd apps/web/public || exit 1
+  for size in 192 512; do
+    magick -background none -size "${size}x${size}" RSVG:icon.svg -strip -depth 8 "PNG32:icon-${size}.png"
+  done
+)
+```
 
 ## Browser checks
 
