@@ -1,4 +1,5 @@
-import paths from "node:path";
+import { once } from "node:events";
+import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 
 export interface Query {
@@ -18,14 +19,8 @@ export interface Profiles {
 // The one database worker processes requests in order. Never queue game
 // input here. A slow disk can make the profile API busy without stalling play.
 export async function openProfiles(path: string): Promise<Profiles> {
-  const worker = new Worker(paths.join(__dirname, "database.cjs"), { workerData: path });
-  await new Promise<void>((resolve, reject) => {
-    worker.once("error", reject);
-    worker.once("message", () => {
-      worker.off("error", reject);
-      resolve();
-    });
-  });
+  const worker = new Worker(join(__dirname, "database.cjs"), { workerData: path });
+  await once(worker, "message");
   const pending: ((profile: Profile | null) => void)[] = [];
   worker.on("message", (result: Profile | null) => pending.shift()?.(result));
   let closing = false;

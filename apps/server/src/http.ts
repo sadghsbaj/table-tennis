@@ -1,5 +1,5 @@
 import { createReadStream, readdirSync, statSync } from "node:fs";
-import paths from "node:path";
+import { extname, join } from "node:path";
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 
 import type { Profiles } from "./profiles";
@@ -24,7 +24,7 @@ interface Asset {
 // lookups, URL decoding or synchronous filesystem work on the request path.
 function staticFiles(root: string): Map<string, Asset> {
   const files = new Map<string, Asset>();
-  const index = paths.join(root, "index.html");
+  const index = join(root, "index.html");
   const page = { path: index, size: statSync(index).size, type: "text/html; charset=utf-8" };
   for (const route of ["/", "/lab", "/lab/"])
     files.set(route, page);
@@ -35,14 +35,14 @@ function staticFiles(root: string): Map<string, Asset> {
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
   })) {
-    const path = paths.join(root, name);
+    const path = join(root, name);
     files.set("/" + name, { path, size: statSync(path).size, type });
   }
-  for (const item of readdirSync(paths.join(root, "assets"), { withFileTypes: true })) {
-    const type = types[paths.extname(item.name)];
+  for (const item of readdirSync(join(root, "assets"), { withFileTypes: true })) {
+    const type = types[extname(item.name)];
     if (type && item.isFile()) {
       const route = "/assets/" + item.name;
-      const path = paths.join(root, route);
+      const path = join(root, route);
       files.set(route, { path, size: statSync(path).size, type });
     }
   }

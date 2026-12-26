@@ -155,6 +155,8 @@ function defend(ball: BallState, origin: number): number {
     throw new Error("Missing doubles return");
   expect(Math.hypot(plan.speed.x, plan.speed.y, plan.speed.z)).toBeLessThanOrEqual(8);
   const [bounce, strike, landing] = replayContacts(ball, plan, age, origin);
+  if (!bounce || !strike || !landing)
+    throw new Error("Expected a bounce, paddle strike and landing");
   expect(bounce.kind).toBe("table");
   expect(strike.kind).toBe("paddle");
   expect(landing.kind).toBe("table");

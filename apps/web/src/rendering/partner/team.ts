@@ -109,6 +109,7 @@ export function teamAnimation(view: Training, actor: TeamActor, team: TeamRally)
 }
 
 class Player {
+  readonly slot: Slot;
   readonly root = new Group();
   readonly blade;
   readonly shadow;
@@ -119,7 +120,8 @@ class Player {
   private materials: MeshStandardMaterial[] = [];
   private opacity = 1;
 
-  constructor(parent: Object3D, readonly slot: Slot) {
+  constructor(parent: Object3D, slot: Slot) {
+    this.slot = slot;
     this.blade = paddleModel(true, slot === "mate");
     this.root.add(this.blade, this.floor);
     parent.add(this.root);

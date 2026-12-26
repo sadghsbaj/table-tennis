@@ -146,12 +146,12 @@ export function attachDuels(
     perMessageDeflate: false,
     verifyClient: ({ req }: { req: IncomingMessage }) => !!identify(req),
   });
-  let stopClock: (() => void) | undefined;
+  let clock: NodeJS.Timeout | undefined;
   function step(): void {
     advance(rooms);
     if (!rooms.size) {
-      stopClock?.();
-      stopClock = undefined;
+      clearInterval(clock);
+      clock = undefined;
     }
   }
   server.on("connection", (socket, req) => {
@@ -160,14 +160,12 @@ export function attachDuels(
     if (!user)
       return socket.terminate();
     route(directory, rooms, socket, req, user);
-    if (rooms.size && !stopClock) {
-      const timer = setInterval(step, 1000 / 60);
-      stopClock = () => clearInterval(timer);
-    }
+    if (rooms.size && !clock)
+      clock = setInterval(step, 1000 / 60);
   });
   return () => {
     clearInterval(expiry);
-    stopClock?.();
+    clearInterval(clock);
     server.close();
     for (const socket of server.clients)
       socket.terminate();

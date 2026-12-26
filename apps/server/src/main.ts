@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
-import paths from "node:path";
+import { join } from "node:path";
 
 import { attachDuels } from "./duels";
 import { handler, identity } from "./http";
@@ -14,7 +14,7 @@ async function start(): Promise<void> {
   if (!data)
     throw new Error("Set DATA_DIR outside the release directory");
   await mkdir(data, { recursive: true, mode: 0o700 });
-  const profiles = await openProfiles(paths.join(data, "tabletennis.sqlite"));
+  const profiles = await openProfiles(join(data, "tabletennis.sqlite"));
   const server = createServer(
     { requestTimeout: 15000, headersTimeout: 10000 },
     handler(process.env.WEB_ROOT ?? "web", origin, profiles),

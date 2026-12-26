@@ -6,10 +6,14 @@ import { LobbyDirectory, type Presence } from "./lobby";
 const options: TableOptions = { weather: "Random", first: "Guest" };
 
 class Player implements Presence {
+  private readonly directory: LobbyDirectory;
+  private readonly user: string;
   private latest?: SocialState;
   replaced = false;
 
-  constructor(private directory: LobbyDirectory, private user: string, now = 0) {
+  constructor(directory: LobbyDirectory, user: string, now = 0) {
+    this.directory = directory;
+    this.user = user;
     directory.connect(user, user, this, now);
   }
 

@@ -17,12 +17,12 @@
 
   let credits = $state(false);
   const audible = $derived(!settings.muted && settings.volume > 0);
-  const sliders: { key: "volume" | "gameVolume" | "uiVolume" | "musicVolume"; label: string }[] = [
+  const sliders = [
     { key: "volume", label: "Master" },
     { key: "gameVolume", label: "Game sounds" },
     { key: "uiVolume", label: "UI sounds" },
     { key: "musicVolume", label: "Music" },
-  ];
+  ] as const;
 </script>
 
 <div class="preferences">
