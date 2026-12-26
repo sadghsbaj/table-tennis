@@ -1,21 +1,17 @@
-import type { Command, Sample, SeatInput, Team, Update } from "@table-tennis/game";
+import type { Command, Sample, SeatInput, Update } from "@table-tennis/game";
 
 import { Prediction } from "./prediction";
-
-export interface Connection {
-  room: string;
-  side: Team;
-  delay: number;
-}
+import { DuelSocket, type Connection } from "./socket";
 
 export class DuelClient {
   readonly prediction: Prediction;
-  private socket: WebSocket;
+  readonly socket: DuelSocket;
   private epoch = 0;
   private active = false;
   private timer: number;
-  private delay: number;
-  private bytes = 0;
+  private pings: number[] = [];
+  gap = 0;
+  p95 = 0;
   private lastRate = performance.now();
   private previous = 0;
   private batch: Sample[] = [];
@@ -32,54 +28,32 @@ export class DuelClient {
 
   constructor(config: Connection) {
     this.prediction = new Prediction(config.side);
-    this.delay = config.delay / 2;
-    const url = new URL("/lab/socket", location.origin);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    url.searchParams.set("room", config.room);
-    url.searchParams.set("side", config.side);
-    const socket = new WebSocket(url);
-    this.socket = socket;
-    socket.onopen = () => {
-      this.ready(this.active);
-      this.ping();
-    };
-    socket.onmessage = ({ data }) => {
-      this.bytes += data.length;
-      this.deliver(() => this.receive(JSON.parse(data)));
-    };
-    socket.onclose = (event) => {
-      this.error = event.reason || "Disconnected";
-      this.playing = this.connected = false;
-      clearInterval(this.timer);
-    };
-    this.timer = self.setInterval(() => this.ping(), 1000);
-  }
-
-  private deliver(run: () => void): void {
-    if (this.delay)
-      setTimeout(
-        () => {
-          if (this.socket.readyState === WebSocket.OPEN)
-            run();
+    this.socket = new DuelSocket(
+      config,
+      {
+        open: () => {
+          this.ready(this.active);
+          this.ping();
         },
-        this.delay,
-      );
-    else
-      run();
+        close: (error) => {
+          this.error = error;
+          this.playing = this.connected = false;
+        },
+        receive: (message) => this.receive(message),
+      },
+    );
+    this.timer = self.setInterval(() => this.ping(), 650);
   }
 
   private send(cmd: Command): void {
-    if (this.socket.readyState !== WebSocket.OPEN)
-      return;
-    const data = JSON.stringify(cmd);
-    this.bytes += data.length;
-    this.deliver(() => this.socket.send(data));
+    this.socket.send(JSON.stringify(cmd), cmd.type === "input");
   }
 
   private ping(): void {
     const time = performance.now();
-    this.rate = this.bytes / (time - this.lastRate);
-    this.bytes = 0;
+    this.socket.check(time);
+    this.rate = this.socket.bytes / Math.max(1, time - this.lastRate);
+    this.socket.bytes = 0;
     this.lastRate = time;
     this.send({ type: "ping", time, rtt: this.rtt });
   }
@@ -89,9 +63,17 @@ export class DuelClient {
     if (message.type === "pong") {
       this.rtt = Math.round(now - message.time);
       this.peer = message.peer;
+      this.pings.push(this.rtt);
+      if (this.pings.length > 60)
+        this.pings.shift();
+      const rank = Math.ceil(0.95 * this.pings.length) - 1;
+      this.p95 = [...this.pings].sort((a, b) => a - b)[rank] ?? 0;
       return;
     }
     if (message.type === "state") {
+      this.error = "";
+      if (!message.game.tick)
+        this.gap = 0;
       this.epoch = message.epoch;
       this.connected = message.connected;
       this.playing = message.playing;
@@ -104,8 +86,10 @@ export class DuelClient {
     }
     if (this.syncing || message.epoch !== this.epoch)
       return;
-    if (this.previous)
+    if (this.previous) {
       this.interval += (now - this.previous - this.interval) * 0.15;
+      this.gap = Math.max(this.gap, Math.round(now - this.previous));
+    }
     this.previous = now;
     if (!this.prediction.confirm(message)) {
       this.mismatches++;
@@ -138,6 +122,6 @@ export class DuelClient {
 
   dispose(): void {
     clearInterval(this.timer);
-    this.socket.close();
+    this.socket.dispose();
   }
 }

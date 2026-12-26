@@ -129,3 +129,32 @@ test("a full match commits exactly the local score despite uneven delivery", () 
     game: { tick: game.tick, match: game.match },
   });
 });
+
+test("the authority reports signed queue imbalance after pairing inputs", () => {
+  const { room, submit, updates } = connected();
+  submit("home", 1, [idle, idle, idle]);
+  submit("away", 1, [idle]);
+  room.advance(performance.now() + 100);
+  expect(updates.at(-1)).toMatchObject({ type: "frame", tick: 1, skew: 2 });
+  submit("away", 2, [idle, idle, idle]);
+  room.advance(performance.now() + 200);
+  expect(updates.at(-1)).toMatchObject({ type: "frame", tick: 3, skew: -1 });
+});
+
+test("a brief outage on both seats keeps the last confirmed tick until expiry", () => {
+  const { room, submit } = connected();
+  submit("home", 1, [idle, idle]);
+  submit("away", 1, [idle]);
+  room.advance(performance.now() + 100);
+  room.leave("home", true);
+  room.leave("away", true);
+  const now = performance.now();
+  expect(room.expired(now + 10000)).toBe(false);
+  expect(room.expired(now + 16000)).toBe(true);
+  const snapshot: Update[] = [];
+  room.join("home", (message) => snapshot.push(message));
+  expect(room.expired(now + 16000)).toBe(false);
+  expect(snapshot.at(-1)).toMatchObject({ playing: false, game: { tick: 1 } });
+  room.leave("home");
+  expect(room.expired(performance.now())).toBe(true);
+});

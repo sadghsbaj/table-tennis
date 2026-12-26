@@ -6,6 +6,8 @@ import type { Update } from "@table-tennis/game";
 import { Room } from "./room";
 
 const rooms = new Map<string, Room>();
+// Abnormal WebSocket termination or a deliberate interruption in the lab.
+const interruptions = new Set([1006, 4001]);
 const server = new WebSocketServer({
   host: "127.0.0.1",
   port: Number(process.env.PORT ?? 8787),
@@ -34,7 +36,8 @@ function monitor(socket: WebSocket): () => void {
       alive = false;
       socket.ping();
     },
-    10000,
+    // Retire a half-open connection before the client watchdog retries.
+    2500,
   );
   socket.on("pong", () => {
     alive = true;
@@ -74,10 +77,10 @@ server.on("connection", (socket, req) => {
     socket.close(1008, "Invalid command");
   });
   socket.on("error", () => socket.terminate());
-  socket.on("close", () => {
+  socket.on("close", (code) => {
     stopHeartbeat();
-    room.leave(side);
-    if (room.empty)
+    room.leave(side, interruptions.has(code));
+    if (room.expired(performance.now()))
       rooms.delete(id);
   });
 });
@@ -85,8 +88,12 @@ server.on("connection", (socket, req) => {
 setInterval(
   () => {
     const now = performance.now();
-    for (const room of rooms.values())
-      room.advance(now);
+    for (const [id, room] of rooms) {
+      if (room.expired(now))
+        rooms.delete(id);
+      else
+        room.advance(now);
+    }
   },
   1000 / 60,
 );

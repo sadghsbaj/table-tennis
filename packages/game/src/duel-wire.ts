@@ -12,7 +12,14 @@ export type Command = { type: "ready"; active: boolean }
   | { type: "ping"; time: number; rtt: number };
 export type Update = { type: "pong"; time: number; peer: number }
   | { type: "state"; epoch: number; game: Duel; connected: boolean; playing: boolean }
-  | { type: "frame"; epoch: number; tick: number; pairs: [Sample, Sample][]; check: number };
+  | {
+    type: "frame";
+    skew?: number;
+    epoch: number;
+    tick: number;
+    pairs: [Sample, Sample][];
+    check: number;
+  };
 
 export function packInput(input: SeatInput): Sample {
   const { movement: m, paddle: p, primary: b } = input;

@@ -6,8 +6,10 @@ import {
   type SeatInput,
 } from "@table-tennis/game";
 
-import { DuelClient, type Connection } from "./client";
+import { DuelClient } from "./client";
+import { profileFor } from "./link";
 import { Playback } from "./playback";
+import type { Connection } from "./socket";
 
 function roomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
@@ -24,7 +26,11 @@ export function networkSession(): OnlineSession | undefined {
     history.replaceState(null, "", "?net=host&room=" + room + "#duel");
   const side = mode === "join" || mode === "solo" && params.has("serve") ? "away" : "home";
   const delay = mode === "solo" ? Number(params.get("delay")) : 0;
-  return new OnlineSession({ room, side, delay: [60, 120, 200].includes(delay) ? delay : 0 }, mode);
+  const profile = mode === "solo" ? profileFor(params.get("link")) : undefined;
+  return new OnlineSession(
+    { room, side, profile, delay: [60, 120, 200].includes(delay) ? delay : 0 },
+    mode,
+  );
 }
 
 class OnlineSession {
@@ -47,12 +53,21 @@ class OnlineSession {
       this.worker.onerror = () => {
         this.client.error = "Blue unavailable";
       };
-      this.worker.postMessage({ ...config, side: config.side === "away" ? "home" : "away" });
+      this.worker.postMessage({
+        ...config,
+        peer: true,
+        side: config.side === "away" ? "home" : "away",
+      });
     }
   }
 
   get score(): Match {
     return duelView(this.client.prediction.confirmed, this.config.side).match;
+  }
+
+  interrupt(): void {
+    if (this.mode === "solo" && this.client.playing)
+      this.client.socket.interrupt();
   }
 
   setAutomatic(automatic: boolean): void {
@@ -68,8 +83,10 @@ class OnlineSession {
       this.revision = client.resets;
       Object.assign(view, duelView(client.prediction.live, config.side));
       // Only a confirmed score can end the match or unlock a rematch.
-      view.match = this.score;
-      view.outcome = client.prediction.confirmed.outcome;
+      const confirmed = duelView(client.prediction.confirmed, config.side);
+      view.match = confirmed.match;
+      view.outcome = confirmed.outcome;
+      view.decision = confirmed.decision;
     }
     return client.prediction.playback?.present(view, client.prediction.lead) ?? [];
   }

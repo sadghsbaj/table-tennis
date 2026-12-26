@@ -2,6 +2,7 @@
   import { DUEL_PROFILES, type DuelProfile, type Match } from "@table-tennis/game";
   import { onMount } from "svelte";
 
+  import { links, type Profile } from "./online/link";
   import type { DuelDrill } from "./rendering/court/duel";
 
   let { drill, playing, hidden, restart, onscore }: {
@@ -28,6 +29,10 @@
 
   function connection(): {
       mode: string;
+      profile?: Profile;
+      p95: number;
+      gap: number;
+      reconnects: number;
       serve: boolean;
       delay: number;
       error: string;
@@ -52,6 +57,10 @@
     const { confirmed, lead, peak, corrections } = client.prediction;
     return {
       mode: session.mode,
+      profile: config.profile,
+      p95: client.p95,
+      gap: client.gap,
+      reconnects: client.socket.reconnects,
       serve: config.side === "away",
       delay: config.delay,
       error: client.error,
@@ -71,6 +80,8 @@
   }
 
   let net = $state.raw(connection());
+  const preset = $derived(net?.profile && links[net.profile]);
+  const query = $derived(net?.profile ? "link=" + net.profile : "delay=" + net?.delay);
   const profiles: DuelProfile[] = ["Direct", "Mixed", "Stress"];
 
   function snapshot(): {
@@ -138,6 +149,11 @@
       data-sync={net.resets}
       data-best={net.best}
       data-live={net.playing}
+      data-gap={net.gap}
+      data-reconnects={net.reconnects}
+      data-connection={net.error}
+      data-you={net.rtt}
+      data-peer={net.peer}
     >
       <h2>
         You {stats.match.player} – {stats.match.bot} Blue
@@ -152,24 +168,39 @@
       </h2>
       {#if !playing}
         {#if net.mode === "solo"}
-          <p>Blue plays on a separate connection. Add round-trip delay to both clients.</p>
+          <p>Added ping · you / Blue</p>
           <div role="group" aria-label="Added round trip">
             {#each [0, 60, 120, 200] as ms (ms)}
               <a
                 href={"?net=solo&delay=" + ms + (net.serve ? "&serve" : "") + "#duel"}
-                aria-current={net.delay === ms ? "page" : undefined}
+                aria-current={!net.profile && net.delay === ms ? "page" : undefined}
                 >{ms ? "+" + ms : "LAN"}</a
               >
             {/each}
           </div>
+          <div class="profiles" role="group" aria-label="Uneven connections">
+            {#each Object.entries(links) as [key, link] (key)}
+              <a
+                href={"?net=solo&link=" + key + (net.serve ? "&serve" : "") + "#duel"}
+                aria-current={net.profile === key ? "page" : undefined}
+                >{link.label}</a
+              >
+            {/each}
+          </div>
+          <p>
+            {#if preset}
+              {preset.you} / {preset.blue}
+              ms{preset.jitter ? " · ±20 ms jitter" : ""}{preset.stall ? " · 180 ms stalls" : ""}
+            {:else}
+              {net.delay ? net.delay + " ms on both connections" : "No added delay"}
+            {/if}
+          </p>
           <div class="links" role="group" aria-label="First serve">
-            <a
-              href={"?net=solo&delay=" + net.delay + "#duel"}
-              aria-current={!net.serve ? "page" : undefined}
+            <a href={"?net=solo&" + query + "#duel"} aria-current={!net.serve ? "page" : undefined}
               >Blue serves</a
             >
             <a
-              href={"?net=solo&delay=" + net.delay + "&serve#duel"}
+              href={"?net=solo&" + query + "&serve#duel"}
               aria-current={net.serve ? "page" : undefined}
               >You serve</a
             >
@@ -188,13 +219,19 @@
             />{/if}
           {/if}
         {/if}
-        <p>Server confirms both inputs at 120 Hz. Your own paddle responds immediately.</p>
+        {#if net.mode === "solo"}
+          <p>Press <b>L</b> during play to disconnect for 1 s.</p>
+        {/if}
+        <div>Ping p95 · max gap <b>{net.p95} / {net.gap} ms</b></div>
         <div>Data · update <b>{net.rate} kB/s · {net.interval} ms</b></div>
-        <div>Prediction &gt; 1 cm <b>{net.corrections} · max {net.peak} cm</b></div>
+        <div>Raw corrections &gt; 1 cm <b>{net.corrections} · max {net.peak} cm</b></div>
         <div>Best rally <b>{net.best} returns</b></div>
       {/if}
       <div>Ping · you / Blue <b>{net.rtt} / {net.peer} ms</b></div>
       <div>Server <b>{net.tick} ticks · +{net.lead}</b></div>
+      {#if net.reconnects}
+        <div>Reconnected <b>{net.reconnects}×</b></div>
+      {/if}
       <div>Sync <b class={{ bad: net.resets > 0 }}>{net.resets} mismatches</b></div>
       {#if !playing}
         <div class="links">
@@ -255,6 +292,23 @@
     font-variant-numeric: tabular-nums;
     line-height: 1.55;
     backdrop-filter: blur(15px);
+  }
+
+  aside:not(.playing) {
+    max-height: calc(100dvh - 13rem);
+    overflow: auto;
+  }
+
+  p {
+    margin: .55rem 0;
+  }
+
+  .profiles {
+    margin-top: .35rem;
+  }
+
+  .profiles a {
+    padding-inline: .12rem;
   }
 
   .playing {
@@ -321,7 +375,7 @@
     cursor: default;
   }
 
-  a:hover, button:hover {
+  a:not([aria-current]):hover, button:hover {
     background: #ffffff25;
   }
 

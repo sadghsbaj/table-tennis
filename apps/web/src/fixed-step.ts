@@ -4,7 +4,7 @@ const MICROS_PER_SECOND = 1_000_000;
 const MAX_FRAME_US = 100_000;
 
 interface FixedStepClock {
-  advance(timestampMs: number): number;
+  advance(timestampMs: number, pace?: number): number;
   pause(): void;
 }
 
@@ -17,16 +17,19 @@ export function createFixedStepClock(
   let remainder = 0;
 
   return {
-    advance(timestampMs) {
+    advance(timestampMs, pace = 1) {
       const nowUs = Math.round(timestampMs * 1000);
       if (lastUs !== undefined && nowUs > lastUs) {
         const elapsed = nowUs - lastUs;
         if (elapsed > MAX_FRAME_US)
           skipTo?.((nowUs - MAX_FRAME_US) / 1000);
-        remainder += Math.min(elapsed, MAX_FRAME_US) * SIMULATION_HZ;
+        // Sample input at its real wall-clock boundary even when matching
+        // a peer that has fallen a few ticks behind.
+        const rate = SIMULATION_HZ * pace;
+        remainder += Math.min(elapsed, MAX_FRAME_US) * rate;
         while (remainder >= MICROS_PER_SECOND) {
           remainder -= MICROS_PER_SECOND;
-          step((nowUs * SIMULATION_HZ - remainder) / (1000 * SIMULATION_HZ));
+          step((nowUs * rate - remainder) / (1000 * rate));
         }
       }
       lastUs = Math.max(lastUs ?? nowUs, nowUs);

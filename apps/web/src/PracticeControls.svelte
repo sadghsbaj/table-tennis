@@ -175,6 +175,13 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
+  function togglePlay(): void {
+    if (rally && capture !== "active")
+      activate();
+    else
+      toggle();
+  }
+
   function shortcut(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey || event.repeat)
       return;
@@ -185,14 +192,13 @@
     }
     if (event.code === "Space" && !settings && !(event.target instanceof HTMLButtonElement)) {
       event.preventDefault();
-      if (rally && capture !== "active")
-        activate();
-      else
-        toggle();
+      togglePlay();
     } else if (event.code === "Escape")
       settings = false;
     else if (event.code === "KeyM")
       toggleSound();
+    else if (event.code === "KeyL")
+      practice.duel?.network?.interrupt();
     else if (event.code === "KeyR" && (!score || !controls.active))
       restart();
   }

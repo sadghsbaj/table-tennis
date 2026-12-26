@@ -129,3 +129,16 @@ test("tick deadlines stay on the browser timeline across a pause and stall", () 
   expect(skip).toHaveBeenCalledExactlyOnceWith(6925);
   expect(deadlines.at(-1)).toBe(7025);
 });
+
+test("a paced clock still consumes mouse inputs at their wall time", () => {
+  const deadlines: number[] = [];
+  const clock = createFixedStepClock((end) => deadlines.push(end));
+  clock.advance(0);
+  for (let frame = 1; frame <= 60; frame++)
+    clock.advance(frame * 1000 / 60, 0.95);
+  expect(deadlines).toHaveLength(114);
+  expect(deadlines[0]).toBeCloseTo(1000 / 114, 6);
+  expect(deadlines.at(-1)).toBeCloseTo(1000, 6);
+  clock.advance(1010);
+  expect(deadlines.at(-1)).toBeCloseTo(1000 + 1000 / 120, 6);
+});

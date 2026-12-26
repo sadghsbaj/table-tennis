@@ -29,11 +29,23 @@ export class Prediction {
   private remote: Sample = [0, 0, 0, 0, 1];
   private dirty = false;
   private edges = 0;
+  private skew = 0;
   corrections = 0;
   peak = 0;
 
   constructor(side: Team) {
     this.side = side;
+  }
+
+  // A dropped render frame can leave the other clock permanently ahead.
+  // Bleed off sustained queue imbalance without skipping inputs or changing
+  // the size of any physics step. A short packet burst should wash out.
+  get pace(): number {
+    const balance = 1 - Math.min(0.065, Math.max(0, this.skew - 4) * 0.006);
+    // Beyond ~210 ms without confirmation, leave time to display a fast
+    // return. Ease off before backpressure starts dropping mouse samples.
+    const brake = 1 - Math.min(0.85, Math.max(0, this.lead - 25) * 0.21);
+    return Math.min(balance, brake);
   }
 
   get lead(): number {
@@ -42,6 +54,8 @@ export class Prediction {
 
   reset(game: Duel): void {
     this.playback?.clear();
+    this.playback?.record(game, []);
+    this.skew = 0;
     this.edges = 0;
     if (!game.tick) {
       this.corrections = 0;
@@ -63,6 +77,8 @@ export class Prediction {
       const hits = stepDuel(this.confirmed, { home: unpackInput(a), away: unpackInput(b) });
       this.playback?.record(this.confirmed, hits);
     }
+    const ahead = (frame.skew ?? 0) * (this.side === "home" ? 1 : -1);
+    this.skew += (ahead - this.skew) * (1 - 0.97 ** pairs.length);
     this.pending.splice(0, pairs.length);
     this.dirty = true;
     return duelCheck(this.confirmed) === check;

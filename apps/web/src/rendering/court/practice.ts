@@ -395,7 +395,7 @@ export function createPractice(
         const alpha = rehearsal.advance(timestamp);
         displayPlayer(alpha);
       } else {
-        const alpha = clock.advance(timestamp);
+        const alpha = clock.advance(timestamp, duel?.network?.client.prediction.pace);
         display(alpha);
       }
     },

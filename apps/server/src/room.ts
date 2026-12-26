@@ -26,6 +26,7 @@ export class Room {
   private game = createDuel();
   private epoch = 0;
   private due = 0;
+  private expiresAt = 0;
 
   get empty(): boolean {
     return !this.seats.home && !this.seats.away;
@@ -39,8 +40,15 @@ export class Room {
     return true;
   }
 
-  leave(side: Team): void {
+  // Both solo clients share a physical link. Give them a short window
+  // to rejoin after an involuntary drop, even if neither socket survives.
+  expired(now: number): boolean {
+    return this.empty && now >= this.expiresAt;
+  }
+
+  leave(side: Team, interrupted = false): void {
     this.seats[side] = undefined;
+    this.expiresAt = interrupted ? performance.now() + 15000 : 0;
     this.transition();
   }
 
@@ -153,6 +161,7 @@ export class Room {
     if (pairs.length)
       this.broadcast({
         type: "frame",
+        skew: home.queue.length - away.queue.length,
         epoch: this.epoch,
         tick: this.game.tick,
         pairs,
