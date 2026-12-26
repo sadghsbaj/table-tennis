@@ -31,25 +31,33 @@ function duelServer(): Plugin {
       });
       server.config.server.proxy = {
         ...server.config.server.proxy,
+        "/online": { target: "ws://127.0.0.1:" + port, ws: true },
         "/lab/socket": { target: "ws://127.0.0.1:" + port, ws: true },
       };
     },
   };
 }
 
-export default defineConfig({
-  plugins: [svelte(), duelServer()],
-  // Keep the Three.js modules cacheable across changes to the game and UI.
-  build: {
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            { name: "three-core", test: /three\.core\.js$/ },
-            { name: "three-webgl", test: /three\.module\.js$/ },
-          ],
+export default defineConfig(
+  ({ mode }) => ({
+    cacheDir: mode === "e2e" ? "node_modules/.vite-e2e" : undefined,
+    plugins: [svelte(), duelServer()],
+    // Discover the lazy player rig before the first multiplayer page loads.
+    optimizeDeps: {
+      include: ["three/addons/utils/SkeletonUtils.js", "three/addons/loaders/GLTFLoader.js"],
+    },
+    // Keep the Three.js modules cacheable across changes to the game and UI.
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: "three-core", test: /three\.core\.js$/ },
+              { name: "three-webgl", test: /three\.module\.js$/ },
+            ],
+          },
         },
       },
     },
-  },
-});
+  }),
+);

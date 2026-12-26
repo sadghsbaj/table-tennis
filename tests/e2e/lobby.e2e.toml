@@ -1,0 +1,295 @@
+name = "Two players decline, accept, reload, ready up and return from a private match"
+viewport = "1440x900"
+
+[[steps]]
+action = "goto"
+url = "/?player=Alex"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.profile.linked')?.textContent.includes('Alex')"
+
+[[steps]]
+action = "eval"
+expr = """
+document.documentElement.classList.add('host-test');
+const guest = document.createElement('iframe');
+guest.id = 'guest';
+guest.style.cssText = "width:940px;height:680px;position:fixed;right:0;bottom:0;z-index:99;transform-origin:bottom right;transform:scale(.42);border:none";
+guest.src = '/?player=Sam';
+document.body.appendChild(guest);
+window.visit = selector => guest.contentDocument?.querySelector(selector);
+true
+"""
+
+[[steps]]
+action = "click"
+selector = ".host-test nav button:nth-child(2)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.roster')?.textContent.includes('Sam') && visit('.profile.linked')?.textContent.includes('Sam')"
+
+[[steps]]
+action = "click"
+selector = ".host-test button[aria-label=Rain]"
+
+[[steps]]
+action = "click"
+selector = ".host-test button[aria-label=Host]"
+
+[[steps]]
+action = "click"
+selector = ".host-test section:not([inert]) .lobby-grid .primary"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".host-test section:not([inert]) button[aria-label='Invite Sam']"
+
+[[steps]]
+action = "click"
+selector = ".host-test section:not([inert]) button[aria-label='Invite Sam']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "visit('.invite-card')?.textContent.includes('Alex') && document.querySelector('.seats').textContent.includes('Invitation sent')"
+
+[[steps]]
+action = "wait"
+ms = 450
+
+[[steps]]
+action = "screenshot"
+out = "invited.png"
+
+[[steps]]
+action = "eval"
+expr = "visit('.invite-card button:first-child').click(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.notice')?.textContent.includes('Sam declined')"
+
+[[steps]]
+action = "click"
+selector = ".host-test section:not([inert]) button[aria-label='Invite Sam']"
+
+[[steps]]
+action = "eval"
+expr = "window.beforeGuest = document.querySelector('#guest').contentDocument; document.querySelector('#guest').contentWindow.location.reload(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.beforeGuest !== document.querySelector('#guest').contentDocument && visit('.invite-card:not([inert]) .primary')?.textContent.includes('Accept')"
+
+[[steps]]
+action = "eval"
+expr = "visit('.invite-card .primary').click(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "visit('.seats')?.textContent.includes('Alex') && document.querySelector('.seats').textContent.includes('Not ready') && document.querySelector('.lobby-grid .primary').disabled"
+
+[[steps]]
+action = "eval"
+expr = "visit('.lobby-grid .primary').click(); true"
+
+[[steps]]
+action = "expect"
+assert = "enabled"
+selector = ".host-test section:not([inert]) .lobby-grid .primary"
+
+[[steps]]
+action = "click"
+selector = ".host-test button[aria-label=Sunny]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "visit('.rules')?.textContent.includes('Sunny') && document.querySelector('.lobby-grid .primary').disabled"
+
+[[steps]]
+action = "eval"
+expr = "visit('.lobby-grid .primary').click(); true"
+
+[[steps]]
+action = "expect"
+assert = "enabled"
+selector = ".host-test section:not([inert]) .lobby-grid .primary"
+
+[[steps]]
+action = "eval"
+expr = "window.beforeGuest = document.querySelector('#guest').contentDocument; document.querySelector('#guest').contentWindow.location.reload(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.beforeGuest !== document.querySelector('#guest').contentDocument && visit('.tag.ready') && visit('.rules')?.textContent.includes('Host') && !document.querySelector('.lobby-grid .primary').disabled"
+
+[[steps]]
+action = "wait"
+ms = 450
+
+[[steps]]
+action = "screenshot"
+out = "lobby.png"
+
+[[steps]]
+action = "click"
+selector = ".host-test section:not([inert]) .lobby-grid .primary"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!visit('canvas[aria-label=\"Online match\"]') && document.querySelector('.score')?.textContent.includes('Sam') && !!document.pointerLockElement && visit('.summary')?.textContent.includes('Alex')"
+timeout_ms = 14000
+
+# Only one pointer can be locked per browser. The host keeps the real
+# pointer while the guest receives a virtual one. Both use the game client.
+[[steps]]
+action = "eval"
+expr = """
+const guestCourt = visit('canvas[aria-label="Online match"]');
+const doc = guestCourt.ownerDocument;
+let locked = null;
+Object.defineProperty(doc, 'pointerLockElement', { get: () => locked });
+const lock = target => {
+  locked = target;
+  doc.dispatchEvent(new Event('pointerlockchange'));
+};
+guestCourt.requestPointerLock = async () => lock(guestCourt);
+doc.exitPointerLock = () => lock(null);
+visit('nav[aria-label="Join match"] button').click();
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!visit('.score') && !!document.pointerLockElement && !visit('.waiting') && !document.querySelector('.waiting')"
+
+# Toss without swinging. The guest should get a point on both scoreboards.
+[[steps]]
+action = "eval"
+expr = """
+for (const type of ['mousedown','mouseup'])
+  document.pointerLockElement.dispatchEvent(new MouseEvent(type, {button:0}));
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.score b:last-of-type')?.textContent === '1' && visit('.score b')?.textContent === '1'"
+timeout_ms = 9000
+
+[[steps]]
+action = "screenshot"
+out = "playing.png"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".host-test nav[aria-label=Pause]"
+
+[[steps]]
+action = "eval"
+expr = "window.beforeGuest = document.querySelector('#guest').contentDocument; document.querySelector('#guest').contentWindow.location.reload(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.beforeGuest !== document.querySelector('#guest').contentDocument && visit('nav[aria-label=\"Join match\"]') && visit('.summary')?.textContent.includes('Alex')"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "visit('.summary b')?.textContent === '1 – 0' && document.querySelector('.summary b')?.textContent === '0 – 1'"
+
+[[steps]]
+action = "click"
+selector = ".host-test nav[aria-label=Pause] button:nth-child(3)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "visit('.seats') && document.querySelector('.lobby-grid .primary')?.disabled && !document.querySelector('.court')"
+
+[[steps]]
+action = "eval"
+expr = "visit('.back').click(); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.open-seat')?.textContent.includes('Waiting') && !!visit('nav[aria-label=Play]')"
+
+[[steps]]
+action = "click"
+selector = ".host-test .back"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".host-test nav[aria-label=Play]"
+
+# Another tab under the same account takes over the lobby. Reclaim it
+# explicitly and make sure closing it withdraws the pending invitation.
+[[steps]]
+action = "click"
+selector = ".host-test .profile"
+
+[[steps]]
+action = "click"
+selector = ".host-test section:not([inert]) .lobby-grid .primary"
+
+[[steps]]
+action = "click"
+selector = ".host-test section:not([inert]) button[aria-label='Invite Sam']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!visit('.invite-card:not([inert])')"
+
+[[steps]]
+action = "eval"
+expr = "window.duplicate = new WebSocket('/online?player=Alex'); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.roster .mini')?.textContent.includes('Use this tab')"
+
+[[steps]]
+action = "click"
+selector = ".host-test .roster .mini"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "duplicate.readyState === WebSocket.CLOSED && document.querySelector('.seats')?.textContent.includes('Invitation sent') && !!visit('.invite-card')"
+
+[[steps]]
+action = "click"
+selector = ".host-test .back"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!visit('.invite-card') && visit('.notice')?.textContent.includes('Alex closed') && !!document.querySelector('nav[aria-label=Play]')"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

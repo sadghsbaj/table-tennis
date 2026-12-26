@@ -7,7 +7,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { CourtContact, TeamRally, Training } from "@table-tennis/game";
+import type { CourtContact, SeatTicket, TeamRally, Training } from "@table-tennis/game";
 
 import type { FrameMeter } from "../frame-rate";
 
@@ -169,6 +169,7 @@ function setupPractice(
   onFeed: OnFeed,
   mode: PracticeMode,
   drawPlayer: DrawPlayer,
+  ticket?: SeatTicket,
 ): Practice {
   const launcher = mode === "machine" || mode === "pair";
   const signal = launcher ? createLauncher(scene) : undefined;
@@ -230,7 +231,7 @@ function setupPractice(
       ? { difficulty: "Easy", first: Math.random() < 0.5 ? "player" : "bot" }
       : undefined,
     mode === "duel"
-      ? new DuelDrill(scene)
+      ? new DuelDrill(scene, ticket)
       : mode === "doubles"
         ? { drawTeam: createTeamView(scene) }
         : mode === "pair" ? createPracticePaddle(scene, true) : undefined,
@@ -243,6 +244,7 @@ export function mountViewer(
   mode: ViewMode,
   onFeed: OnFeed,
   onMove: DrawPlayer,
+  ticket?: SeatTicket,
 ): SceneViewer | null {
   const character = mode === "character";
   const context = canvas.getContext("webgl2", { antialias: true, alpha: character });
@@ -265,6 +267,7 @@ export function mountViewer(
   let focused = false;
   let frame: number | undefined;
   let disposed = false;
+  let suspended = false;
   let still = false;
   const observer = new ResizeObserver(resize);
 
@@ -294,7 +297,7 @@ export function mountViewer(
   }
 
   function resize(): void {
-    if (disposed)
+    if (disposed || suspended)
       return;
     const { width, height } = canvas.getBoundingClientRect();
     const size = viewport(width, height, window.devicePixelRatio);
@@ -344,11 +347,17 @@ export function mountViewer(
       scene.add(createHall());
       scene.add(createTable());
       if (isPractice(mode))
-        practice = setupPractice(scene, onFeed, mode, (x, z, manual) => {
-          camera.rotation.set(-0.522, 0, 0, "YXZ");
-          camera.position.set(x, 2.28, z - 0.33 + 1.51);
-          onMove(x, z, manual);
-        });
+        practice = setupPractice(
+          scene,
+          onFeed,
+          mode,
+          (x, z, manual) => {
+            camera.rotation.set(-0.522, 0, 0, "YXZ");
+            camera.position.set(x, 2.28, z - 0.33 + 1.51);
+            onMove(x, z, manual);
+          },
+          ticket,
+        );
       else if (mode === "flight")
         flight = createFlightPreview(scene);
       else
@@ -405,7 +414,11 @@ export function mountViewer(
         if (!still && frame === undefined)
           resize();
       },
-      suspend: pause,
+      suspend() {
+        // A pending ResizeObserver callback must not restart a fading court.
+        suspended = true;
+        pause();
+      },
       dispose,
     };
   } catch (error) {

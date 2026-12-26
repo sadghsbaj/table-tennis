@@ -4,6 +4,7 @@
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudRain from "@lucide/svelte/icons/cloud-rain";
   import House from "@lucide/svelte/icons/house";
+  import LogOut from "@lucide/svelte/icons/log-out";
   import Maximize from "@lucide/svelte/icons/maximize";
   import Minimize from "@lucide/svelte/icons/minimize";
   import Play from "@lucide/svelte/icons/play";
@@ -22,42 +23,77 @@
     servingSeat,
     type Difficulty,
     type Match,
+    type SeatTicket,
     type Side,
+    type SocialAction,
+    type SocialState,
   } from "@table-tennis/game";
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { fade, fly } from "svelte/transition";
 
   import { createFrameMeter } from "../frame-rate";
+  import { Social, type ConnectionState } from "../online/social";
   import type { Weather } from "../rendering/court/weather";
 
   import avatar from "./avatar.svg";
   import Backdrop from "./Backdrop.svelte";
   import Court from "./Court.svelte";
+  import Lobby from "./Lobby.svelte";
   import Menu from "./Menu.svelte";
   import { arrive, depart, reducedMotion, type Direction } from "./motion";
   import Segments from "./Segments.svelte";
   import { defaults, readPreferences, savePreferences, type Session } from "./session";
   import Tooltip from "./Tooltip.svelte";
   import "./design.css";
+  import "./lobby.css";
 
   const modes = [
     { name: "Singleplayer", icon: UserRound, action: () => show("Singleplayer") },
-    { name: "Multiplayer", icon: UsersRound },
+    { name: "Multiplayer", icon: UsersRound, action: () => show("Multiplayer") },
     { name: "Training", icon: Target, action: () => show("Training") },
   ];
   const exit = { name: "Main menu", icon: House, action: leave };
-  const again = [{ name: "Rematch", icon: RotateCcw, action: restart }, exit];
+  let session = $state.raw<Session>();
+  const social = new Social();
+  let connection = $state<ConnectionState>("Connecting");
+  let people = $state.raw<SocialState>();
+  let notice = $state("");
+  let noticeTimer = 0;
+  let waiting = $state("");
+  let starting = false;
+  let departing = "";
+  const lobby = $derived(people?.lobby);
+  const online = $derived(!!session?.ticket);
+  const rival = $derived(rivalName(people));
+  const toLobby = { name: "Back to lobby", icon: UsersRound, action: returnToLobby };
+  const quit = { name: "Leave match", icon: LogOut, action: leaveLobby };
+  const join = [{ name: "Enter match", icon: Play, action: () => show("Playing") }, toLobby];
+  const rematch = { name: "Rematch", icon: RotateCcw, action: restart };
+  const again = $derived(online ? [toLobby, quit] : [rematch, exit]);
   let score = $state.raw<Match>();
-  const pauseOptions = $derived([
-    { name: "Resume", icon: Play, action: back },
-    { name: "Settings", icon: Settings, action: () => show("Settings") },
-    ...score ? [] : [{ name: "Restart", icon: RotateCcw, action: restart }],
-    exit,
-  ]);
+  const pauseOptions = $derived(pauseMenu());
+
+  function pauseMenu(): typeof exit[] {
+    const resume = { name: "Resume", icon: Play, action: back };
+    const options = { name: "Settings", icon: Settings, action: () => show("Settings") };
+    if (online)
+      return [resume, options, toLobby, quit];
+    if (score)
+      return [resume, options, exit];
+    return [resume, options, { ...rematch, name: "Restart" }, exit];
+  }
+
   const skies = { Sunny: Sun, Cloudy: Cloud, Rain: CloudRain, Snow: Snowflake };
   const weatherOptions = { Random: Shuffle, ...skies };
   type Mode = "Singleplayer" | "Training";
-  type Page = "Play" | Mode | "Settings" | "Paused" | "Playing" | "Result";
+  type Page = "Play"
+    | "Multiplayer"
+    | "Match ready"
+    | Mode
+    | "Settings"
+    | "Paused"
+    | "Playing"
+    | "Result";
   let page = $state<Page>("Play");
   let menuRevision = $state(0);
   let direction = $state<Direction>(0);
@@ -105,7 +141,6 @@
   let feed = $state("Centre");
   let serve = $state("Two each");
   let block = $state(true);
-  let session = $state.raw<Session>();
   let court = $state<ReturnType<typeof Court>>();
   let gameId = $state(0);
   let entering = $state(false);
@@ -116,16 +151,143 @@
   let menu = $state<ReturnType<typeof Menu>>();
   const doubles = $derived(session?.view === "doubles");
   const server = $derived(score && doubles ? servingSeat(score) : undefined);
-  const title = $derived(page === "Result" ? resultTitle(score?.winner) : page);
+  const title = $derived(
+    page === "Result"
+      ? resultTitle(score?.winner)
+      : page === "Multiplayer" && lobby ? "Lobby" : page,
+  );
+
+  onMount(() => {
+    reconnect();
+    const hide = () => social.dispose();
+    function restore(event: PageTransitionEvent): void {
+      if (event.persisted)
+        reconnect();
+    }
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", restore);
+      clearTimeout(noticeTimer);
+      social.dispose();
+    };
+  });
+
+  function rivalName(data?: SocialState): string {
+    if (!data?.lobby)
+      return "Opponent";
+    const { host, guest } = data.lobby;
+    return host.id === data.me.id ? guest?.name ?? "Opponent" : host.name;
+  }
+
+  function reconnect(): void {
+    social.connect(receive);
+  }
+
+  function send(action: SocialAction): void {
+    if (action.type === "start")
+      starting = true;
+    social.send(action);
+  }
+
+  function notify(message: string): void {
+    notice = message;
+    clearTimeout(noticeTimer);
+    noticeTimer = window.setTimeout(() => notice = "", 3400);
+  }
+
+  function receive(state: ConnectionState, data?: SocialState): void {
+    connection = state;
+    if (state === "Other tab") {
+      people = undefined;
+      if (online)
+        leave();
+      return;
+    }
+    if (!data) {
+      if (online)
+        pause();
+      return;
+    }
+    updateLobby(data);
+  }
+
+  function updateLobby(data: SocialState): void {
+    if (departing && data.lobby?.id === departing) {
+      send({ type: "leave", lobby: departing });
+      return;
+    }
+    departing = "";
+    const before = people?.lobby;
+    people = data;
+    const table = data.lobby;
+    const ticket = table?.ticket;
+    if (data.notice)
+      notify(data.notice);
+    if (ticket && session?.ticket?.token !== ticket.token)
+      enterOnline(ticket);
+    else if (!ticket && online) {
+      leave();
+      if (table)
+        show("Multiplayer");
+    } else if (table && !before)
+      show("Multiplayer");
+    else if (before && !table)
+      show("Play");
+    starting = false;
+  }
+
+  function enterOnline(ticket: SeatTicket): void {
+    const capture = starting && document.hasFocus();
+    gameId++;
+    entering = true;
+    score = undefined;
+    notice = "";
+    waiting = "Connecting…";
+    session = { view: "duel", ticket, weather: ticket.weather, block: true };
+    show(capture ? "Playing" : "Match ready");
+  }
+
+  function network(live: boolean, connected: boolean, error: string): void {
+    waiting = live ? "" : error || (connected ? "Waiting for " + rival : "Connecting to " + rival);
+  }
+
+  function leaveLobby(): void {
+    if (!lobby)
+      return;
+    departing = lobby.id;
+    send({ type: "leave", lobby: departing });
+    if (connection !== "Online") {
+      people = undefined;
+      leave();
+    }
+  }
+
+  function returnToLobby(): void {
+    if (lobby)
+      send({ type: "return", lobby: lobby.id });
+  }
+
+  $effect(() => social.playing(!!session && !session.ticket));
 
   function resultTitle(winner?: Side): string {
+    if (online)
+      return winner === "player" ? "You win" : "You lose";
     if (doubles)
       return winner === "player" ? "Blue wins" : "Orange wins";
     return winner === "player" ? "You win" : "Bot wins";
   }
 
   const home = $derived(page === "Play");
-  const sky = $derived(home || weather === "Random" ? "Sunny" : weather);
+  const sky = $derived(menuWeather());
+
+  function menuWeather(): Weather {
+    if (page === "Multiplayer")
+      return lobby && lobby.options.weather !== "Random" ? lobby.options.weather : "Sunny";
+    return home || weather === "Random" ? "Sunny" : weather;
+  }
+
   const Full = $derived(fullscreen ? Minimize : Maximize);
 
   function resetSettings(): void {
@@ -133,6 +295,10 @@
     main.querySelector<HTMLInputElement>("section:not([inert]) input")?.focus({
       preventScroll: true,
     });
+  }
+
+  function mainChoice(next: Page): number {
+    return next === "Training" ? 2 : next === "Multiplayer" ? 1 : 0;
   }
 
   function show(next: Page): void {
@@ -144,7 +310,7 @@
     if (next === "Settings")
       previous = page;
     if (home && next !== "Settings")
-      choice = next === "Training" ? 2 : 0;
+      choice = mainChoice(next);
     if (next !== "Playing") {
       // A quick return can reverse the previous outro. Start with a fresh selection.
       menuRevision++;
@@ -153,14 +319,18 @@
     page = next;
     failure = "";
     void tick().then(() => {
-      if (next !== page)
+      if (next !== page || !document.hasFocus())
         return;
       main.focus({ preventScroll: true });
     });
   }
 
   function back(): void {
-    if (page === "Settings")
+    if (page === "Multiplayer" && lobby)
+      leaveLobby();
+    else if (page === "Match ready")
+      returnToLobby();
+    else if (page === "Settings")
       show(previous);
     else if (page === "Playing")
       show("Paused");
@@ -231,6 +401,8 @@
   }
 
   function updateScore(next: Match | undefined): void {
+    if (!session)
+      return;
     score = next;
     if (next?.winner)
       show("Result");
@@ -296,7 +468,7 @@
       return playKey(event);
     if (page === "Paused")
       playKey(event);
-    if (home || page === "Paused" || page === "Result")
+    if (home || page === "Paused" || page === "Result" || page === "Match ready")
       menu?.keys(event);
   }
 
@@ -348,8 +520,11 @@
           onready={() => entering = false}
           onpause={pause}
           onscore={updateScore}
+          onnetwork={network}
           onmanual={() => settings.automatic = false}
           unavailable={() => {
+            if (online)
+              leaveLobby();
             leave();
             failure = "WebGL 2 unavailable";
           }}
@@ -385,9 +560,14 @@
             <span class={{ serving: server === "away:2" }}>Bot 2</span>
           </div>
         {:else}
-          <span class={{ serving: score.server === "bot" }}>Bot</span>
+          <span class={["opponent", { serving: score.server === "bot" }]}
+            >{online ? rival : "Bot"}</span
+          >
         {/if}
       </output>
+    {/if}
+    {#if online && waiting}
+      <div class="glass waiting" aria-live="polite">{waiting}</div>
     {/if}
     <div class="hint">
       <kbd>{fullscreen && !escapeLocked ? "Space" : "Esc"}</kbd> Pause
@@ -398,15 +578,19 @@
       <header>
         {#if home}
           <button
-            class="profile glass"
-            aria-label="Invite friends"
-            title="Invitations unavailable"
-            disabled
+            class={["profile glass", { linked: connection === "Online" }]}
+            aria-label="Online players"
+            onclick={() => show("Multiplayer")}
           >
             <div class="portrait"><img src={avatar} alt="" /></div>
-            <span>You</span> <UserRoundPlus size={21} />
+            <span dir="auto">{people?.me.name ?? "You"}</span> <UserRoundPlus size={21} />
+            {#if people && connection === "Online"}<small>{people.people.length}</small>{/if}
           </button>
-        {:else if page !== "Paused" && page !== "Result"}
+        {:else if page === "Multiplayer" && lobby}
+          <button class="back glass" onclick={leaveLobby}>
+            <LogOut size={21} /><span>Leave lobby</span>
+          </button>
+        {:else if page !== "Paused" && page !== "Result" && page !== "Match ready"}
           <button class="back glass" onclick={back}>
             <ArrowLeft size={21} /><span>Back</span>
           </button>
@@ -423,7 +607,12 @@
       </header>
 
       {#key menuRevision}
-        <section class={{ home }} aria-label={page} in:arrive={direction} out:depart={direction}>
+        <section
+          class={{ home, social: page === "Multiplayer" }}
+          aria-label={page}
+          in:arrive={direction}
+          out:depart={direction}
+        >
           <div class="heading">
             <h1>{title}{#if home}<i aria-hidden="true"></i>{/if}</h1>
             {#if page === "Settings" && modified}
@@ -438,16 +627,28 @@
           </div>
           {#if home}
             <Menu bind:this={menu} label="Play" items={modes} initial={choice} />
-          {:else if page === "Paused" || page === "Result"}
+          {:else if page === "Multiplayer"}
+            <Lobby
+              data={people}
+              {connection}
+              {reconnect}
+              {send}
+              {playable}
+              icons={weatherOptions}
+            />
+          {:else if page === "Paused" || page === "Result" || page === "Match ready"}
             {#if score}
               <output class="summary" aria-label="Match score">
                 <span>{doubles ? "Blue" : "You"}</span><b>{score.player} – {score.bot}</b><span
-                  >{doubles ? "Orange" : "Bot"}</span
+                  class="opponent"
+                  >{doubles ? "Orange" : online ? rival : "Bot"}</span
                 >
-                <span class="difficulty">{score.difficulty}</span>
+                <span class="difficulty">{online ? "1v1" : score.difficulty}</span>
               </output>
             {/if}
-            {#if page === "Result"}
+            {#if page === "Match ready"}
+              <Menu bind:this={menu} label="Join match" items={join} />
+            {:else if page === "Result"}
               <Menu bind:this={menu} label="Result" items={again} />
             {:else}
               <Menu bind:this={menu} label="Pause" items={pauseOptions} />
@@ -582,6 +783,46 @@
           {/if}
         </section>
       {/key}
+    </div>
+  {/if}
+  {#if !session && connection === "Online" && people?.invite}
+    {let invite = $derived(people.invite)}
+    {#key invite.id}
+      <aside
+        class="glass invite-card"
+        aria-label="Match invitation"
+        aria-live="polite"
+        transition:fly={{ y: 14, duration: reducedMotion() ? 0 : 230 }}
+      >
+        <div class="person">
+          <i class="initial"><UsersRound size={23} /></i>
+          <div class="identity">
+            <b dir="auto">{invite.from.name}</b><small
+              >Invited you to play · 1v1 · {invite.options.weather}</small
+            >
+          </div>
+        </div>
+        <div class="invite-actions">
+          <button class="mini" onclick={() => send({ type: "decline", invitation: invite.id })}>
+            Decline
+          </button>
+          <button
+            class="glass primary"
+            disabled={!playable}
+            onclick={() => send({ type: "accept", invitation: invite.id })}
+          >
+            Accept
+          </button>
+        </div>
+      </aside>
+    {/key}
+  {:else if notice && !session}
+    <div
+      class="glass notice"
+      aria-live="polite"
+      transition:fly={{ y: 10, duration: reducedMotion() ? 0 : 200 }}
+    >
+      {notice}
     </div>
   {/if}
   {#if failure || !playable}

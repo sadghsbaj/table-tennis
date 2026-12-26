@@ -4,6 +4,7 @@ import {
   DuelProbe,
   type CourtContact,
   type DuelProfile,
+  type SeatTicket,
   type TickInput,
 } from "@table-tennis/game";
 import type { Object3D } from "three";
@@ -22,17 +23,23 @@ const idle = {
 };
 
 export class DuelDrill {
-  readonly network = networkSession();
+  readonly network: ReturnType<typeof networkSession>;
   profile: DuelProfile = "Mixed";
-  probe = new DuelProbe(this.profile, this.network?.config.side === "away" ? "home" : "away");
+  probe: DuelProbe;
   private opponent = new DuelOpponent();
-  private remote = duelPose(this.probe.live.away).blade;
-  private previous = this.remote;
+  private remote: ReturnType<typeof duelPose>["blade"];
+  private previous: ReturnType<typeof duelPose>["blade"];
   private readonly paddle?: DrawPaddle;
   private readonly avatar?: DrawPartner<RemoteMotion>;
   private readonly motion?: RemoteMotion;
 
-  constructor(scene: Object3D) {
+  constructor(scene: Object3D, ticket?: SeatTicket) {
+    this.network = networkSession(ticket);
+    this.probe = new DuelProbe(
+      this.profile,
+      this.network?.config.side === "away" ? "home" : "away",
+    );
+    this.previous = this.remote = duelPose(this.probe.live.away).blade;
     if (this.network) {
       this.avatar = createPartner(scene, true);
       this.motion = new RemoteMotion(this.probe.live);

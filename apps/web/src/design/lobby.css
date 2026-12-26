@@ -1,0 +1,246 @@
+.design section.social {
+  width: min(91%, calc(var(--frame) * .64), 1000px);
+}
+
+.design .lobby-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+  gap: clamp(16px, 1.8vw, 32px);
+  align-items: start;
+}
+
+.design .lobby-grid .panel {
+  --gap: clamp(14px, 2.15vh, 23px);
+  min-width: 0;
+  padding: 1.35em;
+}
+
+.design .social .row {
+  height: clamp(60px, 8vh, 88px);
+  font-size: 1.2em;
+}
+
+.design .match-line, .design .person, .design .tag, .design .initial, .design .invite-actions {
+  display: flex;
+  gap: .75em;
+  align-items: center;
+}
+
+.design .match-line b, .design .roster strong {
+  font-size: 1.22em;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+
+.design .match-line span, .design .person small, .design .identity small {
+  color: #c3d6e9;
+  font-size: .82em;
+  font-weight: 450;
+}
+
+.design .match-line em, .design .roster output, .design .tag {
+  flex: none;
+  gap: .35em;
+  margin-left: auto;
+  padding: .5em .84em;
+  border-radius: 2em;
+  background: #d3ebff25;
+  font-size: .79em;
+  font-weight: 600;
+  font-style: normal;
+}
+
+.design .roster output {
+  padding: .35em .8em;
+}
+
+.design .tag.ready {
+  color: #d4ffec;
+  background: #28c79635;
+}
+
+.design .initial {
+  flex: none;
+  justify-content: center;
+  width: 2.4em;
+  height: 2.4em;
+  border-radius: 50%;
+  color: #eef7ff;
+  background: linear-gradient(155deg, #6eabec, #2e5a96);
+  font-weight: 650;
+  font-style: normal;
+}
+
+.design .initial.second {
+  background: linear-gradient(155deg, #a796e4, #65559d);
+}
+
+.design .person.open-seat .initial {
+  color: #dfeeff;
+  background: #afccf525;
+}
+
+.design .identity {
+  display: grid;
+  flex: 1;
+  gap: .18em;
+  min-width: 0;
+}
+
+.design .identity b, .design .profile span, .design .opponent {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.design .identity b {
+  line-height: 1.25;
+}
+
+.design .profile span, .design .opponent {
+  max-width: 11em;
+  line-height: 1.25;
+}
+
+.design .profile .portrait::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 24%;
+  height: 24%;
+  border: 2px solid #16364c;
+  border-radius: 50%;
+  background: #9daebf;
+}
+
+.design .linked .portrait::after {
+  background: #64e6bb;
+}
+
+.design .available::before {
+  content: "";
+  display: inline-block;
+  width: .5em;
+  height: .5em;
+  margin-right: .4em;
+  border-radius: 50%;
+  background: #64e6bb;
+  vertical-align: .12em;
+}
+
+.design .seats, .design .people, .design .rules {
+  display: grid;
+  gap: .9em;
+}
+
+.design .seats, .design .rules {
+  padding: 1em;
+  border-radius: 1.6em;
+  corner-shape: squircle;
+  background: #04152c55;
+}
+
+.design .people {
+  max-height: 43vh;
+  margin: -.4em;
+  padding: .4em;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.design .empty {
+  display: grid;
+  gap: .75em;
+  place-items: center;
+  padding-block: 1.5em;
+  color: #cedff3;
+  font-size: .95em;
+}
+
+.design .mini {
+  gap: .42em;
+  min-height: 2.45em;
+  padding: .6em 1em;
+  color: #f7fbff;
+  background: #ffffff20;
+  font-size: .88em;
+  font-weight: 600;
+}
+
+.design .mini:enabled:hover {
+  background: #ffffff35;
+}
+
+.design .mini:active {
+  scale: .97;
+}
+
+.design .invite-card, .design .notice, .design .waiting {
+  --layer: rgb(9 26 49 / 83%);
+  position: absolute;
+  right: var(--pad);
+  bottom: var(--vertical);
+  z-index: 4;
+  padding: 1.25em;
+  border-radius: 2em;
+  corner-shape: squircle;
+}
+
+.design .invite-card {
+  display: grid;
+  gap: 1em;
+  width: min(355px, 94vw);
+}
+
+.design .invite-card .identity {
+  gap: .25em;
+}
+
+.design .invite-actions > button {
+  flex: 1;
+  min-height: 2.8em;
+  font-size: .94em;
+  font-weight: 600;
+}
+
+.design .notice, .design .waiting {
+  padding: .9em 1.35em;
+}
+
+.design .waiting {
+  right: 50%;
+  translate: 50%;
+  pointer-events: none;
+}
+
+@media (max-width: 1050px) {
+  .design section.social {
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+
+@media (max-height: 740px) {
+  .design .lobby-grid .panel {
+    --gap: 12px;
+    padding: 1em;
+  }
+  .design .seats {
+    gap: .55em;
+    padding: .75em;
+  }
+  .design .social .heading {
+    font-size: 46px;
+  }
+}
+
+@media (max-width: 740px) {
+  .design .lobby-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .design section.social {
+    max-width: 440px;
+  }
+}

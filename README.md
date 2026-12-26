@@ -2,8 +2,8 @@
 
 Play at `/` in a desktop browser with WebGL 2. Choose **Singleplayer** for
 **1v1** or **2v2**, or **Training** for the ball machine, rallies and serves.
-The first side to 11 with a two-point lead wins. The main menu keeps online play disabled while the
-[network lab](#play-a-network-duel) tests two independent clients.
+Choose **Multiplayer** for a private online **1v1**. The first side to 11
+with a two-point lead wins.
 
 - Move with **WASD** or the arrow keys. Swipe the mouse to strike.
   Right-click to switch to manual flipping. Turn **Auto flip paddle** back
@@ -18,6 +18,26 @@ The first side to 11 with a two-point lead wins. The main menu keeps online play
   automatic flipping, sound, volume and the optional **Show FPS** setting in
   this browser. The top-right counter shows rendered frames during play and
   browser frame cadence in menus.
+
+## Invite a friend
+
+1. Open **Multiplayer**. Pick the first server and weather, then choose
+   **Create lobby**. The list shows other players currently in the game.
+2. Select **Invite** next to a name. The other player can accept or decline
+   directly in the menu. Invitations expire after a minute.
+3. The guest selects **Ready**. Changing the rules clears readiness. The host
+   clicks **Start match** and the guest clicks **Enter match** for mouse capture.
+4. Either player can pause. **Back to lobby** ends the match for both and
+   keeps the pair together. **Leave lobby** frees a guest seat or closes
+   the lobby if the host leaves.
+
+Reloading restores your seat for up to 60 seconds. Use **Enter match** to
+resume from the last confirmed state. One tab per account owns the seat.
+The lobby lives in server memory and ends when the service restarts.
+
+To test with `pnpm dev`, open `/?player=Alex` and `/?player=Sam` in separate
+windows. These names only work in development. On the deployed site use
+two signed-in accounts on separate computers for simultaneous mouse input.
 
 ## Development lab
 

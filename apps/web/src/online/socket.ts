@@ -1,6 +1,7 @@
 import type { Update } from "@table-tennis/game";
 
 import { Delivery, linkFor, type Profile } from "./link";
+import { onlineUrl } from "./social";
 
 export interface Connection {
   room: string;
@@ -8,6 +9,7 @@ export interface Connection {
   delay: number;
   profile?: Profile;
   peer?: boolean;
+  token?: string;
 }
 
 interface Listener {
@@ -34,6 +36,12 @@ export class DuelSocket {
     const stream = config.peer ? 2 : 0;
     this.upstream = new Delivery(link, stream);
     this.downstream = new Delivery(link, stream + 1);
+    if (config.token) {
+      this.url = onlineUrl("/online/play");
+      this.url.searchParams.set("token", config.token);
+      this.connect();
+      return;
+    }
     const url = new URL("/lab/socket", location.origin);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     url.searchParams.set("room", config.room);

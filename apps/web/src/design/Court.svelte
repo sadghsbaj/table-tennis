@@ -18,6 +18,7 @@
     onready,
     onpause,
     onscore,
+    onnetwork,
     onmanual,
     unavailable,
   }: {
@@ -30,11 +31,13 @@
     onpause: (denied: boolean) => void;
     onscore: (score: Match | undefined) => void;
     onmanual: () => void;
+    onnetwork: (live: boolean, connected: boolean, error: string) => void;
     unavailable: () => void;
   } = $props();
 
   const labels = {
     match: "Singles match",
+    duel: "Online match",
     doubles: "Doubles match",
     machine: "Ball machine",
     serve: "Serve practice",
@@ -49,13 +52,17 @@
 
   // Hold the final image during the fade without rendering two halls.
   export function freeze(): void {
+    const net = viewer?.practice?.duel?.network;
+    if (net)
+      net.client.changed = undefined;
     viewer?.suspend();
   }
 
   function configure(next: Session): void {
     viewer?.weather(next.weather);
     const practice = viewer?.practice;
-    practice?.restart({ block: next.block }, next.alternate, next.serve, next.match);
+    if (!next.ticket)
+      practice?.restart({ block: next.block }, next.alternate, next.serve, next.match);
     practice?.setAutomatic(settings.automatic);
     practice?.setPaused(true, false);
   }
@@ -83,11 +90,20 @@
           onscore(team?.match ?? training?.match);
       },
       () => {},
+      session.ticket,
     );
     const practice = viewer?.practice;
     if (!practice) {
       unavailable();
       return;
+    }
+    const net = practice.duel?.network;
+    if (net) {
+      net.client.changed = () => {
+        if (net.client.resets)
+          onscore(net.score);
+        onnetwork(net.client.playing, net.client.connected, net.client.error);
+      };
     }
     void sounds.start().then(() => sounds.setVolume(volume));
     practice.setImpactListener((hit, offset) => {
@@ -121,6 +137,10 @@
     practice.setInput(controls);
     return () => {
       disposed = true;
+      if (net) {
+        net.client.changed = undefined;
+        net.dispose();
+      }
       practice.setInput(undefined);
       controls?.dispose();
       sounds.dispose();

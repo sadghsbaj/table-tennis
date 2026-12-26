@@ -1,9 +1,10 @@
-import type { MatchOptions, ServeMode } from "@table-tennis/game";
+import type { MatchOptions, SeatTicket, ServeMode } from "@table-tennis/game";
 
 import type { Weather } from "../rendering/court/weather";
 
 export interface Session {
-  view: "match" | "doubles" | "serve" | "rally" | "machine";
+  view: "match" | "doubles" | "serve" | "rally" | "machine" | "duel";
+  ticket?: SeatTicket;
   weather: Weather;
   block: boolean;
   alternate?: boolean;

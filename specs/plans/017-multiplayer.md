@@ -1,4 +1,4 @@
-# 8. Multiplayer lab
+# 8. Multiplayer
 
 Can two players move, switch faces, serve and change a return up to contact
 without sharing a planned swing? Can another simulation recover the same
@@ -138,6 +138,32 @@ route. Test a failed activation and a successful update. Verify that SQLite
 survives both. Compare confirmed frames between the desktop and the Pi
 using identical inputs.
 
+## 8.5 Private singles lobbies
+
+The main menu opens a same-origin WebSocket at `/online`. The
+[directory](../../apps/server/src/lobby.ts) keeps one live connection per
+account. Clients see display names, temporary IDs and availability. A second
+tab replaces the first. A local match or training session marks a player busy.
+
+- Hosts create a table and invite one available guest. Only the recipient
+  can answer that invitation. Cancellation, decline or expiry frees the slot.
+- The guest confirms the current rules. The host can start only while the
+  guest is connected and ready. Resolve random weather and first serve once
+  for both seats. Issue each account its own temporary match ticket.
+- The match socket at `/online/play` checks the account and ticket before
+  joining the existing [room](../../apps/server/src/room.ts). The separate
+  lab endpoint and its room URLs cannot claim these seats.
+- A disconnect pauses play. Preserve the lobby, readiness and committed game
+  for 60 seconds, even if both players reload. Rotate the returning player's
+  ticket and wait for mouse capture. Explicit departure releases the seat
+  immediately. A return to the lobby clears readiness for a new game.
+
+The [browser test](../../tests/e2e/lobby.e2e.toml) uses two clients and
+virtualizes the guest's pointer lock. It checks both views of the first
+point, reloads during each stage and takes over the host tab. The
+[production test](../../tests/server.mjs) checks account isolation, seat
+ownership and recovery of the same tick through the bundled server.
+
 ## Remaining checks
 
 Compare LAN measurements with the Pi through Caddy and Cloudflare. Measure
@@ -145,4 +171,4 @@ median and p95 ping, late contacts, correction sizes and time to react to
 hard drives. Test real packet loss and reconnects. Ordered delivery can
 still stall both players. Verify login, group access and socket upgrades
 through the real proxy before inviting players.
-Online doubles and the main menu remain separate work.
+Online doubles remain separate work.

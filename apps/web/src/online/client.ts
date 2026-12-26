@@ -16,6 +16,7 @@ export class DuelClient {
   private previous = 0;
   private batch: Sample[] = [];
   private syncing = false;
+  changed?: () => void;
   connected = false;
   playing = false;
   error = "";
@@ -38,6 +39,7 @@ export class DuelClient {
         close: (error) => {
           this.error = error;
           this.playing = this.connected = false;
+          this.changed?.();
         },
         receive: (message) => this.receive(message),
       },
@@ -79,6 +81,7 @@ export class DuelClient {
       this.playing = message.playing;
       this.prediction.reset(message.game);
       this.resets++;
+      this.changed?.();
       this.batch = [];
       this.syncing = false;
       this.previous = 0;
@@ -91,11 +94,13 @@ export class DuelClient {
       this.gap = Math.max(this.gap, Math.round(now - this.previous));
     }
     this.previous = now;
+    const previous = this.prediction.confirmed.match;
     if (!this.prediction.confirm(message)) {
       this.mismatches++;
       this.syncing = true;
       this.send({ type: "sync", epoch: this.epoch });
-    }
+    } else if (previous !== this.prediction.confirmed.match)
+      this.changed?.();
   }
 
   ready(active: boolean): void {

@@ -4,6 +4,7 @@ import {
   type Duel,
   type Match,
   type SeatInput,
+  type SeatTicket,
 } from "@table-tennis/game";
 
 import { DuelClient } from "./client";
@@ -16,7 +17,12 @@ function roomId(): string {
   return Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
 }
 
-export function networkSession(): OnlineSession | undefined {
+export function networkSession(ticket?: SeatTicket): OnlineSession | undefined {
+  if (ticket)
+    return new OnlineSession(
+      { room: "", token: ticket.token, side: ticket.side, delay: 0 },
+      "lobby",
+    );
   const params = new URLSearchParams(location.search);
   const mode = params.get("net");
   if (mode !== "solo" && mode !== "host" && mode !== "join")
@@ -47,7 +53,9 @@ class OnlineSession {
     this.mode = mode;
     this.client = new DuelClient(config);
     this.client.prediction.playback = new Playback(config.side);
-    this.invite = location.origin + location.pathname + "?net=join&room=" + config.room + "#duel";
+    this.invite = config.token
+      ? ""
+      : location.origin + location.pathname + "?net=join&room=" + config.room + "#duel";
     if (mode === "solo") {
       this.worker = new Worker(new URL("./blue.ts", import.meta.url), { type: "module" });
       this.worker.onerror = () => {
