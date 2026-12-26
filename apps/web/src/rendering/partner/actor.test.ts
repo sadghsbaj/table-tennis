@@ -1,4 +1,5 @@
 import {
+  BLADE,
   createDuel,
   createGameState,
   createRallyHand,
@@ -23,7 +24,7 @@ import {
   type TickInput,
   type Training,
 } from "@table-tennis/game";
-import { Box3, Quaternion, Texture, Vector3, type Object3D } from "three";
+import { Box3, Matrix4, Quaternion, SkinnedMesh, Texture, Vector3, type Object3D } from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { expect, test } from "vitest";
 
@@ -479,6 +480,32 @@ test(
   },
 );
 
+// Check the animated shirt in blade-local coordinates. A perfect wrist
+// attachment alone cannot tell us whether the paddle cuts into the torso.
+function jerseyClearance(scene: Object3D, blade: Object3D): number {
+  scene.updateMatrixWorld(true);
+  blade.updateMatrixWorld(true);
+  const inverse = blade.matrixWorld.clone().invert();
+  const point = new Vector3();
+  let closest = Infinity;
+  scene.traverse((part) => {
+    if (!(part instanceof SkinnedMesh) || !part.name.startsWith("Match_jersey"))
+      return;
+    const transform = new Matrix4().multiplyMatrices(inverse, part.matrixWorld);
+    for (let i = 0; i < part.geometry.getAttribute("position").count; i++) {
+      const { x, y, z } = part.getVertexPosition(i, point).applyMatrix4(transform);
+      const face = Math.max(
+        Math.abs(z) - BLADE.thickness / 2 - BLADE.rubberThickness,
+        Math.hypot(x, y / BLADE.stretch) - BLADE.radius,
+      );
+      const handle = Math.max(Math.abs(y + 0.12) - 0.055, Math.hypot(x, z) - 0.018);
+      closest = Math.min(closest, face, handle);
+    }
+  });
+  expect(Number.isFinite(closest)).toBe(true);
+  return closest;
+}
+
 test("remote grip follows the live blade through the toss, contact and recovery", async () => {
   const { scene, animations } = await loadRig();
   const act = createActor(scene, animations);
@@ -499,6 +526,8 @@ test("remote grip follows the live blade through the toss, contact and recovery"
     const pose = gripPose(duelPose(game.away).blade);
     poseBlade(paddle, pose, pose, 1);
     act(paddle, motion, motion.time(1));
+    if (tick >= 80 && tick <= 165 && tick % 3 === 0)
+      expect(jerseyClearance(scene, paddle)).toBeGreaterThan(0.005);
     const centre = socket.localToWorld(new Vector3(0, 0.047, 0));
     grip = Math.max(grip, centre.distanceTo(pose.position));
     if (game.service.phase === "ready") {
@@ -555,6 +584,8 @@ test("remote steps and face changes preserve the handle and both rubber planes",
     const pose = gripPose(raw);
     poseBlade(blade, pose, pose, 1);
     act(blade, motion, game.age);
+    if (i % 5 === 0)
+      expect(jerseyClearance(scene, blade)).toBeGreaterThan(0.005);
     const grip = socket.localToWorld(new Vector3(0, 0.047, 0));
     distance = Math.max(distance, grip.distanceTo(raw.position));
     const axis = new Vector3(0, -0.13, 0);

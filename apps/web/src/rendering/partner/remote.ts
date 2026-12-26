@@ -72,6 +72,7 @@ export class RemoteMotion {
   private feed = -1;
   private last = 0;
   private contact = -Infinity;
+  setback = 0;
   phase = 0;
   swing = 0;
   forehand = 0;
@@ -108,6 +109,22 @@ export class RemoteMotion {
     if (hits.some((hit) => hit.kind === "paddle" && hit.seat === "away:1"))
       this.contact = age;
     this.stroke(blade, reset ? 0 : dt);
+    this.balance(blade, dt, reset);
+  }
+
+  // The serve clip brings the chest forward as the player draws the
+  // paddle in. Shift weight back over the planted feet to make room.
+  // Anticipate the turning rim and ease out more slowly after the hit.
+  private balance(blade: PaddlePose, dt: number, reset: boolean): void {
+    const { feed, time } = this.opening(this.age);
+    const close = 1 - smoothstep(Math.abs(blade.position.x - this.root.x), 0.25, 0.55);
+    const draw = Math.max(0, 0.29 - (blade.position.z - this.root.z));
+    const turn = 0.1 * Math.abs(Math.sin(blade.yaw));
+    const toss = 0.16 * feed * smoothstep(time, 1.1, 1.44);
+    const goal = Math.max(toss, Math.min(0.25, close * (draw + turn + 0.04 * this.swing)));
+    this.setback = reset
+      ? goal
+      : MathUtils.damp(this.setback, goal, goal > this.setback ? 42 : 12, dt);
   }
 
   time(alpha: number): number {

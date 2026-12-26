@@ -86,11 +86,40 @@ function balance(model: Object3D, hips: Object3D, preserve: Object3D[], motion: 
   hinge(model, hips, preserve);
 }
 
-function bindGrip(arm: Limb, grip: Object3D): (blade: Object3D, motion: Motion) => void {
+// For a cross-body grip reserve part of the arm span for depth. Moving
+// directly towards a distant wrist can put the chest through the rubber.
+// Keep the hand fixed and let the shoulder carry the remaining reach.
+function placeShoulder(arm: Limb, goal: Vector3, remote: boolean): void {
+  const offset = goal.clone().sub(arm.top.getWorldPosition(new Vector3()));
+  const reach = arm.length - 0.008;
+  if (!remote) {
+    const extra = offset.length() - reach;
+    if (extra > 0)
+      arm.model.position.addScaledVector(offset.normalize(), extra);
+    return;
+  }
+  const line = offset.clone().clampLength(0, reach);
+  const clearance = 0.26 * smoothstep(line.x, 0.09, 0.28);
+  if (line.z < clearance) {
+    line.z = 0;
+    line.clampLength(0, Math.sqrt(reach ** 2 - clearance ** 2));
+    line.z = clearance;
+  }
+  arm.model.position.add(offset.sub(line));
+}
+
+function bindGrip(arm: Limb, grip: Object3D): (
+  blade: Object3D,
+  motion: Motion,
+  remote: boolean,
+) => void {
   const inverse = grip.quaternion.clone().normalize().invert();
   // The Blender paddle origin sits 47 mm below the centre of its rubber.
   const offset = new Vector3(0, 0.047, 0).applyQuaternion(grip.quaternion).add(grip.position);
-  return (blade, { contact, lift, stroke }) => {
+  return (blade, motion, remote) => {
+    const { stroke } = motion;
+    const contact = remote ? 1 : motion.contact;
+    const lift = remote ? 0 : motion.lift;
     const wrist = arm.end.getWorldQuaternion(new Quaternion());
     const goal = arm.end.getWorldPosition(new Vector3());
     // During contact the live blade drives the wrist. The rest of the
@@ -109,10 +138,7 @@ function bindGrip(arm: Limb, grip: Object3D): (blade: Object3D, motion: Motion) 
       const centre = offset.clone().applyQuaternion(wrist).add(goal);
       const clearance = smoothstep(centre.z, -1.53, -1.30) * lift;
       goal.y += clearance * Math.max(0, TABLE.height + 0.21 - centre.y);
-      const direction = goal.clone().sub(arm.top.getWorldPosition(new Vector3()));
-      const extra = direction.length() - arm.length + 0.008;
-      if (extra > 0)
-        arm.model.position.addScaledVector(direction.normalize(), extra);
+      placeShoulder(arm, goal, remote);
       arm.solve(goal, wrist.clone());
     }
     blade.quaternion.copy(wrist).multiply(grip.quaternion).normalize();
@@ -183,11 +209,12 @@ export function createActor(model: Object3D, clips: AnimationClip[]): PoseActor 
     if (remote) {
       model.position.set(READY_X + remote.root.x, -0.05 * remote.swing, remote.root.z + 0.03);
       hinge(model, hips, preserve);
+      model.position.z -= remote.setback;
     } else
       balance(model, hips, preserve, motion);
     if (gaze !== null)
       expression.apply("game" in training ? training.game : training, age, motion, free, gaze);
-    swing(blade, remote ? { ...motion, contact: 1, lift: 0 } : motion);
+    swing(blade, motion, !!remote);
     present(free, palm, motion, remote);
     right.solve(first.position, first.rotation);
     left.solve(second.position, second.rotation);
