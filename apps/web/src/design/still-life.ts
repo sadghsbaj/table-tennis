@@ -1,10 +1,9 @@
-import { BALL, TABLE } from "@table-tennis/game";
+import { BALL, TABLE, type Appearance } from "@table-tennis/game";
 import {
   DirectionalLight,
   Group,
   MathUtils,
   Mesh,
-  MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
@@ -20,18 +19,6 @@ import { createEnvironment, type Weather } from "../rendering/court/weather";
 import { viewport } from "../rendering/renderer";
 
 // Fine rubber stippling is only visible at this camera distance.
-function textureRubber(blade: Group): void {
-  blade.traverse((part) => {
-    if (
-      !(part instanceof Mesh) ||
-      !(part.material instanceof MeshStandardMaterial) ||
-      part.material.color.getHex() !== 0xf22939
-    )
-      return;
-    part.material.map = paint(512, 512, stipple);
-  });
-}
-
 function stipple(ctx: CanvasRenderingContext2D): void {
   const random = randomSource(63);
   ctx.fillStyle = "#fff";
@@ -44,10 +31,10 @@ function stipple(ctx: CanvasRenderingContext2D): void {
   }
 }
 
-function equipment(): Group {
+function equipment(): { props: Group; equip: (style: Appearance["paddle"]) => void } {
   const group = new Group();
   const blade = paddleModel(false);
-  textureRubber(blade);
+  blade.rubber.map = paint(512, 512, stipple);
   blade.rotation.set(-Math.PI / 2 - 0.02, 0, -0.04, "YXZ");
   blade.position.y = 0.009;
   blade.traverse((part) => part.castShadow = true);
@@ -75,13 +62,14 @@ function equipment(): Group {
   underBall.position.set(ball.position.x, 0.0005, ball.position.z);
   group.add(blade, ball, underBlade, grip, underBall);
   group.position.set(0.28, TABLE.height + 0.0004, 1.05);
-  return group;
+  return { props: group, equip: blade.refinish };
 }
 
 // A separate camera and still life keep the menu out of the game renderer.
 interface BackdropScene {
   change(weather: Weather): void;
-  setMode(active: boolean, still: boolean): void;
+  equip(style: Appearance["paddle"]): void;
+  setMode(active: boolean, still: boolean, editing: boolean): void;
   dispose(): void;
 }
 
@@ -101,7 +89,7 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
   sun.shadow.bias = -0.00008;
   sun.shadow.normalBias = 0.0003;
   const environment = createEnvironment(scene, sun);
-  const props = equipment();
+  const { props, equip } = equipment();
   scene.add(sun, createHall(), createTable(), props);
   Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, bottom: -1.6, top: 1.6 });
   sun.shadow.camera.updateProjectionMatrix();
@@ -120,6 +108,11 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
     aim = (event.clientX / window.innerWidth - 0.5) * 0.048;
   }
   function compose(): void {
+    if (!props.visible) {
+      camera.position.set(0, 1.15, 2.4);
+      camera.rotation.set(0.06, 0.25, 0, "YXZ");
+      return;
+    }
     const angle = 0.48 + orbit;
     const distance = Math.max(0.46, 0.75 / camera.aspect);
     camera.position.copy(props.position);
@@ -167,14 +160,20 @@ export function mountBackdrop(canvas: HTMLCanvasElement): BackdropScene | undefi
   canvas.addEventListener("webglcontextrestored", resize);
   canvas.addEventListener("webglcontextlost", resize);
   return {
-    setMode(next, hold) {
-      if (active === next && still === hold)
+    equip,
+    setMode(next, hold, editing) {
+      const showEquipment = !editing;
+      const reframe = props.visible !== showEquipment;
+      if (active === next && still === hold && !reframe)
         return;
       const resume = active && still && !hold;
       active = next;
       still = hold;
+      props.visible = showEquipment;
       cancelAnimationFrame(frame);
-      if (resume && !document.hidden && !context.isContextLost()) {
+      if (reframe)
+        resize();
+      else if (resume && !document.hidden && !context.isContextLost()) {
         previous = performance.now();
         frame = requestAnimationFrame(draw);
       } else if (active && !still)

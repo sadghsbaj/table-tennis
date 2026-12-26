@@ -95,6 +95,7 @@
       },
       () => {},
       session.ticket,
+      session.look,
     );
     const practice = viewer?.practice;
     if (!practice) {

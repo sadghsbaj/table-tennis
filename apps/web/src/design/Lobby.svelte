@@ -6,12 +6,20 @@
   import Shuffle from "@lucide/svelte/icons/shuffle";
   import UserRoundPlus from "@lucide/svelte/icons/user-round-plus";
   import UsersRound from "@lucide/svelte/icons/users-round";
+  import {
+    decodeLook,
+    defaultLook,
+    type PlayerCard,
+    type SocialAction,
+    type SocialState,
+    type TableOptions,
+  } from "@table-tennis/game";
   import { fade } from "svelte/transition";
-  import type { PlayerCard, SocialAction, SocialState, TableOptions } from "@table-tennis/game";
 
   import type { ConnectionState } from "../online/social";
 
   import { reducedMotion } from "./motion";
+  import Portrait from "./Portrait.svelte";
   import Segments from "./Segments.svelte";
 
   let { data, connection, icons, send, reconnect, playable }: {
@@ -45,9 +53,9 @@
 </script>
 
 {#snippet avatar(person: PlayerCard)}
-  <i class={["initial", { second: person.id === guest?.id }]} aria-hidden="true"
-    >{Array.from(person.name)[0]?.toUpperCase()}</i
-  >
+  <i class="initial" aria-hidden="true" data-character={person.character}>
+    <Portrait look={decodeLook(person.character) ?? defaultLook} />
+  </i>
 {/snippet}
 
 {#snippet seat(person: PlayerCard, role: string)}

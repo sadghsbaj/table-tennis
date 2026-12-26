@@ -27,15 +27,26 @@ export class Social {
   private retry = 0;
   private attempts = 0;
   private busy = false;
+  private character?: string;
 
   connect(update: (state: ConnectionState, data?: SocialState) => void): void {
+    // Taking over a seat explicitly reloads the account. A transport retry
+    // only needs to resend the last confirmed appearance.
+    this.character = undefined;
+    this.open(update);
+  }
+
+  private open(update: (state: ConnectionState, data?: SocialState) => void): void {
     this.dispose();
     update(this.attempts ? "Reconnecting" : "Connecting");
     const socket = new WebSocket(onlineUrl("/online"));
     this.socket = socket;
     socket.onopen = () => {
-      if (this.socket === socket)
-        this.send({ type: "busy", active: this.busy });
+      if (this.socket !== socket)
+        return;
+      this.send({ type: "busy", active: this.busy });
+      if (this.character)
+        this.send({ type: "character", character: this.character });
     };
     socket.onmessage = ({ data }) => {
       if (this.socket !== socket)
@@ -53,7 +64,7 @@ export class Social {
       }
       update("Reconnecting");
       this.retry = window.setTimeout(
-        () => this.connect(update),
+        () => this.open(update),
         Math.min(6000, 400 * 2 ** this.attempts++),
       );
     };
@@ -62,6 +73,11 @@ export class Social {
   send(action: SocialAction): void {
     if (this.socket?.readyState === WebSocket.OPEN)
       this.socket.send(JSON.stringify(action));
+  }
+
+  dress(character: string): void {
+    this.character = character;
+    this.send({ type: "character", character });
   }
 
   playing(active: boolean): void {

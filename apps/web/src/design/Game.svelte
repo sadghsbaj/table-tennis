@@ -19,8 +19,12 @@
   import UserRoundPlus from "@lucide/svelte/icons/user-round-plus";
   import UsersRound from "@lucide/svelte/icons/users-round";
   import {
+    decodeLook,
+    defaultLook,
+    encodeLook,
     opposite,
     servingSeat,
+    type Appearance,
     type Difficulty,
     type Match,
     type SeatTicket,
@@ -35,18 +39,20 @@
   import { musicScene } from "../audio/music";
   import { createFrameMeter } from "../frame-rate";
   import { NetworkReport } from "../online/diagnostics";
+  import { readLook, saveLook } from "../online/profile";
   import { Social, type ConnectionState } from "../online/social";
   import type { DuelClient } from "../online/client";
   import type { Weather } from "../rendering/court/weather";
 
-  import avatar from "./avatar.svg";
   import Backdrop from "./Backdrop.svelte";
+  import Character from "./Character.svelte";
   import Court from "./Court.svelte";
   import { watchInstall, type InstallPrompt } from "./install";
   import Lobby from "./Lobby.svelte";
   import Menu from "./Menu.svelte";
   import { arrive, depart, reducedMotion, type Direction } from "./motion";
   import NetworkPanel from "./NetworkPanel.svelte";
+  import Portrait from "./Portrait.svelte";
   import PreferencesPanel from "./Preferences.svelte";
   import Segments from "./Segments.svelte";
   import { changed, defaults, readPreferences, savePreferences, type Session } from "./session";
@@ -62,6 +68,9 @@
   const exit = { name: "Main menu", icon: House, action: leave };
   let session = $state.raw<Session>();
   const social = new Social();
+  let look = $state.raw<Appearance>(defaultLook);
+  let loadingLook = $state(true);
+  let saving = $state(false);
   const audio = new Mixer();
   let connection = $state<ConnectionState>("Connecting");
   let people = $state.raw<SocialState>();
@@ -95,6 +104,7 @@
   const weatherOptions = { Random: Shuffle, ...skies };
   type Mode = "Singleplayer" | "Training";
   type Page = "Play"
+    | "Character"
     | "Multiplayer"
     | "Match ready"
     | Mode
@@ -210,6 +220,40 @@
 
   function reconnect(): void {
     social.connect(receive);
+    if (!saving)
+      void loadProfile();
+  }
+
+  function wear(next: Appearance): void {
+    look = next;
+    social.dress(encodeLook(next));
+  }
+
+  async function loadProfile(): Promise<void> {
+    loadingLook = true;
+    try {
+      wear(await readLook());
+    } catch {
+      notify("Couldn’t load your character");
+    } finally {
+      loadingLook = false;
+    }
+  }
+
+  async function saveProfile(next: Appearance): Promise<void> {
+    if (saving)
+      return;
+    saving = true;
+    try {
+      await saveLook(next);
+      wear(next);
+      if (page === "Character")
+        show("Play");
+    } catch {
+      notify("Couldn’t save your character. Try again.");
+    } finally {
+      saving = false;
+    }
   }
 
   function send(action: SocialAction): void {
@@ -375,7 +419,7 @@
       : page === "Settings" || next === "Play" ? -1 : 1;
     if (next === "Settings")
       previous = page;
-    if (home && next !== "Settings")
+    if (home && next !== "Settings" && next !== "Character")
       choice = mainChoice(next);
     if (next !== "Playing") {
       // A quick return can reverse the previous outro. Start with a fresh selection.
@@ -392,6 +436,8 @@
   }
 
   function back(): void {
+    if (page === "Character" && saving)
+      return;
     if (page === "Multiplayer" && lobby)
       leaveLobby();
     else if (page === "Match ready")
@@ -426,6 +472,7 @@
     if (page === "Singleplayer")
       session = {
         view: format === "2v2" ? "doubles" : "match",
+        look,
         weather: light,
         match: { first, difficulty },
         block: true,
@@ -433,6 +480,7 @@
     else if (drill === "Serve")
       session = {
         view: "serve",
+        look,
         weather: light,
         serve: serve === "Two each" ? "alternate" : serve === "You" ? "player" : "bot",
         block,
@@ -440,6 +488,7 @@
     else
       session = {
         view: drill === "Rally" ? "rally" : "machine",
+        look,
         weather: light,
         alternate: feed === "Alternate",
         block,
@@ -593,7 +642,7 @@
   </button>
 {/snippet}
 
-<main bind:this={main} class="design" tabindex="-1">
+<main bind:this={main} class={["design", { customizing: page === "Character" }]} tabindex="-1">
   {#if session}
     <div class={["court", { entering }]} out:fade={{ duration: reducedMotion() ? 0 : 320 }}>
       {#key gameId}
@@ -624,7 +673,9 @@
   <div class={["scenery", { covered: !!session && !entering }]}>
     <Backdrop
       active={!session}
-      still={page === "Settings"}
+      still={page === "Settings" || page === "Character"}
+      editing={page === "Character"}
+      paddle={look.paddle}
       weather={sky}
       unavailable={() => playable = false}
     />
@@ -680,21 +731,30 @@
     <div class="menus" out:dismissSetup>
       <header>
         {#if home}
-          <button
-            class={["profile glass", { linked: connection === "Online" }]}
-            aria-label="Online players"
-            onclick={() => show("Multiplayer")}
-          >
-            <div class="portrait"><img src={avatar} alt="" /></div>
-            <span dir="auto">{people?.me.name ?? "You"}</span> <UserRoundPlus size={21} />
-            {#if people && connection === "Online"}<small>{people.people.length}</small>{/if}
-          </button>
+          <div class="glass account">
+            <button
+              class={["profile", { linked: connection === "Online" }]}
+              aria-label="Edit character"
+              data-character={encodeLook(look)}
+              disabled={loadingLook || saving}
+              onclick={() => show("Character")}
+            >
+              <div class="portrait">
+                <Portrait {look} />
+              </div>
+              <span dir="auto">{people?.me.name ?? "You"}</span>
+            </button>
+            <button class="friends" aria-label="Online players" onclick={() => show("Multiplayer")}>
+              <UserRoundPlus size={21} />
+              {#if people && connection === "Online"}<small>{people.people.length}</small>{/if}
+            </button>
+          </div>
         {:else if page === "Multiplayer" && lobby}
           <button class="back glass" onclick={leaveLobby}>
             <LogOut size={21} /><span>Leave lobby</span>
           </button>
         {:else if page !== "Paused" && page !== "Result" && page !== "Match ready"}
-          <button class="back glass" onclick={back}>
+          <button class="back glass" disabled={page === "Character" && saving} onclick={back}>
             <ArrowLeft size={21} /><span>Back</span>
           </button>
         {/if}
@@ -714,7 +774,7 @@
               {/snippet}
             </Tooltip>
           {/if}
-          {#if page !== "Settings" && page !== "Paused" && page !== "Result"}
+          {#if page !== "Settings" && page !== "Character" && page !== "Paused" && page !== "Result"}
             <button class="glass square" aria-label="Settings" onclick={() => show("Settings")}>
               <Settings />
             </button>
@@ -727,6 +787,7 @@
         <section
           class={{
             home,
+            locker: page === "Character",
             wide: page === "Settings" || page === "Multiplayer",
             social: page === "Multiplayer",
           }}
@@ -734,19 +795,23 @@
           in:arrive={direction}
           out:depart={direction}
         >
-          <div class="heading">
-            <h1>{title}{#if home}<i aria-hidden="true"></i>{/if}</h1>
-            {#if page === "Settings" && modified}
-              <Tooltip label="Reset settings">
-                {#snippet children(id)}
-                  <button class="glass reset" aria-labelledby={id} onclick={resetSettings}>
-                    <RotateCcw size={19} />
-                  </button>
-                {/snippet}
-              </Tooltip>
-            {/if}
-          </div>
-          {#if home}
+          {#if page !== "Character"}
+            <div class="heading">
+              <h1>{title}{#if home}<i aria-hidden="true"></i>{/if}</h1>
+              {#if page === "Settings" && modified}
+                <Tooltip label="Reset settings">
+                  {#snippet children(id)}
+                    <button class="glass reset" aria-labelledby={id} onclick={resetSettings}>
+                      <RotateCcw size={19} />
+                    </button>
+                  {/snippet}
+                </Tooltip>
+              {/if}
+            </div>
+          {/if}
+          {#if page === "Character"}
+            <Character {look} {saving} save={(next) => void saveProfile(next)} />
+          {:else if home}
             <Menu bind:this={menu} label="Play" items={modes} initial={choice} />
           {:else if page === "Multiplayer"}
             <Lobby
@@ -863,7 +928,9 @@
         transition:fly={{ y: 14, duration: reducedMotion() ? 0 : 230 }}
       >
         <div class="person">
-          <i class="initial"><UsersRound size={23} /></i>
+          <i class="initial" data-character={invite.from.character}>
+            <Portrait look={decodeLook(invite.from.character) ?? defaultLook} />
+          </i>
           <div class="identity">
             <b dir="auto">{invite.from.name}</b><small
               >Invited you to play · 1v1 · {invite.options.weather}</small

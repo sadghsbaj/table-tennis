@@ -1,13 +1,16 @@
 <script lang="ts">
   import LockKeyhole from "@lucide/svelte/icons/lock-keyhole";
 
-  let { label, items, value, change, disabled, icons }: {
+  import Tooltip from "./Tooltip.svelte";
+
+  let { label, items, value, change, disabled, icons, swatches }: {
     label: string;
-    items: string[];
+    items: readonly string[];
     value: string;
     change?: (value: string) => void;
     disabled?: string;
     icons?: Record<string, typeof LockKeyhole>;
+    swatches?: Record<string, string>;
   } = $props();
 
   const directions: Record<string, number> = {
@@ -59,39 +62,58 @@
   {/if}
 {/snippet}
 
-<div class="setting">
+<div class={swatches ? "palette" : "setting"}>
   <strong>{label}{#if icons}<output>{value}</output>{/if}</strong>
   <div
     bind:this={group}
-    class={["segments", { arrows }]}
+    class={[swatches ? "swatches" : "segments", { arrows }]}
     onfocusout={leave}
     role="group"
     aria-label={label}
     style:--count={items.length}
     style:--index={items.indexOf(value)}
   >
-    <!-- Move the white fill and its dark ink together, even across intervening options. -->
-    <div class="rail" aria-hidden="true">
-      <div class="thumb">
-        <div class="inverted">
-          {#each items as item (item)}
-            <div>{@render content(item)}</div>
-          {/each}
+    {#if swatches}
+      {#each items as item (item)}
+        <Tooltip label={item}>
+          {#snippet children(id)}
+            <button
+              style:--paint={swatches[item]}
+              tabindex={value === item ? 0 : -1}
+              onkeydown={navigate}
+              aria-pressed={value === item}
+              aria-labelledby={id}
+              onclick={() => change?.(item)}
+            >
+              <i></i>
+            </button>
+          {/snippet}
+        </Tooltip>
+      {/each}
+    {:else}
+      <!-- Move the white fill and its dark ink together, even across intervening options. -->
+      <div class="rail" aria-hidden="true">
+        <div class="thumb">
+          <div class="inverted">
+            {#each items as item (item)}
+              <div>{@render content(item)}</div>
+            {/each}
+          </div>
         </div>
       </div>
-    </div>
-    {#each items as item (item)}
-      <button
-        tabindex={value === item ? 0 : -1}
-        onkeydown={navigate}
-        aria-pressed={value === item}
-        aria-label={item}
-        title={icons ? item : undefined}
-        disabled={item === disabled}
-        onclick={() => change?.(item)}
-      >
-        {@render content(item)}
-      </button>
-    {/each}
+      {#each items as item (item)}
+        <button
+          tabindex={value === item ? 0 : -1}
+          onkeydown={navigate}
+          aria-pressed={value === item}
+          aria-label={item}
+          title={icons ? item : undefined}
+          disabled={item === disabled}
+          onclick={() => change?.(item)}
+        >
+          {@render content(item)}
+        </button>
+      {/each}
+    {/if}
   </div>
 </div>

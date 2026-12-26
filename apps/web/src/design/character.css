@@ -1,0 +1,318 @@
+.design.customizing .scenery::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse at 68% 47%, #87c6ff26, transparent 56%),
+    linear-gradient(120deg, #08183091, #0d264449 70%, #061a3a82);
+  backdrop-filter: blur(21px) saturate(.85);
+  animation: arrive .3s var(--ease);
+}
+
+.design section.locker {
+  display: grid;
+  grid-template-columns: minmax(390px, min(37vw, 540px)) minmax(0, 1fr);
+  gap: 3%;
+  align-items: center;
+  width: 94%;
+  height: 100%;
+  margin: auto;
+}
+
+.design .locker .heading {
+  margin-bottom: .36em;
+  font-size: clamp(42px, min(7vh, 4.5vw), 76px);
+}
+
+.design .locker .tools {
+  gap: 8px;
+  font-size: 16px;
+}
+
+.design .locker .tools button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  corner-shape: round;
+}
+
+.design .locker .dice svg {
+  transition: transform .24s var(--ease);
+}
+
+.design .locker .dice:hover svg {
+  transform: rotate(12deg);
+}
+
+.design .locker .dice:active svg {
+  transform: rotate(-24deg);
+}
+
+.design .panel.wardrobe {
+  --layer: rgb(10 29 55 / 74%);
+  --gap: clamp(15px, 2.4vh, 28px);
+  padding: clamp(18px, min(2.2vw, 3.2vh), 34px);
+  font-size: clamp(16px, min(1.38vw, 2.2vh), 20px);
+}
+
+.wardrobe .options {
+  display: grid;
+  gap: clamp(10px, 1.66vh, 23px);
+}
+
+.wardrobe .setting {
+  gap: .48em;
+}
+
+.wardrobe .palette, .wardrobe .swatches {
+  display: flex;
+  align-items: center;
+}
+
+.wardrobe .palette {
+  justify-content: space-between;
+}
+
+.wardrobe .swatches {
+  gap: clamp(7px, min(1.2vh, .85vw), 14px);
+}
+
+.design .swatches button {
+  position: relative;
+  aspect-ratio: 1;
+  width: clamp(31px, min(3vw, 4.75vh), 46px);
+  border-radius: 50%;
+  corner-shape: round;
+}
+
+.design .swatches button i {
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffffff38, inset 0 2px 6px #ffffff16, 0 2px 6px #0815294a;
+  background: var(--paint);
+  transition: transform .22s var(--ease);
+}
+
+.design .swatches button::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2.5px #fff;
+  opacity: 0;
+  transform: scale(.85);
+  transition: opacity .16s, transform .2s var(--ease);
+}
+
+.design .swatches button[aria-pressed=true]::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.design .swatches button:hover i {
+  transform: scale(1.1);
+}
+
+.design .swatches button[aria-pressed=true] i {
+  transform: scale(.8);
+}
+
+.design .swatches button:active i {
+  transform: scale(.72);
+}
+
+.design .swatches .anchor:is(:hover, :focus-within) {
+  z-index: 3;
+}
+
+.design .wardrobe button.save-look {
+  gap: .6em;
+  height: 3em;
+}
+
+.design .wardrobe button.save-look:disabled {
+  background: #ffffff15;
+}
+
+.design .save-look span {
+  margin: 0;
+}
+
+.design .showroom {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  isolation: isolate;
+}
+
+.showroom canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 58px);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity .28s, transform .48s var(--ease);
+  touch-action: none;
+}
+
+.showroom canvas.ready {
+  opacity: 1;
+  transform: none;
+}
+
+.showroom.closeup canvas {
+  mask-image: radial-gradient(ellipse 66% 73% at 50% 30%, black 70%, transparent 98%);
+}
+
+.showroom .fallback {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(60%, 340px);
+  translate: -50% -50%;
+}
+
+.showroom .spinner {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  box-shadow: inset 3px 1px white;
+  animation: loading-look .7s linear infinite;
+}
+
+.showroom .ready ~ .spinner {
+  top: 24px;
+  right: 12px;
+  left: auto;
+  width: 26px;
+  height: 26px;
+  animation: arrive .15s .25s backwards, loading-look .7s linear infinite;
+}
+
+@keyframes loading-look {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.design .showroom .camera {
+  position: absolute;
+  bottom: 1%;
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 28px;
+  corner-shape: superellipse(1.4);
+  translate: -50% 0;
+  animation: arrive .34s var(--ease);
+}
+
+.design .camera button {
+  width: clamp(36px, 5vw, 48px);
+  height: 44px;
+  border-radius: 22px;
+}
+
+.design .camera button:hover {
+  background-color: #ffffff16;
+}
+
+.design .camera button[aria-pressed=true] {
+  color: var(--ink);
+  background: var(--accent);
+}
+
+.design .camera button > svg {
+  transition: transform .22s var(--ease);
+}
+
+.design .camera > button:first-child:hover svg {
+  transform: translateX(-3px);
+}
+
+.design .camera > button:last-child:hover svg {
+  transform: translateX(3px);
+}
+
+@media (max-height: 740px), (max-width: 1000px) {
+  .design section.locker {
+    width: 100%;
+  }
+  .design .locker .heading {
+    font-size: 39px;
+  }
+  .design .panel.wardrobe {
+    --gap: 16px;
+    padding: 18px 22px;
+  }
+  .wardrobe .options {
+    gap: 10px;
+  }
+}
+
+@media (max-height: 640px), (max-width: 740px) {
+  .design .wardrobe .setting {
+    grid-template-columns: 1fr 76%;
+  }
+  .wardrobe .options {
+    gap: 7px;
+  }
+  .design .wardrobe .segments button, .design .wardrobe .inverted > div {
+    min-height: 2em;
+    font-size: .82em;
+  }
+  .design .panel.wardrobe {
+    --gap: 12px;
+    padding: 13px 17px;
+  }
+  .design .locker .tools button {
+    width: 36px;
+    height: 36px;
+  }
+  .design .wardrobe button.save-look {
+    height: 2.4em;
+  }
+}
+
+@media (max-width: 740px) {
+  .design.customizing {
+    --vertical: clamp(12px, 2.4vh, 24px);
+  }
+  .design.customizing .menus {
+    gap: 12px;
+  }
+  .design section.locker {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    width: min(100%, 430px);
+    height: auto;
+  }
+  .design .locker .heading {
+    margin-bottom: 10px;
+    font-size: 34px;
+  }
+  .design .showroom {
+    grid-row: 1;
+    height: clamp(220px, 100dvh - 546px, 440px);
+  }
+  .design .wardrobe .setting {
+    grid-template-columns: 72px 1fr;
+  }
+  .design .swatches button {
+    width: clamp(22px, 7.3vw, 32px);
+  }
+  .wardrobe .swatches {
+    gap: 5px;
+  }
+  .design .panel.wardrobe {
+    padding: 14px;
+  }
+}

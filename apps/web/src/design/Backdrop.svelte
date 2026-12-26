@@ -1,14 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import type { Appearance } from "@table-tennis/game";
 
   import type { Weather } from "../rendering/court/weather";
 
   import { mountBackdrop } from "./still-life";
 
-  let { weather, active, still, unavailable }: {
+  let { weather, active, still, editing, paddle, unavailable }: {
     weather: Weather;
     active: boolean;
     still: boolean;
+    editing: boolean;
+    paddle: Appearance["paddle"];
     unavailable: () => void;
   } = $props();
   let canvas: HTMLCanvasElement;
@@ -20,10 +23,11 @@
     return () => scene?.dispose();
   });
   $effect(() => scene?.change(weather));
-  $effect(() => scene?.setMode(active, still));
+  $effect(() => scene?.equip(paddle));
+  $effect(() => scene?.setMode(active, still, editing));
 </script>
 
-<div class={["landscape", { bright: weather === "Sunny" }]} aria-hidden="true">
+<div class={["landscape", { bright: weather === "Sunny" && !editing }]} aria-hidden="true">
   <canvas bind:this={canvas}></canvas>
 </div>
 

@@ -1,0 +1,261 @@
+name = "Customize a player, undo, save, reload and play with the selected paddle"
+viewport = "1365x768"
+
+[[steps]]
+action = "goto"
+url = "/?player=Rin"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Edit character']:enabled"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".showroom canvas.ready[data-character='v1-0001000']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".save-look:disabled"
+
+[[steps]]
+action = "drag"
+selector = ".showroom canvas"
+target = ".wardrobe"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label='Rotate right']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Female']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".showroom canvas[data-character='v1-1301000']"
+
+[[steps]]
+action = "click"
+selector = ".locker .reset"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".showroom canvas[data-character='v1-0001000']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Female']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Bob']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Hair color'] .anchor:nth-child(3) button"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Skin tone'] .anchor:nth-child(3) button"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Eyes'] .anchor:nth-child(3) button"
+
+[[steps]]
+action = "press"
+key = "ArrowRight"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+(() => {
+const eyes = document.querySelector('[aria-label=Eyes]');
+return eyes.querySelectorAll('button[tabindex="0"]').length === 1 &&
+  eyes.querySelector('.anchor:nth-child(4) button[aria-pressed=true]') === document.activeElement;
+})()
+"""
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".showroom canvas[data-view='Face'][data-character='v1-1222300']"
+
+[[steps]]
+action = "wait"
+ms = 550
+
+[[steps]]
+action = "screenshot"
+out = "profile-face.png"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Kit'] .anchor:nth-child(4) button"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".showroom canvas[data-view='Outfit']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Paddle'] .anchor:nth-child(4) button"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".showroom canvas[data-view='Paddle'][data-character='v1-1222333']"
+
+# Rotate to request a fresh WebGL frame. A stationary paddle sleeps on the GPU.
+[[steps]]
+action = "eval"
+expr = """
+document.querySelector('[aria-label="Rotate right"]').click();
+requestAnimationFrame(() => {
+  const tile = document.createElement('canvas');
+  const ctx = tile.getContext('2d');
+  ctx.drawImage(document.querySelector('.showroom canvas'), 0, 0, 300, 150);
+  const [r,g,b,a] = ctx.getImageData(150,75,1,1).data;
+  window.violet = a > 220 && r > g + 30 && b > r + 30;
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.violet && !localStorage.getItem('table-tennis.character.Rin')"
+
+# A failed write must leave the edited draft and a retry path intact.
+[[steps]]
+action = "eval"
+expr = """
+const original = Storage.prototype.setItem;
+Storage.prototype.setItem = function(key, value) {
+  if (key === 'table-tennis.character.Rin') {
+    Storage.prototype.setItem = original;
+    throw new DOMException('Storage full', 'QuotaExceededError');
+  }
+  original.call(this, key, value);
+};
+true
+"""
+
+[[steps]]
+action = "click"
+selector = ".save-look"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.notice')?.textContent.includes('save your character') && !!document.querySelector('.save-look:enabled')"
+
+[[steps]]
+action = "click"
+selector = ".save-look"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".profile[data-character='v1-1222333']"
+
+[[steps]]
+action = "reload"
+
+[[steps]]
+action = "click"
+selector = ".profile:enabled[data-character='v1-1222333']"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".showroom canvas.ready[data-view='Full'][data-character='v1-1222333']"
+
+[[steps]]
+action = "wait"
+ms = 500
+
+[[steps]]
+action = "screenshot"
+out = "profile-saved.png"
+
+[[steps]]
+action = "click"
+selector = ".locker .dice"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Male']"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".profile[data-character='v1-1222333']"
+
+[[steps]]
+action = "click"
+selector = "nav[aria-label=Play] button:first-child"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Sunny']"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='First serve'] button[aria-label='You']"
+
+[[steps]]
+action = "click"
+selector = ".panel .primary"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.pointerLockElement?.matches('canvas')"
+
+[[steps]]
+action = "wait"
+ms = 600
+
+[[steps]]
+action = "screenshot"
+out = "profile-court.png"
+
+[[steps]]
+action = "eval"
+expr = """
+const tile = document.createElement('canvas');
+tile.width = 320;
+tile.height = 180;
+const ctx = tile.getContext('2d');
+requestAnimationFrame(() => {
+  ctx.drawImage(document.pointerLockElement, 0, 0, tile.width, tile.height);
+  const pixels = ctx.getImageData(0, 0, tile.width, tile.height).data;
+  let violet = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const [r, g, b] = pixels.subarray(i, i + 3);
+    if (r > g + 30 && b > r + 30) violet++;
+  }
+  window.blade = violet;
+});
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "window.blade > 80"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

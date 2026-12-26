@@ -32,6 +32,7 @@ expr = "JSON.parse(localStorage.getItem('table-tennis.preferences')).recordNetwo
 action = "eval"
 expr = """
 document.documentElement.classList.add('host-test');
+localStorage.setItem('table-tennis.character.Sam', 'v1-1322312');
 const guest = document.createElement('iframe');
 guest.id = 'guest';
 guest.style.cssText = "width:940px;height:680px;position:fixed;right:0;bottom:0;z-index:99;transform-origin:bottom right;transform:scale(.42);border:none";
@@ -49,6 +50,11 @@ selector = ".host-test nav button:nth-child(2)"
 action = "expect"
 assert = "eval"
 expr = "document.querySelector('.roster')?.textContent.includes('Sam') && visit('.profile.linked')?.textContent.includes('Sam')"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!document.querySelector('.roster [data-character=v1-1322312] svg') && !!visit('.profile[data-character=v1-1322312]')"
 
 [[steps]]
 action = "click"
@@ -176,6 +182,11 @@ assert = "eval"
 expr = "window.beforeGuest !== document.querySelector('#guest').contentDocument && visit('.tag.ready') && visit('.setup [role=switch][aria-checked=true]') && visit('.rules')?.textContent.includes('Host') && !document.querySelector('.lobby-grid .primary').disabled"
 
 [[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!document.querySelector('.seats [data-character=v1-1322312]') && !!visit('.seats [data-character=v1-0001000]')"
+
+[[steps]]
 action = "wait"
 ms = 450
 
@@ -192,6 +203,15 @@ action = "expect"
 assert = "eval"
 expr = "!!visit('canvas[aria-label=\"Online match\"]') && document.querySelector('.score')?.textContent.includes('Sam') && !!document.pointerLockElement && visit('.summary')?.textContent.includes('Alex')"
 timeout_ms = 14000
+
+# The host loads the guest's model, and the guest sees the host's model.
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = """
+performance.getEntriesByType('resource').some(r => r.name.includes('/partner-female.glb')) &&
+  document.querySelector('#guest').contentWindow.performance.getEntriesByType('resource').some(r => r.name.includes('/partner.glb'))
+"""
 
 # Only one pointer can be locked per browser. The host keeps the real
 # pointer while the guest receives a virtual one. Both use the game client.
@@ -356,7 +376,7 @@ selector = ".host-test nav[aria-label=Play]"
 # explicitly and make sure closing it withdraws the pending invitation.
 [[steps]]
 action = "click"
-selector = ".host-test .profile"
+selector = ".host-test button[aria-label='Online players']"
 
 [[steps]]
 action = "click"

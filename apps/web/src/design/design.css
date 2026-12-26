@@ -155,13 +155,35 @@
   height: 100%;
 }
 
-.design .portrait img {
-  width: 100%;
-  border-radius: 50%;
+.design .account {
+  display: flex;
+  align-items: center;
+  border-radius: 100px;
+  animation: arrive .25s var(--ease);
 }
 
-.design .profile svg {
-  margin-left: .3em;
+.design .account::before {
+  content: "";
+  width: 1px;
+  height: 45%;
+  background: #ffffff3b;
+}
+
+.design .account button:hover {
+  background: #f2faff1c;
+}
+
+.design .account .profile {
+  order: -1;
+  padding-right: .9em;
+}
+
+.design .account .friends {
+  gap: .45em;
+  height: 100%;
+  padding: 0 1.05em 0 .88em;
+  border-radius: 100px;
+  corner-shape: round;
 }
 
 .design .tools {
@@ -274,7 +296,7 @@
   margin-right: auto;
 }
 
-.design :is(nav, .segments).arrows button:focus-visible {
+.design :is(nav, .segments, .swatches).arrows button:focus-visible {
   outline: none;
 }
 
@@ -808,8 +830,8 @@
     width: min(100%, 390px);
     margin-inline: auto;
   }
-  .design .profile svg {
-    display: none;
+  .design .account .profile span {
+    max-width: min(16vw, 8em);
   }
   .design .tools {
     gap: 6px;
