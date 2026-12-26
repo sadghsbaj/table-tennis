@@ -35,6 +35,8 @@ function delayedRally(side: Team, latency: number): {
   const remote = new Prediction(side === "home" ? "away" : "home");
   const playback = new Playback(side);
   local.playback = playback;
+  const corrections: number[] = [];
+  local.corrected = (cm) => corrections.push(cm);
   const server = createDuel();
   const view = { ...duelView(local.live, side) };
   const queue: Frame[] = [];
@@ -69,6 +71,10 @@ function delayedRally(side: Team, latency: number): {
   deliver(queue, local, remote);
   local.reconcile();
   expect(local.live).toEqual(server);
+  expect(corrections).toHaveLength(local.corrections);
+  expect(corrections.every((cm) => cm > 1)).toBe(true);
+  if (local.peak > .01)
+    expect(Math.max(...corrections)).toBeCloseTo(local.peak * 100);
   expect(remote.confirmed).toEqual(server);
   return { jump, near, contacts, returns: server.returns, predictionError: local.peak };
 }

@@ -10,6 +10,24 @@ action = "expect"
 assert = "eval"
 expr = "document.querySelector('.profile.linked')?.textContent.includes('Alex')"
 
+# Both test windows start with recording on and the in-game overlay off.
+[[steps]]
+action = "click"
+selector = "header [aria-label=Settings]"
+
+[[steps]]
+action = "click"
+selector = "[aria-label='Record network stats']"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "JSON.parse(localStorage.getItem('table-tennis.preferences')).recordNetwork && !document.querySelector('.network')"
+
 [[steps]]
 action = "eval"
 expr = """
@@ -199,6 +217,20 @@ action = "expect"
 assert = "eval"
 expr = "!!visit('.score') && !!document.pointerLockElement && !visit('.waiting') && !document.querySelector('.waiting')"
 
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('.network') && !visit('.network')"
+
+[[steps]]
+action = "press"
+key = "F2"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.network.live small')?.textContent === 'REC' && document.querySelector('.network.live dd')?.textContent.includes('ms') && !!document.pointerLockElement && !visit('.network')"
+
 # Toss without swinging. The guest should get a point on both scoreboards.
 [[steps]]
 action = "eval"
@@ -220,12 +252,64 @@ out = "playing.png"
 
 [[steps]]
 action = "press"
+key = "F2"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!document.querySelector('.network') && !!document.pointerLockElement"
+
+[[steps]]
+action = "press"
 key = "Space"
 
 [[steps]]
 action = "expect"
 assert = "visible"
 selector = ".host-test nav[aria-label=Pause]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!document.querySelector('.network button') && document.querySelector('.network').textContent.includes('Median ping')"
+
+[[steps]]
+action = "wait"
+ms = 480
+
+[[steps]]
+action = "screenshot"
+out = "report.png"
+
+[[steps]]
+action = "click"
+selector = ".host-test .network button"
+
+[[steps]]
+action = "wait_download"
+filename_contains = "-home.json"
+min_bytes = 500
+
+[[steps]]
+action = "eval"
+expr = """
+visit('main').ownerDocument.defaultView.dispatchEvent(new KeyboardEvent('keydown', {code:'Space', key:' '}));
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "!!visit('.network button')"
+
+[[steps]]
+action = "eval"
+expr = "visit('.network button').click(); true"
+
+[[steps]]
+action = "wait_download"
+filename_contains = "-away.json"
+min_bytes = 500
 
 [[steps]]
 action = "eval"
@@ -313,6 +397,28 @@ selector = ".host-test .back"
 action = "expect"
 assert = "eval"
 expr = "!visit('.invite-card') && visit('.notice')?.textContent.includes('Alex closed') && !!document.querySelector('nav[aria-label=Play]')"
+
+# The last recording remains available when the other player closes the table.
+[[steps]]
+action = "click"
+selector = ".host-test header [aria-label=Settings]"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".host-test .network-options .download"
+
+[[steps]]
+action = "reload"
+
+[[steps]]
+action = "click"
+selector = "header [aria-label=Settings]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('[aria-label=\"Record network stats\"]')?.ariaChecked === 'true' && !document.querySelector('.network-options .download')"
 
 [[steps]]
 action = "expect"

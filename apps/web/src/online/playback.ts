@@ -47,6 +47,11 @@ export class Playback {
     this.side = side;
   }
 
+  // Simulation time between the local hand and the rendered remote pose.
+  get opponentDelayMs(): number {
+    return Math.round(Math.max(0, this.latest - this.opponent) * 1000 / SIMULATION_HZ);
+  }
+
   clear(): void {
     this.frames.clear();
     this.remoteAge = 0;

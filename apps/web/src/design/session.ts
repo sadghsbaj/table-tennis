@@ -21,6 +21,8 @@ export interface Preferences {
   sensitivity: number;
   automatic: boolean;
   showFps: boolean;
+  showNetwork: boolean;
+  recordNetwork: boolean;
 }
 
 const storageKey = "table-tennis.preferences";
@@ -33,6 +35,8 @@ export const defaults: Readonly<Preferences> = {
   sensitivity: 1,
   automatic: true,
   showFps: false,
+  showNetwork: false,
+  recordNetwork: false,
 };
 
 function level(value: number | undefined, fallback: number): number {
@@ -65,6 +69,8 @@ export function readPreferences(): Preferences {
         sensitivity,
         automatic,
         showFps: saved.showFps === true,
+        showNetwork: saved.showNetwork === true,
+        recordNetwork: saved.recordNetwork === true,
         gameVolume: level(saved.gameVolume, defaults.gameVolume),
         uiVolume: level(saved.uiVolume, defaults.uiVolume),
         musicVolume: level(saved.musicVolume, defaults.musicVolume),

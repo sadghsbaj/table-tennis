@@ -6,6 +6,7 @@
   import { mountViewer, type SceneViewer } from "../rendering/viewer";
   import type { ContactSounds } from "../audio/contacts";
   import type { FrameMeter } from "../frame-rate";
+  import type { DuelClient } from "../online/client";
 
   import { type Preferences, type Session } from "./session";
 
@@ -20,6 +21,7 @@
     onpause,
     onscore,
     onnetwork,
+    onclient,
     onmanual,
     unavailable,
   }: {
@@ -34,6 +36,7 @@
     onscore: (score: Match | undefined) => void;
     onmanual: () => void;
     onnetwork: (live: boolean, connected: boolean, error: string) => void;
+    onclient: (client: DuelClient) => void;
     unavailable: () => void;
   } = $props();
 
@@ -100,6 +103,7 @@
     }
     const net = practice.duel?.network;
     if (net) {
+      onclient(net.client);
       net.client.changed = () => {
         if (net.client.resets)
           onscore(net.score);

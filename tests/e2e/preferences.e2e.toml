@@ -89,6 +89,32 @@ action = "press"
 key = "Tab"
 
 [[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches('[aria-label=\"Network stats\"][aria-checked=false]')"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.activeElement.matches('[aria-label=\"Record network stats\"][aria-checked=false]')"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "press"
+key = "Tab"
+
+[[steps]]
 action = "press"
 key = "Space"
 

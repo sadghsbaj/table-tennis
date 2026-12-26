@@ -1,18 +1,22 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import Download from "@lucide/svelte/icons/download";
   import Gamepad2 from "@lucide/svelte/icons/gamepad-2";
   import Music from "@lucide/svelte/icons/music";
   import Volume2 from "@lucide/svelte/icons/volume-2";
   import VolumeX from "@lucide/svelte/icons/volume-x";
+  import Wifi from "@lucide/svelte/icons/wifi";
 
   import { tracks } from "../audio/music";
+  import type { NetworkReport } from "../online/diagnostics";
 
   import type { Preferences } from "./session";
 
-  let { settings = $bindable(), mute }: {
+  let { settings = $bindable(), mute, report }: {
     settings: Preferences;
     mute: () => void;
+    report?: NetworkReport;
   } = $props();
 
   let credits = $state(false);
@@ -56,6 +60,34 @@
     >
       <span>Show FPS</span><i></i>
     </button>
+    <div class="network-options" role="group" aria-label="Multiplayer">
+      <strong class="group-name"><Wifi size={21} /> Multiplayer</strong>
+      <button
+        class="toggle"
+        role="switch"
+        aria-label="Network stats"
+        aria-checked={settings.showNetwork}
+        onclick={() => settings.showNetwork = !settings.showNetwork}
+      >
+        <span>Network stats <kbd>F2</kbd></span><i></i>
+      </button>
+      <button
+        class="toggle"
+        role="switch"
+        aria-label="Record network stats"
+        aria-checked={settings.recordNetwork}
+        onclick={() => settings.recordNetwork = !settings.recordNetwork}
+      >
+        <span>Record network stats</span><i></i>
+      </button>
+      {#if report}
+        <button class="download" data-cue="click" onclick={report.download.bind(report)}>
+          <Download size={17} /> Download report
+        </button>
+      {:else}
+        <small>Local only · Clears on reload</small>
+      {/if}
+    </div>
   </div>
   <div class="panel">
     <i class="glass surface"></i>
@@ -183,6 +215,32 @@
   .audio, .mix > div {
     display: grid;
     gap: var(--gap);
+  }
+
+  .network-options {
+    display: grid;
+    gap: calc(var(--gap) * .68);
+  }
+
+  .network-options kbd {
+    display: inline-grid;
+    margin-left: .35em;
+    color: #d7e5f3;
+    font-size: .79em;
+    font-weight: 600;
+  }
+
+  .network-options small, .network-options .download {
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    min-height: 2em;
+    color: #cadcf1;
+    font-size: .88em;
+  }
+
+  .network-options .download:hover {
+    color: white;
   }
 
   .mix {

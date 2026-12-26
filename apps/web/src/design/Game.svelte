@@ -28,13 +28,15 @@
     type SocialAction,
     type SocialState,
   } from "@table-tennis/game";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { fade, fly } from "svelte/transition";
 
   import { Mixer } from "../audio/mixer";
   import { musicScene } from "../audio/music";
   import { createFrameMeter } from "../frame-rate";
+  import { NetworkReport } from "../online/diagnostics";
   import { Social, type ConnectionState } from "../online/social";
+  import type { DuelClient } from "../online/client";
   import type { Weather } from "../rendering/court/weather";
 
   import avatar from "./avatar.svg";
@@ -44,6 +46,7 @@
   import Lobby from "./Lobby.svelte";
   import Menu from "./Menu.svelte";
   import { arrive, depart, reducedMotion, type Direction } from "./motion";
+  import NetworkPanel from "./NetworkPanel.svelte";
   import PreferencesPanel from "./Preferences.svelte";
   import Segments from "./Segments.svelte";
   import { changed, defaults, readPreferences, savePreferences, type Session } from "./session";
@@ -126,6 +129,19 @@
   let fps = $state<number | null>(null);
   const meter = createFrameMeter((value) => fps = value);
   const playing = $derived(page === "Playing");
+  const finished = $derived(page === "Result");
+  let client = $state.raw<DuelClient>();
+  let report = $state.raw<NetworkReport>();
+  const currentReport = $derived(report?.id === session?.ticket?.reportId ? report : undefined);
+
+  $effect(() => {
+    const ticket = session?.ticket;
+    if (!ticket || !client || !settings.recordNetwork || finished)
+      return;
+    const log = untrack(() => currentReport) ?? new NetworkReport(ticket.reportId, ticket.side);
+    report = log;
+    return log.record(client);
+  });
 
   // In menus the 3D background may be still. Sample the UI cadence there,
   // and count actual court renders during play using the existing frame loop.
@@ -272,6 +288,7 @@
   }
 
   function enterOnline(ticket: SeatTicket): void {
+    client = undefined;
     const capture = starting && document.hasFocus();
     gameId++;
     entering = true;
@@ -443,6 +460,7 @@
 
   function leave(): void {
     court?.freeze();
+    client = undefined;
     entering = false;
     session = undefined;
     score = undefined;
@@ -488,6 +506,12 @@
   }
 
   function playKey(event: KeyboardEvent): void {
+    if (event.code === "F2" && online) {
+      event.preventDefault();
+      if (!event.repeat)
+        settings.showNetwork = !settings.showNetwork;
+      return;
+    }
     if (event.code === "KeyM" && !event.repeat)
       mute();
     if (event.code === "KeyF" && !event.repeat)
@@ -585,6 +609,7 @@
           onpause={pause}
           onscore={updateScore}
           onnetwork={network}
+          onclient={(value) => client = value}
           onmanual={() => settings.automatic = false}
           unavailable={() => {
             if (online)
@@ -604,6 +629,20 @@
       unavailable={() => playable = false}
     />
   </div>
+
+  {#if client &&
+    (playing
+      ? settings.showNetwork
+      : (page === "Paused" || finished) && (settings.showNetwork || currentReport))}
+    <NetworkPanel
+      {client}
+      {playing}
+      {finished}
+      recording={settings.recordNetwork && !finished}
+      fps={settings.showFps}
+      report={currentReport}
+    />
+  {/if}
 
   {#if playing}
     {@render counter()}
@@ -736,7 +775,7 @@
               <Menu bind:this={menu} label="Pause" items={pauseOptions} />
             {/if}
           {:else if page === "Settings"}
-            <PreferencesPanel bind:settings {mute} />
+            <PreferencesPanel bind:settings {mute} {report} />
           {:else}
             <div class="panel">
               <i class="glass surface"></i>

@@ -84,7 +84,7 @@ expr = "(meter.getFloatTimeDomainData(samples), samples.some(x=>Math.abs(x)>.001
 
 [[steps]]
 action = "click"
-selector = ".preferences .panel:first-child button:first-of-type"
+selector = ".preferences .panel:first-child > button:first-of-type"
 
 [[steps]]
 action = "expect"
@@ -93,7 +93,7 @@ expr = "clips.includes(1.11)"
 
 [[steps]]
 action = "click"
-selector = ".preferences .panel:first-child button:first-of-type"
+selector = ".preferences .panel:first-child > button:first-of-type"
 
 [[steps]]
 action = "expect"

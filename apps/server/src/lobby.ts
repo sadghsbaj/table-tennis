@@ -47,7 +47,7 @@ interface Lobby {
   options: TableOptions;
   ready: boolean;
   outgoing?: Invitation;
-  match?: { room: Room; weather: Sky };
+  match?: { room: Room; weather: Sky; reportId: string };
 }
 
 interface Admission {
@@ -81,6 +81,7 @@ function view(lobby: Lobby, member: Member): LobbyView {
     ticket: match &&
       {
         weather: match.weather,
+        reportId: match.reportId,
         side: host === member ? "home" : "away",
         token: member.token,
       },
@@ -157,6 +158,8 @@ function start(lobby: Lobby): void {
   lobby.host.token = randomUUID();
   lobby.guest.token = randomUUID();
   lobby.match = {
+    // Both players can pair exported reports without exposing either seat.
+    reportId: randomUUID().replaceAll("-", "").slice(0, 12),
     room: new Room(home ? "home" : "away"),
     weather: weather === "Random"
       ? skies[Math.floor(Math.random() * skies.length)] ?? "Sunny"

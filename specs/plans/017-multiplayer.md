@@ -164,6 +164,35 @@ point, reloads during each stage and takes over the host tab. The
 [production test](../../tests/server.mjs) checks account isolation, seat
 ownership and recovery of the same tick through the bundled server.
 
+## 8.8 Match diagnostics
+
+The F2 panel samples the existing client every 300 ms during play. Recording
+is independent of the panel. Neither sends extra probes or modifies inputs,
+prediction or playback.
+
+- Ping is round-trip time to the authority. Jitter averages the absolute
+  change over the last 12 adjacent ping pairs. The peer shares its last
+  measured ping via the authority. Missing values appear as a dash.
+- Pose delay measures the opponent animation clock behind the local
+  simulation clock. It includes intentional smoothing. A correction measures
+  the predicted ball's displacement at the same tick after reconciliation,
+  before visual smoothing. Events count shifts over 1 cm. Sync errors count
+  failed confirmations that require a fresh state.
+- A gap of at least 100 ms between frames in one epoch records a stall.
+  Pauses reset that clock. Gaps can also reflect client scheduling, slow
+  rendering or waiting on the other player. They cannot establish packet loss.
+
+The server generates a fresh random label per match, independent of seat
+tokens. Pair `table-tennis-network-v1` exports by `match` and compare
+`point` events by confirmed `tick`, `home` and `away`. Local `elapsedMs`
+starts at the first recording on each device. A reload starts a fresh
+trace even when the server restores the match.
+
+Keep the newest 4,096 events in memory. Report overwritten entries as
+`discardedEvents`. The summary uses only retained events and active ping
+samples. Individual snapshots also carry cumulative client counters.
+Download exports a local file on demand. No reports are sent to the server.
+
 ## Remaining checks
 
 Compare LAN measurements with the Pi through Caddy and Cloudflare. Measure

@@ -116,9 +116,19 @@ test("only the host sets the rules and starts after the guest approved those rul
   guest.send({ ...ready, options: change.options });
   host.send({ type: "start", lobby });
   expect(guest.state.lobby?.ticket).toMatchObject({ side: "away", weather: "Rain" });
+  const reportId = guest.state.lobby?.ticket?.reportId;
+  expect(reportId).toMatch(/^[a-f0-9]{12}$/);
+  expect(reportId).toBe(host.state.lobby?.ticket?.reportId);
+  expect(reportId).not.toBe(lobby);
+  expect(reportId).not.toBe(guest.state.lobby?.ticket?.token);
   guest.send({ type: "return", lobby });
   expect(host.state.lobby?.ticket).toBeUndefined();
   expect(host.state.lobby?.ready).toBe(false);
+  guest.send({ ...ready, options: change.options });
+  host.send({ type: "start", lobby });
+  expect(host.state.lobby?.ticket?.reportId).toBeDefined();
+  expect(host.state.lobby?.ticket?.reportId).not.toBe(reportId);
+  guest.send({ type: "return", lobby });
   guest.send({ type: "leave", lobby });
   expect(host.state.lobby?.guest).toBeUndefined();
   expect(host.state.notice).toMatch(/Sam left/);
@@ -152,6 +162,7 @@ test(
     returning.drop(300);
     const back = new Player(directory, "Sam", 60100);
     const owner = new Player(directory, "Alex", 60100);
+    expect(back.state.lobby?.ticket?.reportId).toBe(ticket?.reportId);
     expect(directory.seat("Sam", token)).toBeUndefined();
     expect(directory.seat("Sam", back.state.lobby?.ticket?.token ?? "")?.room).toBe(room);
     expect(directory.seat("Alex", owner.state.lobby?.ticket?.token ?? "")?.room).toBe(room);

@@ -13,6 +13,7 @@ export interface PlayerCard {
 
 export interface SeatTicket {
   token: string;
+  reportId: string;
   side: "home" | "away";
   weather: Sky;
 }

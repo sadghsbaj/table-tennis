@@ -31,6 +31,7 @@ export class Prediction {
   private edges = 0;
   private skew = 0;
   corrections = 0;
+  corrected?: (centimetres: number) => void;
   peak = 0;
 
   constructor(side: Team) {
@@ -104,9 +105,11 @@ export class Prediction {
       this.simulate(sample, i);
     const after = this.live.ball.position;
     const distance = Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z);
-    if (distance > 0.01)
-      this.corrections++;
     this.peak = Math.max(this.peak, distance);
+    if (distance > 0.01) {
+      this.corrections++;
+      this.corrected?.(distance * 100);
+    }
     this.dirty = false;
   }
 

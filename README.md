@@ -57,6 +57,25 @@ To test with `pnpm dev`, open `/?player=Alex` and `/?player=Sam` in separate
 windows. These names only work in development. On the deployed site use
 two signed-in accounts on separate computers for simultaneous mouse input.
 
+### Compare an online match
+
+Press **F2** during an online match to toggle live network stats. Under
+**Settings → Multiplayer**, the overlay and recording each have their own
+switch. Both are off by default.
+
+1. For a side-by-side comparison, both players enable **Record network
+   stats** before starting. The recording continues with the overlay hidden.
+2. Pause or finish the match and choose **Download report**. The latest
+   recording is also available in Settings until you reload, close the
+   window or record another match. Only the switches persist across reloads.
+3. Share the two JSON files manually. The same random match ID appears in
+   both filenames, with **home** for the host and **away** for the guest.
+   Include the score when you noticed the issue.
+
+The [report](specs/plans/017-multiplayer.md#88-match-diagnostics) contains
+timings, scores and corrections. It contains no player names, credentials,
+raw controls, audio or video. Downloading saves a local copy.
+
 ## Development lab
 
 Open `/lab` for the inspection view and the diagnostic controls described
