@@ -1,4 +1,4 @@
-.design section.social {
+.design section.wide {
   width: min(91%, calc(var(--frame) * .64), 1000px);
 }
 
@@ -250,7 +250,7 @@
 }
 
 @media (max-width: 1050px) {
-  .design section.social {
+  .design section.wide {
     width: 100%;
     margin-inline: auto;
   }
@@ -274,7 +274,7 @@
   .design .lobby-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .design section.social {
+  .design section.wide {
     max-width: 440px;
   }
 }

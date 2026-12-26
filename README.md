@@ -15,9 +15,14 @@ with a two-point lead wins.
 - Choose weather in match or training setup. The default is **Random**.
   A dot beside the score marks the server.
 - The [menus](specs/plans/014-menu-preview.md) remember sensitivity,
-  automatic flipping, sound, volume and the optional **Show FPS** setting in
+  automatic flipping, the sound mix and the optional **Show FPS** setting in
   this browser. The top-right counter shows rendered frames during play and
   browser frame cadence in menus.
+- In **Settings → Sound**, adjust **Master**, **Game sounds**, **UI sounds**
+  and **Music** independently. Set Music to zero to play with effects only.
+  Music starts after your first interaction, fades into the background during
+  play and sounds muffled on pause. See [audio credits](apps/web/src/audio/CREDITS.md)
+  or choose **Music credits** in the sound settings.
 
 ## Invite a friend
 

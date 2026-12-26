@@ -129,7 +129,7 @@ selector = ".reset"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "!document.querySelector('.reset, .fps') && document.querySelectorAll('.toggle[aria-checked=true]').length === 2 && document.querySelector('[aria-label=\"Volume\"]').value === '65' && document.activeElement.value === '1'"
+expr = "!document.querySelector('.reset, .fps') && document.querySelectorAll('.toggle[aria-checked=true]').length === 2 && document.querySelector('[aria-label=\"Master\"]').value === '65' && document.activeElement.value === '1'"
 
 [[steps]]
 action = "press"

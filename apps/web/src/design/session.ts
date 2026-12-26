@@ -14,6 +14,9 @@ export interface Session {
 
 export interface Preferences {
   volume: number;
+  gameVolume: number;
+  uiVolume: number;
+  musicVolume: number;
   muted: boolean;
   sensitivity: number;
   automatic: boolean;
@@ -23,11 +26,24 @@ export interface Preferences {
 const storageKey = "table-tennis.preferences";
 export const defaults: Readonly<Preferences> = {
   volume: 65,
+  gameVolume: 100,
+  uiVolume: 55,
+  musicVolume: 50,
   muted: false,
   sensitivity: 1,
   automatic: true,
   showFps: false,
 };
+
+function level(value: number | undefined, fallback: number): number {
+  return typeof value === "number" && value >= 0 && value <= 100 ? value : fallback;
+}
+
+export function changed(settings: Preferences): boolean {
+  return (Object.keys(defaults) as (keyof Preferences)[]).some(
+    (key) => settings[key] !== defaults[key],
+  );
+}
 
 export function readPreferences(): Preferences {
   try {
@@ -43,7 +59,16 @@ export function readPreferences(): Preferences {
       typeof muted === "boolean" &&
       typeof automatic === "boolean"
     )
-      return { volume, muted, sensitivity, automatic, showFps: saved.showFps === true };
+      return {
+        volume,
+        muted,
+        sensitivity,
+        automatic,
+        showFps: saved.showFps === true,
+        gameVolume: level(saved.gameVolume, defaults.gameVolume),
+        uiVolume: level(saved.uiVolume, defaults.uiVolume),
+        musicVolume: level(saved.musicVolume, defaults.musicVolume),
+      };
   } catch {
     // A private window may block storage.
   }

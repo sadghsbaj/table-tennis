@@ -1,0 +1,284 @@
+name = "Mix streamed music, UI cues and live contacts in one context across menus and play"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = "header [aria-label=Settings]"
+
+# Observe real media playback and Web Audio connections without replacing them.
+[[steps]]
+action = "eval"
+expr = """
+window.clips = [];
+window.decks = [];
+window.edges = new WeakMap();
+window.contexts = new Set();
+const connect = AudioNode.prototype.connect;
+AudioNode.prototype.connect = function (output) {
+  contexts.add(this.context);
+  edges.set(this, output);
+  if (this instanceof MediaElementAudioSourceNode) decks.push(this);
+  if (output === this.context.destination) window.master = this;
+  return connect.apply(this, arguments);
+};
+const start = AudioBufferSourceNode.prototype.start;
+AudioBufferSourceNode.prototype.start = function (time, offset, duration) {
+  if (this.buffer.duration > 5) {
+    window.uiBus = edges.get(edges.get(this));
+    clips.push(offset);
+  } else if (Math.abs(this.buffer.duration - .96) < .001) window.contact = this;
+  return start.apply(this, arguments);
+};
+window.stream = name => decks.find(node => !node.mediaElement.paused &&
+  node.mediaElement.currentSrc.includes(name) && node.mediaElement.currentTime > .05);
+window.mixed = (name, level) => {
+  const song = stream(name);
+  if (!song) return false;
+  const gain = edges.get(song);
+  window.filter = edges.get(gain);
+  window.duck = edges.get(filter);
+  window.musicBus = edges.get(duck);
+  return gain.gain.value > .8 && Math.abs(duck.gain.value-level) < .02;
+};
+window.setLevel = (name, n) => {
+  const el = document.querySelector('.audio input[aria-label="' + name + '"]');
+  el.value = n;
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+};
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "performance.getEntriesByType('resource').some(r => r.name.includes('interface.wav')) && !performance.getEntriesByType('resource').some(r => r.name.includes('.mp3'))"
+
+[[steps]]
+action = "click"
+selector = "header [aria-label=Settings]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.includes(.11) && mixed('blue-skies', 1) && contexts.size === 1 && decks.length === 2 && master.context.state === 'running' && musicBus.gain.value > .49 && musicBus.gain.value < .51"
+timeout_ms = 9000
+
+[[steps]]
+action = "eval"
+expr = """
+window.meter = master.context.createAnalyser();
+master.connect(meter);
+window.samples = new Float32Array(meter.fftSize);
+true
+"""
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "(meter.getFloatTimeDomainData(samples), samples.some(x=>Math.abs(x)>.001))"
+
+[[steps]]
+action = "click"
+selector = ".preferences .panel:first-child button:first-of-type"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.includes(1.11)"
+
+[[steps]]
+action = "click"
+selector = ".preferences .panel:first-child button:first-of-type"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.includes(.91)"
+
+[[steps]]
+action = "eval"
+expr = """
+setLevel('Master',80);
+setLevel('UI sounds',27);
+setLevel('Game sounds',42);
+setLevel('Music',36);
+true
+"""
+
+[[steps]]
+action = "click"
+selector = "button.credits"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.includes(.11) && Math.abs(master.gain.value-.8)<.01 && Math.abs(uiBus.gain.value-.27)<.01 && Math.abs(musicBus.gain.value-.36)<.01 && document.querySelectorAll('.attribution:not([inert]) a').length === 6"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "(() => {const s = JSON.parse(localStorage.getItem('table-tennis.preferences')); return s.volume === 80 && s.gameVolume === 42 && s.uiVolume === 27 && s.musicVolume === 36;})()"
+
+[[steps]]
+action = "wait"
+ms = 280
+
+[[steps]]
+action = "screenshot"
+out = "credits.png"
+
+[[steps]]
+action = "click"
+selector = "button.credits"
+
+[[steps]]
+action = "eval"
+expr = "setLevel('Music',0); true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "decks.every(d=>d.mediaElement.paused) && uiBus.gain.value > .26 && musicBus.gain.value < .001"
+
+[[steps]]
+action = "click"
+selector = "button.reset"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.includes(2.21) && mixed('blue-skies',1) && Math.abs(master.gain.value-.65)<.01 && !document.querySelector('.reset')"
+
+# The silent tail should wrap into the next fade without a new media node.
+[[steps]]
+action = "eval"
+expr = "const song = stream('blue-skies').mediaElement; song.currentTime = song.duration - 1; true"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "mixed('blue-skies',1) && stream('blue-skies').mediaElement.currentTime < 5"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "click"
+selector = "nav[aria-label=Play] button:first-child"
+
+[[steps]]
+action = "click"
+selector = "button[aria-label=Rain]"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.includes(1.31) && mixed('first-snow',1) && !stream('blue-skies')"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "click"
+selector = "nav[aria-label=Play] button:nth-child(2)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "mixed('chill-wave',1) && contexts.size === 1"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "click"
+selector = "nav[aria-label=Play] button:last-child"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "mixed('smooth-lovin',1)"
+
+[[steps]]
+action = "click"
+selector = ".panel .primary"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.includes(.21) && mixed('smooth-lovin',.12) && !!window.contact && contact.context === master.context && filter.frequency.value > 19000"
+timeout_ms = 12000
+
+[[steps]]
+action = "press"
+key = "m"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "master.gain.value < .001 && decks.every(d=>d.mediaElement.paused)"
+
+[[steps]]
+action = "press"
+key = "m"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "mixed('smooth-lovin',.12) && master.gain.value > .64"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.includes(1.41) && mixed('smooth-lovin',.55) && filter.frequency.value < 900"
+
+[[steps]]
+action = "click"
+selector = "nav[aria-label=Pause] button:nth-child(2)"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('.audio') && mixed('smooth-lovin',.55) && filter.frequency.value < 900"
+
+[[steps]]
+action = "press"
+key = "Escape"
+
+[[steps]]
+action = "click"
+selector = "section:not([inert]) nav[aria-label=Pause] button:first-child"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "clips.includes(1.81) && mixed('smooth-lovin',.12) && filter.frequency.value > 19000"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "click"
+selector = "section:not([inert]) nav[aria-label=Pause] button:last-child"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "mixed('blue-skies',1) && contexts.size === 1 && decks.length === 2"
+
+[[steps]]
+action = "expect"
+assert = "console_clean"

@@ -68,34 +68,40 @@ function impactSpeed({ incoming, outgoing, normal }: Contact): number {
   return Math.abs((b.x - a.x) * normal.x + (b.y - a.y) * normal.y + (b.z - a.z) * normal.z);
 }
 
-async function decode(context: AudioContext, url: URL): Promise<AudioBuffer> {
+export async function fetchSamples(url: URL): Promise<ArrayBuffer> {
   const response = await fetch(url);
   if (!response.ok)
-    throw new Error("Missing practice sounds");
-  return context.decodeAudioData(await response.arrayBuffer());
+    throw new Error("Missing audio samples");
+  return response.arrayBuffer();
+}
+
+async function decode(context: AudioContext, url: URL): Promise<AudioBuffer> {
+  return context.decodeAudioData(await fetchSamples(url));
 }
 
 export class ContactSounds {
   private context?: AudioContext;
+  private ownsContext = false;
   private hall?: ReturnType<typeof createHall>;
   private bank?: AudioBuffer;
   private court?: AudioBuffer;
   private readonly counts = { paddle: 0, table: 0, net: 0, body: 0, step: 0, squeak: 0 };
 
   // Called directly from the gesture that starts play or enables sound.
-  async start(): Promise<void> {
+  async start(shared?: AudioContext, output?: AudioNode): Promise<void> {
     let context = this.context;
     try {
       if (context) {
         await context.resume();
         return;
       }
-      context = new window.AudioContext({ latencyHint: "interactive" });
+      this.ownsContext = !shared;
+      context = shared ?? new window.AudioContext({ latencyHint: "interactive" });
       this.context = context;
       await context.resume();
       if (this.context !== context)
         return;
-      this.hall = createHall(context);
+      this.hall = createHall(context, output);
       const foley = decode(context, COURT).catch(() => undefined);
       const bank = await decode(context, CONTACTS);
       if (this.context === context)
@@ -164,7 +170,9 @@ export class ContactSounds {
   }
 
   dispose(): void {
-    void this.context?.close().catch(() => {});
+    if (this.ownsContext)
+      void this.context?.close().catch(() => {});
+    this.hall?.master.disconnect();
     this.context = undefined;
     this.hall = undefined;
     this.bank = undefined;

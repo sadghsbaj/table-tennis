@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { on, once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { request } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -70,6 +70,30 @@ function connect(port, headers, from = origin, side = "home") {
     "ws://127.0.0.1:" + port + "/lab/socket?room=0123456789abcdef01234567&side=" + side,
     { origin: from, headers: { Host: host, ...headers } },
   );
+}
+
+async function probeMusic(port) {
+  const dir = "apps/web/dist/assets";
+  const tracks = (await readdir(dir)).filter((name) => name.endsWith(".mp3"));
+  assert.equal(tracks.length, 4);
+  for (const track of tracks) {
+    const path = "/assets/" + track;
+    const { size } = await stat(join(dir, track));
+    const range = (bytes) => call(port, path, { ...player, Range: "bytes=" + bytes });
+    assert.equal((await call(port, path, { Range: "bytes=0-9" })).status, 401);
+    const head = await range("0-9");
+    assert.equal(head.status, 206);
+    assert.equal(head.headers["content-type"], "audio/mpeg");
+    assert.equal(head.headers["accept-ranges"], "bytes");
+    assert.equal(head.headers["content-range"], "bytes 0-9/" + size);
+    assert.equal(head.headers["content-length"], "10");
+    const tail = await range("-20");
+    assert.equal(tail.headers["content-length"], "20");
+    assert.equal(tail.text, (await range(size - 20 + "-")).text);
+    const invalid = await range(size + "-");
+    assert.equal(invalid.status, 416);
+    assert.equal(invalid.headers["content-range"], "bytes */" + size);
+  }
 }
 
 async function probeSockets(port) {
@@ -258,6 +282,7 @@ test(
     } finally {
       db.close();
     }
+    await probeMusic(port);
     await probeLobby(port);
     await server.stop();
     server = await start(dir);

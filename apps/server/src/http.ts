@@ -8,6 +8,7 @@ const types: Record<string, string> = {
   ".css": "text/css",
   ".glb": "model/gltf-binary",
   ".js": "text/javascript",
+  ".mp3": "audio/mpeg",
   ".svg": "image/svg+xml",
   ".wav": "audio/wav",
   ".woff2": "font/woff2",
@@ -131,6 +132,19 @@ export function handler(root: string, origin: URL, store: Profiles): RequestList
   };
 }
 
+// Media elements request a single byte interval when starting or seeking.
+// Ignore unsupported units and multipart ranges, serving the full resource.
+function musicRange(value: string | undefined, size: number): { start: number; end: number }
+  | null
+  | undefined {
+  const match = value?.match(/^bytes=(\d*)-(\d*)$/i);
+  if (!match || !match[1] && !match[2])
+    return;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return start <= end ? { start, end } : null;
+}
+
 function serve(req: IncomingMessage, res: ServerResponse, route: string, file?: Asset): void {
   if (!file || req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(404).end();
@@ -138,12 +152,30 @@ function serve(req: IncomingMessage, res: ServerResponse, route: string, file?: 
   }
   if (route.startsWith("/assets/"))
     res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
-  res.writeHead(200, { "Content-Type": file.type, "Content-Length": file.size });
+  const music = file.type === "audio/mpeg";
+  if (music)
+    res.setHeader("Accept-Ranges", "bytes");
+  const range = music && req.method === "GET" && !req.headers["if-range"]
+    ? musicRange(req.headers.range, file.size)
+    : undefined;
+  if (range === null) {
+    res.writeHead(416, { "Content-Range": "bytes */" + file.size }).end();
+    return;
+  }
+  if (range)
+    res.setHeader("Content-Range", "bytes " + range.start + "-" + range.end + "/" + file.size);
+  res.writeHead(
+    range ? 206 : 200,
+    {
+      "Content-Type": file.type,
+      "Content-Length": range ? range.end - range.start + 1 : file.size,
+    },
+  );
   if (req.method === "HEAD") {
     res.end();
     return;
   }
-  const stream = createReadStream(file.path);
+  const stream = createReadStream(file.path, range);
   res.on("close", () => stream.destroy());
   stream.on("error", () => res.destroy()).pipe(res);
 }

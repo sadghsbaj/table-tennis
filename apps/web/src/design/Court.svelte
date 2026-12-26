@@ -2,15 +2,16 @@
   import { onMount, untrack } from "svelte";
   import type { Match } from "@table-tennis/game";
 
-  import { ContactSounds } from "../audio/contacts";
   import { bindControls, type Controls } from "../input/controls";
   import { mountViewer, type SceneViewer } from "../rendering/viewer";
+  import type { ContactSounds } from "../audio/contacts";
   import type { FrameMeter } from "../frame-rate";
 
   import { type Preferences, type Session } from "./session";
 
   let {
     session,
+    sounds,
     paused,
     result,
     settings,
@@ -23,6 +24,7 @@
     unavailable,
   }: {
     session: Session;
+    sounds: ContactSounds;
     paused: boolean;
     result: boolean;
     settings: Preferences;
@@ -47,8 +49,7 @@
   let viewer: SceneViewer | null;
   let controls: Controls | undefined;
   let releasedAt = -Infinity;
-  const sounds = new ContactSounds();
-  const volume = $derived(settings.muted ? 0 : settings.volume / 100);
+  const volume = $derived(!settings.muted && settings.volume && settings.gameVolume);
 
   // Hold the final image during the fade without rendering two halls.
   export function freeze(): void {
@@ -105,7 +106,6 @@
         onnetwork(net.client.playing, net.client.connected, net.client.error);
       };
     }
-    void sounds.start().then(() => sounds.setVolume(volume));
     practice.setImpactListener((hit, offset) => {
       if (volume && !paused)
         sounds.play(hit, offset);
@@ -143,7 +143,6 @@
       }
       practice.setInput(undefined);
       controls?.dispose();
-      sounds.dispose();
       viewer?.dispose();
     };
   });
@@ -155,7 +154,6 @@
   });
   // Keep the partner's point reaction running on the result screen.
   $effect(() => viewer?.setStill(paused && !result));
-  $effect(() => sounds.setVolume(volume));
   $effect(() => viewer?.practice?.setAutomatic(settings.automatic));
   $effect(() => {
     if (paused) {

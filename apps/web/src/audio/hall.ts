@@ -16,7 +16,7 @@ export function reflection(channel: Float32Array, rate: number, right: boolean):
   channel[Math.round(rate * (right ? 0.048 : 0.043))] = 0.09;
 }
 
-export function createHall(context: AudioContext): {
+export function createHall(context: AudioContext, output: AudioNode = context.destination): {
   near: GainNode;
   far: BiquadFilterNode;
   master: GainNode;
@@ -29,7 +29,7 @@ export function createHall(context: AudioContext): {
   room.normalize = false;
   room.buffer = impulse;
   const master = context.createGain();
-  master.connect(context.destination);
+  master.connect(output);
   room.connect(master);
   const near = context.createGain();
   const far = context.createBiquadFilter();

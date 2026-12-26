@@ -486,20 +486,6 @@
   font-size: 1.09em;
 }
 
-.design .audio {
-  display: grid;
-  gap: var(--gap);
-  padding-top: var(--gap);
-  border-top: 1px solid #e8f4ff24;
-}
-
-.design .audio .toggle span {
-  display: flex;
-  gap: .55em;
-  align-items: center;
-  font-weight: 600;
-}
-
 .design button.toggle {
   justify-content: space-between;
   min-height: 2.15em;

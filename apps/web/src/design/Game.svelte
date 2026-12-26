@@ -17,7 +17,6 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import UserRoundPlus from "@lucide/svelte/icons/user-round-plus";
   import UsersRound from "@lucide/svelte/icons/users-round";
-  import Volume2 from "@lucide/svelte/icons/volume-2";
   import {
     opposite,
     servingSeat,
@@ -31,6 +30,8 @@
   import { onMount, tick } from "svelte";
   import { fade, fly } from "svelte/transition";
 
+  import { Mixer } from "../audio/mixer";
+  import { musicScene } from "../audio/music";
   import { createFrameMeter } from "../frame-rate";
   import { Social, type ConnectionState } from "../online/social";
   import type { Weather } from "../rendering/court/weather";
@@ -41,8 +42,9 @@
   import Lobby from "./Lobby.svelte";
   import Menu from "./Menu.svelte";
   import { arrive, depart, reducedMotion, type Direction } from "./motion";
+  import PreferencesPanel from "./Preferences.svelte";
   import Segments from "./Segments.svelte";
-  import { defaults, readPreferences, savePreferences, type Session } from "./session";
+  import { changed, defaults, readPreferences, savePreferences, type Session } from "./session";
   import Tooltip from "./Tooltip.svelte";
   import "./design.css";
   import "./lobby.css";
@@ -55,6 +57,7 @@
   const exit = { name: "Main menu", icon: House, action: leave };
   let session = $state.raw<Session>();
   const social = new Social();
+  const audio = new Mixer();
   let connection = $state<ConnectionState>("Connecting");
   let people = $state.raw<SocialState>();
   let notice = $state("");
@@ -97,7 +100,7 @@
   let page = $state<Page>("Play");
   let menuRevision = $state(0);
   let direction = $state<Direction>(0);
-  let previous: Page = "Play";
+  let previous = $state<Page>("Play");
   let choice = $state(0);
   let weather = $state<Weather | "Random">("Random");
   let fullscreen = $state(!!document.fullscreenElement);
@@ -106,15 +109,16 @@
   & {
     keyboard?: { lock(keys: string[]): Promise<void>; unlock(): void };
   }).keyboard;
-  const settings = $state(readPreferences());
-  const modified = $derived(
-    settings.sensitivity !== defaults.sensitivity ||
-      settings.automatic !== defaults.automatic ||
-      settings.volume !== defaults.volume ||
-      settings.muted !== defaults.muted ||
-      settings.showFps !== defaults.showFps,
-  );
+  let settings = $state(readPreferences());
+  const modified = $derived(changed(settings));
   $effect(() => savePreferences(settings));
+  $effect(
+    () =>
+      audio.update(
+        settings,
+        musicScene(page, page === "Settings" ? previous : page, weather, session),
+      ),
+  );
 
   let fps = $state<number | null>(null);
   const meter = createFrameMeter((value) => fps = value);
@@ -158,6 +162,7 @@
   );
 
   onMount(() => {
+    const stopAudio = audio.mount();
     reconnect();
     const hide = () => social.dispose();
     function restore(event: PageTransitionEvent): void {
@@ -169,6 +174,7 @@
     return () => {
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", restore);
+      stopAudio();
       clearTimeout(noticeTimer);
       social.dispose();
     };
@@ -188,6 +194,10 @@
   function send(action: SocialAction): void {
     if (action.type === "start")
       starting = true;
+    if (action.type === "create" || action.type === "invite")
+      audio.play("click");
+    if (action.type === "cancel" || action.type === "decline")
+      audio.play("back");
     social.send(action);
   }
 
@@ -213,12 +223,30 @@
     updateLobby(data);
   }
 
+  function lobbySounds(data: SocialState): void {
+    if (data.invite && data.invite.id !== people?.invite?.id)
+      audio.play("on");
+    const before = people?.lobby;
+    if (before && data.lobby && before.host.id === data.me.id) {
+      if (!before.guest && data.lobby.guest)
+        audio.play("click");
+      if (
+        before.ready !== data.lobby.ready &&
+        !before.ticket &&
+        before.options.first === data.lobby.options.first &&
+        before.options.weather === data.lobby.options.weather
+      )
+        audio.play(data.lobby.ready ? "on" : "off");
+    }
+  }
+
   function updateLobby(data: SocialState): void {
     if (departing && data.lobby?.id === departing) {
       send({ type: "leave", lobby: departing });
       return;
     }
     departing = "";
+    lobbySounds(data);
     const before = people?.lobby;
     people = data;
     const table = data.lobby;
@@ -230,7 +258,7 @@
     else if (!ticket && online) {
       leave();
       if (table)
-        show("Multiplayer");
+        show("Multiplayer", true);
     } else if (table && !before)
       show("Multiplayer");
     else if (before && !table)
@@ -292,6 +320,7 @@
 
   function resetSettings(): void {
     Object.assign(settings, defaults);
+    void tick().then(() => audio.play("reset"));
     main.querySelector<HTMLInputElement>("section:not([inert]) input")?.focus({
       preventScroll: true,
     });
@@ -301,9 +330,24 @@
     return next === "Training" ? 2 : next === "Multiplayer" ? 1 : 0;
   }
 
-  function show(next: Page): void {
+  function transitionSound(next: Page): void {
+    if (next === "Result")
+      return audio.play(score?.winner === "player" ? "win" : "lose");
+    if (next === "Playing")
+      return audio.play(page === "Paused" && !entering ? "resume" : "start");
+    if (next === "Play" || page === "Settings")
+      return audio.play("back");
+    if (next === "Paused")
+      return audio.play("pause");
+    if (next !== "Match ready")
+      audio.play("click");
+  }
+
+  function show(next: Page, quiet = false): void {
     if (page === next)
       return;
+    if (!quiet)
+      transitionSound(next);
     direction = page === "Playing" || next === "Playing"
       ? 0
       : page === "Settings" || next === "Play" ? -1 : 1;
@@ -388,7 +432,8 @@
     if (match)
       first = opposite(match.first);
     session = { ...session, match: match ? { difficulty: match.difficulty, first } : undefined };
-    show("Playing");
+    audio.play("start");
+    show("Playing", true);
   }
 
   function leave(): void {
@@ -473,6 +518,7 @@
   }
 
   async function toggleFullscreen(): Promise<void> {
+    audio.play("click");
     try {
       if (document.fullscreenElement)
         await document.exitFullscreen();
@@ -512,6 +558,7 @@
       {#key gameId}
         <Court
           bind:this={court}
+          sounds={audio.contacts}
           {session}
           {settings}
           meter={settings.showFps ? meter : undefined}
@@ -608,7 +655,11 @@
 
       {#key menuRevision}
         <section
-          class={{ home, social: page === "Multiplayer" }}
+          class={{
+            home,
+            wide: page === "Settings" || page === "Multiplayer",
+            social: page === "Multiplayer",
+          }}
           aria-label={page}
           in:arrive={direction}
           out:depart={direction}
@@ -653,132 +704,79 @@
             {:else}
               <Menu bind:this={menu} label="Pause" items={pauseOptions} />
             {/if}
+          {:else if page === "Settings"}
+            <PreferencesPanel bind:settings {mute} />
           {:else}
             <div class="panel">
               <i class="glass surface"></i>
-              {#if page === "Settings"}
-                <label class="setting">
-                  <strong
-                    >Mouse sensitivity <output>{settings.sensitivity.toFixed(2)}×</output></strong
-                  >
-                  <input
-                    aria-label="Mouse sensitivity"
-                    type="range"
-                    min="0.25"
-                    max="3"
-                    step="0.05"
-                    bind:value={settings.sensitivity}
-                    style:--fill={(settings.sensitivity - 0.25) / 2.75 * 100 + "%"}
-                  />
-                </label>
-                <button
-                  class="toggle"
-                  role="switch"
-                  aria-checked={settings.automatic}
-                  onclick={() => settings.automatic = !settings.automatic}
-                >
-                  <span>Auto flip paddle</span><i></i>
-                </button>
-                <button
-                  class="toggle"
-                  role="switch"
-                  aria-checked={settings.showFps}
-                  onclick={() => settings.showFps = !settings.showFps}
-                >
-                  <span>Show FPS</span><i></i>
-                </button>
-                <div class="audio" role="group" aria-label="Audio">
-                  <button
-                    class="toggle"
-                    role="switch"
-                    aria-checked={!settings.muted && settings.volume > 0}
-                    onclick={mute}
-                  >
-                    <span><Volume2 size={20} />Sound</span><i></i>
-                  </button>
-                  <label class="setting">
-                    <strong>Volume <output>{settings.volume}%</output></strong>
-                    <input
-                      aria-label="Volume"
-                      type="range"
-                      min="0"
-                      max="100"
-                      bind:value={settings.volume}
-                      oninput={() => settings.muted = false}
-                      style:--fill={settings.volume + "%"}
-                    />
-                  </label>
-                </div>
-              {:else}
-                {#if page === "Training"}
-                  <Segments
-                    label="Drill"
-                    items={["Ball machine", "Rally", "Serve"]}
-                    value={drill}
-                    change={(v) => drill = v}
-                  />
-                  <div class="drill-options" inert={drill === "Rally"}>
-                    <div>
-                      {#if drill === "Serve"}
-                        <Segments
-                          label="Server"
-                          items={["Two each", "You", "Bot"]}
-                          value={serve}
-                          change={(v) => serve = v}
-                        />
-                      {:else}
-                        <Segments
-                          label="Feed"
-                          items={["Centre", "Alternate"]}
-                          value={feed}
-                          change={(v) => feed = v}
-                        />
-                      {/if}
-                    </div>
-                  </div>
-                  <button
-                    class="toggle"
-                    role="switch"
-                    aria-checked={block}
-                    onclick={() => block = !block}
-                  >
-                    <span>Soft block</span><i></i>
-                  </button>
-                {:else}
-                  <div class="setup-pair">
-                    <Segments
-                      label="Format"
-                      items={["1v1", "2v2"]}
-                      value={format}
-                      change={(v) => format = v}
-                    />
-                    <Segments
-                      label="First serve"
-                      items={["You", "Bot"]}
-                      value={first === "player" ? "You" : "Bot"}
-                      change={(v) => first = v === "You" ? "player" : "bot"}
-                    />
-                  </div>
-                  <Segments
-                    label="Difficulty"
-                    items={["Easy", "Medium", "Hard"]}
-                    value={difficulty}
-                    change={(v) => difficulty = v as Difficulty}
-                  />
-                {/if}
+              {#if page === "Training"}
                 <Segments
-                  label="Weather"
-                  items={Object.keys(weatherOptions)}
-                  icons={weatherOptions}
-                  value={weather}
-                  change={(v) => weather = v as typeof weather}
+                  label="Drill"
+                  items={["Ball machine", "Rally", "Serve"]}
+                  value={drill}
+                  change={(v) => drill = v}
                 />
-                <button class="glass primary row" disabled={!playable} onclick={start}>
-                  <Play /><span
-                    >{page === "Training" ? "Start training" : "Start match"}</span
-                  ><ArrowRight />
+                <div class="drill-options" inert={drill === "Rally"}>
+                  <div>
+                    {#if drill === "Serve"}
+                      <Segments
+                        label="Server"
+                        items={["Two each", "You", "Bot"]}
+                        value={serve}
+                        change={(v) => serve = v}
+                      />
+                    {:else}
+                      <Segments
+                        label="Feed"
+                        items={["Centre", "Alternate"]}
+                        value={feed}
+                        change={(v) => feed = v}
+                      />
+                    {/if}
+                  </div>
+                </div>
+                <button
+                  class="toggle"
+                  role="switch"
+                  aria-checked={block}
+                  onclick={() => block = !block}
+                >
+                  <span>Soft block</span><i></i>
                 </button>
+              {:else}
+                <div class="setup-pair">
+                  <Segments
+                    label="Format"
+                    items={["1v1", "2v2"]}
+                    value={format}
+                    change={(v) => format = v}
+                  />
+                  <Segments
+                    label="First serve"
+                    items={["You", "Bot"]}
+                    value={first === "player" ? "You" : "Bot"}
+                    change={(v) => first = v === "You" ? "player" : "bot"}
+                  />
+                </div>
+                <Segments
+                  label="Difficulty"
+                  items={["Easy", "Medium", "Hard"]}
+                  value={difficulty}
+                  change={(v) => difficulty = v as Difficulty}
+                />
               {/if}
+              <Segments
+                label="Weather"
+                items={Object.keys(weatherOptions)}
+                icons={weatherOptions}
+                value={weather}
+                change={(v) => weather = v as typeof weather}
+              />
+              <button class="glass primary row" disabled={!playable} onclick={start}>
+                <Play /><span
+                  >{page === "Training" ? "Start training" : "Start match"}</span
+                ><ArrowRight />
+              </button>
             </div>
           {/if}
         </section>
