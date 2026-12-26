@@ -193,6 +193,21 @@ Keep the newest 4,096 events in memory. Report overwritten entries as
 samples. Individual snapshots also carry cumulative client counters.
 Download exports a local file on demand. No reports are sent to the server.
 
+## 8.9 Receiving on the move
+
+Both online seats and the two-input lab use the same fixed-step guard.
+Once a serve clears the net, the receiver can lower the blade towards
+the predicted rebound. Lateral help waits for the receiving bounce.
+Within the usual reach, the elbow slows a running block and the wrist
+turns against the sideways motion. A forward drive or intentional brush
+gives control back to the stroke. Avoid starting an automatic flip in
+the final 200 ms. A manual flip still takes priority.
+
+The visible blade and the collision sweep share a pose. Ball flight,
+rubber, legal contact, scoring and the solo controls stay unchanged.
+Replay wide serves on both sides, a fast drive with and without a step,
+and deliberate sidespin in [the receive tests](../../packages/game/src/duel-receive.test.ts).
+
 ## Remaining checks
 
 Compare LAN measurements with the Pi through Caddy and Cloudflare. Measure

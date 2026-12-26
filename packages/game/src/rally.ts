@@ -15,14 +15,16 @@ import type { TickInput } from "./input";
 
 // Allow a 150 ms turn and a short settle before the incoming ball arrives.
 const KEEP_FACE_SECONDS = 0.26;
+const LAST_TURN_SECONDS = 0.2;
 const BRUSH_WINDOW = 0.105;
 const MAX_EXTENSION = 0.14;
 const SETTLE_TICKS = Math.round(0.1 * SIMULATION_HZ);
 
 export interface RallyControls {
   block: boolean;
-  /** Shared low-spin wrist and over-table reach for the two-input lab. */
+  /** Both seats of a two-input match use the same receive mechanics. */
   duel?: boolean;
+  incomingServe?: BallState;
 }
 
 export interface RallyHand {
@@ -36,6 +38,7 @@ export interface RallyHand {
   blockSpeed: number;
   extension: number;
   extensionStep: number;
+  guardYaw?: number;
 }
 
 export function createRallyHand(player: PlayerState): RallyHand {
@@ -71,6 +74,15 @@ function approach(blade: PaddlePose, ball: BallState | undefined): number {
 function inLane(blade: PaddlePose, ball: BallState, seconds: number, reach: number): boolean {
   const crossing = ball.position.x + seconds * ball.velocity.x;
   return Math.abs(crossing - blade.position.x) <= reach;
+}
+
+// A late sidestep can still put the ball in reach. Don't start a 150 ms
+// automatic turn mid-step, even before the receiving bounce. Manual wins.
+function holdTurn(controls: RallyControls, blade: PaddlePose, time: number): boolean {
+  if (!controls.duel)
+    return false;
+  const arrival = controls.incomingServe ? approach(blade, controls.incomingServe) : time;
+  return arrival < LAST_TURN_SECONDS;
 }
 
 // A steady hand blocks the incoming ball. Let the player take pace off by
@@ -231,6 +243,49 @@ function angleWrist(hand: RallyHand, blade: PaddlePose, depth: number): void {
   blade.pitch += Math.max(0, Math.abs(yaw) - 0.24) * 0.49;
 }
 
+// On a wide block the wrist turns slightly against the running step and
+// the lateral speed of the rubber. Give back control for a drive or brush.
+function steadyBlock(
+  hand: RallyHand,
+  player: PlayerState,
+  blade: PaddlePose,
+  receiving: boolean,
+): number {
+  const { lean } = hand.paddle;
+  const neutral = (1 - hand.prepared) *
+    fraction(1 - 2 * Math.abs(hand.touch) - 2 * Math.max(0, lean.forward));
+  const turn = 0.34 * lean.lateral + 0.04 * player.velocity.x + 0.26 * hand.inward;
+  const goal = receiving ? Math.max(-0.39, Math.min(0.39, turn)) * neutral : 0;
+  const yaw = hand.guardYaw ?? 0;
+  const change = (goal - yaw) * (goal ? 0.5 : 0.22);
+  hand.guardYaw = Math.abs(goal - yaw) < 0.0001
+    ? goal
+    : yaw + Math.max(-0.1, Math.min(0.1, change));
+  blade.yaw += hand.guardYaw;
+  return neutral;
+}
+
+function coverBall(
+  hand: RallyHand,
+  player: PlayerState,
+  controls: RallyControls,
+  blade: PaddlePose,
+  ball: BallState | undefined,
+  receiving: boolean,
+): void {
+  const guard = controls.duel && controls.block;
+  const preview = guard ? controls.incomingServe : undefined;
+  const brake = guard ? steadyBlock(hand, player, blade, receiving) : 0;
+  stepReach(
+    hand.paddle.assist,
+    { from: hand.blade, to: blade },
+    ball ?? preview,
+    player.velocity,
+    player.position.x,
+    guard ? { heightOnly: !!preview, brake } : undefined,
+  );
+}
+
 // Lean from the hips on a deliberate reach at the table. Both the
 // visible paddle and the collision sweep use this same lowered pose.
 function leanOverTable(
@@ -268,29 +323,24 @@ export function stepRallyHand(
   }
   const previousDepth = paddle.pose.position.z;
   const receiving = ball && time < KEEP_FACE_SECONDS && inLane(hand.blade, ball, time, REACH_LIMIT);
-  const active = controls.block && motion && paddle.turnSpeed === 0 && !motion.flip;
-  const swing = active && receiving && time <= BRUSH_WINDOW ? compactSweep(hand, motion) : motion;
-  stepPaddle(paddle, swing, player, receiving);
-  const incoming = active && receiving ? ball : undefined;
-  prepareWrist(hand, time < 0.16 ? incoming : undefined);
-  updateTouch(hand, controls.block && motion && paddle.turnSpeed === 0 ? ball : undefined, time);
+  const blocking = controls.block ? motion : undefined;
+  const ready = blocking && receiving && paddle.turnSpeed === 0 && !blocking.flip;
+  const swing = ready && time <= BRUSH_WINDOW ? compactSweep(hand, blocking) : motion;
+  stepPaddle(paddle, swing, player, receiving || holdTurn(controls, hand.blade, time));
+  const incoming = ready && time < 0.16 ? ball : undefined;
+  prepareWrist(hand, incoming);
+  updateTouch(hand, blocking && paddle.turnSpeed === 0 ? ball : undefined, time);
   const { x, z } = paddle.pose.position;
   const room = Math.max(0, forwardReach(x) + z);
-  if (controls.block && motion && ball && time <= 0.3)
-    block(hand, player, ball, motion, (previousDepth - z) * SIMULATION_HZ, room);
+  if (blocking && ball && time <= 0.3)
+    block(hand, player, ball, blocking, (previousDepth - z) * SIMULATION_HZ, room);
   hand.extension = Math.min(hand.extension, room);
   hand.extensionStep = hand.extension - previousExtension;
   const blade = placePaddle(paddle.pose, player.position);
   blade.position.z -= hand.extension;
   leanOverTable(blade, player.position.z, -z, controls);
   angleWrist(hand, blade, player.position.z - READY_DEPTH);
-  stepReach(
-    paddle.assist,
-    { from: hand.blade, to: blade },
-    input ? ball : undefined,
-    player.velocity,
-    player.position.x,
-  );
+  coverBall(hand, player, controls, blade, input ? ball : undefined, !!incoming);
   hand.blade = blade;
   return blade;
 }

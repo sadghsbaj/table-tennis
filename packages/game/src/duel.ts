@@ -95,8 +95,20 @@ function move(state: Duel, side: Team, input: SeatInput): TeamPose {
     struck: service.phase !== "live" || state.struck === home,
     recovery: home ? state.recovery : state.awayRecovery,
   };
+  // Read the height of a deep serve after it clears the net. The normal
+  // receiving stroke and legal contact still wait for our table bounce.
+  const prepare = !server &&
+    !outcome &&
+    service.phase === "second" &&
+    !service.net &&
+    view.ball.position.z > 0;
+  const controls = {
+    block: input.block,
+    duel: true,
+    incomingServe: prepare ? view.ball : undefined,
+  };
   self.hand.paddle.manual = input.manual;
-  stepTrainingHand(view, self.hand, self.player, { block: input.block, duel: true }, input);
+  stepTrainingHand(view, self.hand, self.player, controls, input);
   if (home)
     state.recovery = view.recovery;
   else {
