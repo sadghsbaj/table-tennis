@@ -17,7 +17,7 @@ selector = "a[href='?net=solo&link=stalls#duel']"
 [[steps]]
 action = "expect"
 assert = "eval"
-expr = "performance.getEntriesByType('resource').some(r => r.name.includes('partner.glb')) && Number(document.querySelector('aside')?.dataset.peer) > 0"
+expr = "performance.getEntriesByType('resource').some(r => /[/]partner(-[a-zA-Z0-9_-]+)?[.]glb$/.test(new URL(r.name).pathname)) && Number(document.querySelector('aside')?.dataset.peer) > 0"
 timeout_ms = 14000
 
 [[steps]]
