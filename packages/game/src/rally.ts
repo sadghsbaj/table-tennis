@@ -31,7 +31,6 @@ export interface RallyHand {
   prepared: number;
   touch: number;
   pressure: number;
-  opening: number;
   inward: number;
   settled: number;
   blockSpeed: number;
@@ -47,7 +46,6 @@ export function createRallyHand(player: PlayerState): RallyHand {
     prepared: 0,
     touch: 0,
     pressure: 0,
-    opening: 0,
     inward: 0,
     settled: 0,
     blockSpeed: 0,
@@ -100,20 +98,6 @@ function prepareWrist(hand: RallyHand, ball: BallState | undefined): void {
   const response = ball ? 0.4 : 0.2;
   hand.pressure += (Math.min(spin, speed) - hand.pressure) * response;
   hand.inward += (Math.max(-0.3, Math.min(0.3, inward)) - hand.inward) * response;
-}
-
-// Mouse-driven blocks can arrive with little topspin. The rubber then
-// supplies less upward kick. Open the visible face progressively, most
-// of all when reaching over the deck. A fast drive needs no extra lift.
-function openFace(hand: RallyHand, ball: BallState | undefined): void {
-  let target = 0;
-  if (ball) {
-    const flat = fraction((165 - ball.angularVelocity.x) / 120);
-    const slow = fraction((5.5 - ball.velocity.z) / 1.5);
-    const reach = Math.max(-0.35, Math.min(0.4, 1.48 - hand.blade.position.z));
-    target = flat * slow * (0.36 + 0.3 * reach);
-  }
-  hand.opening += 0.3 * (target - hand.opening);
 }
 
 function blockSpeed(player: PlayerState, ready: number, carry: number, load: number): number {
@@ -192,13 +176,9 @@ function block(
   // Wrist lean already follows recent forward speed. Carry a slowing push
   // through the last few ticks, even when the feet are moving backwards.
   const carry = Math.max(0, paddle.lean.forward * LEAN_SPEED);
-  // Only a settled block needs extra carry. Drawing back still softens it.
-  const brace = fraction(hand.opening / 0.26) * fraction((4.3 - ball.velocity.z) / 1.1);
   const target = Math.max(
     0,
-    blockSpeed(player, ready, carry, hand.pressure) +
-      0.46 * ready * brace +
-      touchAdjustment(hand, player, ball),
+    blockSpeed(player, ready, carry, hand.pressure) + touchAdjustment(hand, player, ball),
   );
   const ramp = 0.27 + 0.09 * Math.max(0, player.velocity.z);
   hand.blockSpeed = Math.min(target, Math.max(hand.blockSpeed, speed) + ramp);
@@ -246,7 +226,6 @@ function angleWrist(hand: RallyHand, blade: PaddlePose, depth: number): void {
   // angles to carry the extra distance to the net.
   const block = fraction((0.82 - hand.paddle.lean.forward) / 0.5);
   const close = (0.16 + 0.22 * depth + 0.64 * Math.max(0, depth)) * pressure * block;
-  blade.pitch += hand.opening;
   blade.pitch -= close * (1 + (0.96 - 0.4 * pressure) * amount);
   blade.pitch -= (0.012 + 0.26 * Math.min(0, depth)) * amount;
   blade.pitch += Math.max(0, Math.abs(yaw) - 0.24) * 0.49;
@@ -263,7 +242,7 @@ function leanOverTable(
   if (!controls.duel)
     return;
   const near = fraction((FOOTWORK.near + 0.18 - feet) / 0.18);
-  const lean = near * fraction((arm - 0.36) / 0.28);
+  const lean = near * fraction((arm - 0.49) / 0.15);
   blade.position.z -= lean * 0.18;
   blade.position.y -= lean * 0.06;
 }
@@ -294,7 +273,6 @@ export function stepRallyHand(
   stepPaddle(paddle, swing, player, receiving);
   const incoming = active && receiving ? ball : undefined;
   prepareWrist(hand, time < 0.16 ? incoming : undefined);
-  openFace(hand, controls.duel ? incoming : undefined);
   updateTouch(hand, controls.block && motion && paddle.turnSpeed === 0 ? ball : undefined, time);
   const { x, z } = paddle.pose.position;
   const room = Math.max(0, forwardReach(x) + z);

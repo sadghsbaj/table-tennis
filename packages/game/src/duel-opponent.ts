@@ -79,13 +79,16 @@ function steer(game: Duel, side: Team, stroke?: Stroke): SeatInput {
 function landingCost(ball: BallState, side: Team): number {
   let clearance = -Infinity;
   const sign = side === "away" ? 1 : -1;
+  const rhythm = Math.abs(sign * ball.velocity.z - 4.8) * 0.26 +
+    Math.abs(sign * ball.angularVelocity.x - 170) * 0.0014;
   for (let i = 0; i < SIMULATION_HZ; i++) {
     const hit = stepCourtFlight(ball)[0];
     if (hit) {
       if (hit.kind !== "table" || sign * hit.point.z <= 0)
         return Infinity;
       return (
-        Math.abs(sign * hit.point.z - 0.75) +
+        rhythm +
+        Math.abs(sign * hit.point.z - 0.68) +
         0.45 * Math.abs(hit.point.x) +
         4 * Math.max(0, 0.05 - clearance)
       );
@@ -124,9 +127,9 @@ function preview(game: Duel, side: Team, stroke: Stroke): number {
 // push, and the inward brush on wide balls. Try a short block before
 // reaching too far. Keep the final few attempts for low, short bounces.
 const OPTIONS: { push: number; lead: number; step?: number; brush?: number }[] = [
-  { push: 58, lead: SWING_LEAD },
+  { push: 15, lead: SWING_LEAD },
   { push: 32, lead: 0.2, brush: 10 },
-  { push: 12, lead: 0.15 },
+  { push: 58, lead: SWING_LEAD },
   { push: 58, lead: 0.2, brush: 16 },
   { push: 48, lead: 0.18, step: -0.10 },
   { push: 42, lead: 0.18, step: 0.12 },
@@ -138,7 +141,7 @@ const OPTIONS: { push: number; lead: number; step?: number; brush?: number }[] =
   { push: 75, lead: 0.24, brush: 10 },
   { push: 95, lead: 0.17 },
   { push: 58, lead: 0.26, brush: 16 },
-  { push: 55, lead: 0.25, step: -0.22 },
+  { push: 10, lead: 0.12, step: 0.07 },
 ];
 
 class Receive {
@@ -161,7 +164,7 @@ class Receive {
   // At most one preview per tick during reaction time. Keep a safe
   // first choice and commit before the feet start moving.
   consider(game: Duel, side: Team): void {
-    if (game.tick >= this.base.reactAt || this.cost < 0.32)
+    if (game.tick >= this.base.reactAt || this.cost < 0.49)
       return;
     const option = OPTIONS[game.tick + REACTION - this.base.reactAt];
     if (!option)

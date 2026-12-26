@@ -16,6 +16,8 @@ export type SeatId = `${Team}:${1 | 2}`;
 
 export interface SeatSweep extends PaddleSweep {
   seat: SeatId;
+  /** Assisted wrist brush on a rally stroke, with lateral intent from 0 to 1. */
+  brush?: number;
 }
 
 export interface PaddleCollision extends Omit<Collision, "kind"> {

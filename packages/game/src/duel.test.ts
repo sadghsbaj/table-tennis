@@ -237,3 +237,37 @@ test("blue steps in for a low block but a fast angle can still beat the reach", 
     }),
   ).toEqual(["away"]);
 });
+
+// Feed the same topspin ball to either seat. Leave just enough room for
+// depth control at the table, at ready depth and after stepping back.
+function returnDepth(side: "home" | "away", feet: number, push: number): number | undefined {
+  const sign = side === "home" ? 1 : -1;
+  const state = createDuel(side === "home" ? "away" : "home");
+  state.age = 300;
+  state.service.phase = "live";
+  state[side].player.position.z = feet;
+  state.ball = {
+    position: { x: 0, y: 1, z: -1.38 * sign },
+    velocity: { x: 0, y: 2.3, z: 5.25 * sign },
+    angularVelocity: { x: 210 * sign, y: 0, z: 0 },
+  };
+  const input = { home: idle(), away: idle() };
+  for (let tick = 0; tick < 200 && !state.outcome; tick++) {
+    if (sign * state.ball.position.z > feet - 0.54)
+      input[side].paddle.forward = push;
+    for (const hit of stepDuel(state, input))
+      if (hit.kind === "table" && sign * hit.point.z < 0)
+        return -sign * hit.point.z;
+  }
+}
+
+test.each([1.5, 1.87, 2.1])("both seats can dose a spinning return from %i m", (feet) => {
+  for (const seat of ["home", "away"] as const) {
+    const soft = returnDepth(seat, feet, 0);
+    const drive = returnDepth(seat, feet, 45);
+    expect(soft).toBeGreaterThan(0.35);
+    expect(drive).toBeGreaterThan((soft ?? 0) + 0.15);
+    expect(drive).toBeLessThan(1.37);
+    expect(returnDepth(seat, feet, 180)).toBeUndefined();
+  }
+});

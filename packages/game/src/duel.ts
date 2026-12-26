@@ -173,8 +173,22 @@ export function stepDuel(state: Duel, inputs: DuelInputs): CourtContact[] {
     return [];
   if (state.outcome)
     return state.ball.position.y > BALL.radius ? stepCourtFlight(state.ball) : [];
-  const near = { seat: state.home.id, from: home.blade, to: a.blade };
-  const far = { seat: state.away.id, from: away.blade, to: b.blade };
+  const near = {
+    seat: state.home.id,
+    brush: inputs.home.block && state.service.phase === "live"
+      ? Math.abs(state.home.hand.touch)
+      : undefined,
+    from: home.blade,
+    to: a.blade,
+  };
+  const far = {
+    seat: state.away.id,
+    brush: inputs.away.block && state.service.phase === "live"
+      ? Math.abs(state.away.hand.touch)
+      : undefined,
+    from: away.blade,
+    to: b.blade,
+  };
   const hits = state.struck ? flight(state, near, far, away, b) : flight(state, far, near, home, a);
   resolve(state, hits);
   return hits;

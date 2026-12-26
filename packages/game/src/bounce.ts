@@ -105,6 +105,32 @@ export function planCentreHit(ball: BallState, velocity: Vector3, topspin: numbe
   return { normal, speed: { x: component("x"), y: component("y"), z: component("z") } };
 }
 
+// Mouse play has no separate upward wrist axis. Model its effect as
+// tangential rubber speed at contact. Keep the actual incoming spin,
+// lateral stroke and normal impact speed in the impulse calculation.
+function brushReturn(hit: PaddleCollision, touch: number): void {
+  const { incoming, normal: n, surfaceVelocity: hand } = hit;
+  const heading = Math.sign(n.z);
+  const spin = -heading * incoming.angularVelocity.x;
+  const brush = Math.max(0, Math.min(5, (180 - spin) * BALL.radius));
+  const result = cloneBall(incoming);
+  applyImpulse(result, hit, n, 1);
+  const z = Math.abs(incoming.position.z);
+  const pace = Math.max(2, heading * result.velocity.z);
+  // Leave the player control of depth with forward speed and side brushes.
+  // Estimate airtime with drag and allow for the dip of a spinning ball.
+  const depth = Math.max(0.18, 0.58 + 0.145 * (pace - 4.5) - 0.49 * touch);
+  const time = (z + depth) * 1.17 / pace;
+  const lift = (TABLE.height + BALL.radius - incoming.position.y) * 1.12 / time +
+    (5.2 + 0.12 * pace) * time;
+  const grip = INERTIA_RATIO / (1 + INERTIA_RATIO) * (1 + RUBBER_ELASTICITY);
+  const base = result.velocity.y + grip * brush;
+  const boost = Math.max(-2, Math.min(6.5, brush + 1.43 * (lift - base)));
+  hand.y += boost * (1 - n.y * n.y);
+  hand.x -= boost * n.y * n.x;
+  hand.z -= boost * n.y * n.z;
+}
+
 function rebound(ball: BallState, hit: Hit): void {
   if (hit.kind === "paddle" && hit.rubberAxis) {
     const { normal, grip } = rubberLip(hit, hit.rubberAxis);
@@ -194,6 +220,8 @@ function firstPaddle(
     if (!sweep.seat.startsWith(paddle.team))
       continue;
     const hit = paddleCollision(ball, sweep, model, elapsed, limit);
+    if (hit && sweep.brush !== undefined && !hit.rim && Math.abs(hit.normal.z) > 0.65)
+      brushReturn(hit, sweep.brush);
     if (
       hit && (!first || hit.time < first.time || hit.time === first.time && sweep.seat < first.seat)
     )
