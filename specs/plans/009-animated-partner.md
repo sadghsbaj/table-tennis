@@ -37,32 +37,32 @@ footwork with a fixed heading towards the net. Keep the mouse
 independent of the camera. The training partner retains the full rig
 and body contacts.
 
-For future multiplayer, choose the representation from the viewer's seat.
-Teammates and opponents should see the full animated player. All views
-must agree on the simulated paddle pose and contact time.
+Choose the representation from the viewer's seat. Other players appear as
+full characters. All views agree on the simulated paddle pose and contact time.
 
 ## Asset
 
 The [player study](004-player-models.md) uses the CC0 Standard edition of
 [Quaternius Universal Base Characters](https://quaternius.itch.io/universal-base-characters).
-The game ships one fitted character from study 009 with clips 03, 04,
+The game ships the fitted characters from studies 009 and 010 with clips 03, 04,
 07, 08, 16 and 17. The opening stroke adapts the backhand serve to the
 training toss. The practice ball and the duplicate paddle geometry are
 removed. The empty Paddle node records the grip relative to hand_r.
 
-The runtime GLB is checked in. To rebuild with the local Blender 5.2 source,
-run the following from the repository root.
+Both runtime GLBs are checked in. To stage a rebuild with the local Blender
+5.2 sources, run the following from the repository root. See the
+[profile plan](018-player-profiles.md) for study 010 and the hairstyle meshes.
 
 ```sh
 blender --background --factory-startup --disable-autoexec \
-  art/work/rally/009-Male-Rally.blend --python-exit-code 1 \
+  -noaudio art/work/rally/009-Male-Rally.blend --python-exit-code 1 \
   --python tools/blender/export_partner.py
 ```
 
 ## Checks
 
 The [rig tests](../../apps/web/src/rendering/partner/actor.test.ts) load
-the shipped GLB, check the toss and replay both directions at three powers.
+the shipped GLBs, check the toss and replay both directions at three powers.
 They compare the blade and grip through fractional contact, check clearance
 above the deck and bound movement between ticks. The [browser replay](../../tests/e2e/training.e2e.toml)
 checks the rendered partner at a wide return, pause, recovery and a new run.

@@ -24,6 +24,19 @@ with a two-point lead wins.
   play and sounds muffled on pause. See [audio credits](apps/web/src/audio/CREDITS.md)
   or choose **Music credits** in the sound settings.
 
+## Customize your player
+
+Click your portrait at the top left of **Play**. Choose **Male** or **Female**,
+try a hairstyle, then pick colors for hair, skin, eyes, kit and paddle.
+Drag the preview to turn it. The buttons below it frame the whole player,
+face, outfit or paddle. Roll the dice to try a combination. **Undo changes**
+restores your last save. **Back** and **Esc** discard the draft.
+
+**Save changes** updates your account. You see the paddle in first person
+and your opponent sees the full player. The profile also appears in invites
+and the lobby. With `pnpm dev`, the browser saves a separate look per
+`?player=` name. See [player profiles](specs/plans/018-player-profiles.md).
+
 ## Play in a desktop window
 
 Open the game in Chrome or Edge and sign in. Choose **Install app** beside

@@ -18,6 +18,7 @@ of the previous step before adding another mechanic.
 | 6     | [Court feedback](plans/012-court-feedback.md) and [lakeside hall](plans/013-lakeside-hall.md)                         | One finished court, animated players, sound and a readable HUD make each contact clear.                 |
 | 7     | Depth and [Free Doubles](plans/016-free-doubles.md)                                                                   | Spin, bot tuning and 2v2 with a bot partner hold up in playtests.                                       |
 | 8     | [Online play](plans/017-multiplayer.md)                                                                               | Friends can invite each other, finish 1v1 and 2v2 matches and agree on the score under realistic delay. |
+| 9     | [Player profiles](plans/018-player-profiles.md)                                                                       | Both players recognize each other in the lobby and on court, including after a reload.                  |
 
 Use the [local prototype plan](plans/001-local-prototype.md) for phases 1–5,
 starting with [1.1 WebGL 2 canvas](plans/002-webgl-canvas.md).
