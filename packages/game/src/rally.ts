@@ -168,6 +168,15 @@ function touchAdjustment(hand: RallyHand, player: PlayerState, ball: BallState):
   return (0.78 * offset ** 2 + 0.145 * turn - cushion) * turn;
 }
 
+// A slow, falling ball supplies little rebound. Carry a deliberate push
+// forward by up to 0.6 m/s. Keep a passive block or a brush short.
+function fallingPush(ball: BallState, carry: number, touch: number): number {
+  const slow = fraction((3.75 - ball.velocity.z) / 1.75);
+  const fall = fraction((-ball.velocity.y - 0.45) / 0.94);
+  const push = fraction((carry - 0.06) / 0.44);
+  return 0.6 * slow * fall * push * (1 - Math.abs(touch));
+}
+
 function block(
   hand: RallyHand,
   player: PlayerState,
@@ -175,6 +184,7 @@ function block(
   motion: TickInput["paddle"],
   speed: number,
   room: number,
+  duel?: boolean,
 ): void {
   const { paddle, blade } = hand;
   if (motion.forward < -5 || speed < -0.75 || motion.flip || paddle.turnSpeed !== 0)
@@ -188,9 +198,10 @@ function block(
   // Wrist lean already follows recent forward speed. Carry a slowing push
   // through the last few ticks, even when the feet are moving backwards.
   const carry = Math.max(0, paddle.lean.forward * LEAN_SPEED);
+  const follow = duel ? ready * fallingPush(ball, carry, hand.touch) : 0;
   const target = Math.max(
     0,
-    blockSpeed(player, ready, carry, hand.pressure) + touchAdjustment(hand, player, ball),
+    blockSpeed(player, ready, carry, hand.pressure) + touchAdjustment(hand, player, ball) + follow,
   );
   const ramp = 0.27 + 0.09 * Math.max(0, player.velocity.z);
   hand.blockSpeed = Math.min(target, Math.max(hand.blockSpeed, speed) + ramp);
@@ -333,7 +344,7 @@ export function stepRallyHand(
   const { x, z } = paddle.pose.position;
   const room = Math.max(0, forwardReach(x) + z);
   if (blocking && ball && time <= 0.3)
-    block(hand, player, ball, blocking, (previousDepth - z) * SIMULATION_HZ, room);
+    block(hand, player, ball, blocking, (previousDepth - z) * SIMULATION_HZ, room, controls.duel);
   hand.extension = Math.min(hand.extension, room);
   hand.extensionStep = hand.extension - previousExtension;
   const blade = placePaddle(paddle.pose, player.position);

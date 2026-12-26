@@ -205,10 +205,14 @@ turns against the sideways motion. A forward drive or intentional brush
 gives control back to the stroke. Avoid starting an automatic flip in
 the final 200 ms. A manual flip still takes priority.
 
+On a slow, falling ball, carry a deliberate push forward through contact.
+This adds up to 0.6 m/s to the arm's target speed. Holding still adds
+nothing. A soft push can land short and a firmer one can go deep.
+
 The visible blade and the collision sweep share a pose. Ball flight,
 rubber, legal contact, scoring and the solo controls stay unchanged.
 Replay wide serves on both sides, a fast drive with and without a step,
-and deliberate sidespin in [the receive tests](../../packages/game/src/duel-receive.test.ts).
+falling returns and deliberate sidespin in [the receive tests](../../packages/game/src/duel-receive.test.ts).
 
 ### 8.9.2 Reading the other player
 

@@ -93,6 +93,35 @@ test.each([-1, 1])("a fast angled drive needs the right step (%i)", (direction) 
   }
 });
 
+function fallingReturn(push: number): number | undefined {
+  const game = createDuel("away");
+  game.age = 300;
+  game.service.phase = "live";
+  game.phase = "open";
+  game.ball = {
+    position: { x: 0, y: 1.08, z: 0.86 },
+    velocity: { x: 0, y: 0.75, z: 2.25 },
+    angularVelocity: { x: 55, y: 0, z: 0 },
+  };
+  for (let tick = 0; tick < 180 && !game.outcome; tick++) {
+    const forward = game.ball.position.z >= 1.35 ? push : 0;
+    const home = unpackInput([0, 0, 0, forward, 3]);
+    const hits = stepDuel(game, { home, away: idle });
+    const landing = hits.find((hit) => hit.kind === "table" && hit.point.z < 0);
+    if (landing)
+      return -landing.point.z;
+  }
+  expect(game.outcome).toBe("Too short");
+}
+
+test("a falling ball needs a push and still rewards control of depth", () => {
+  expect(fallingReturn(0)).toBeUndefined();
+  const short = fallingReturn(16);
+  expect(short).toBeGreaterThan(0);
+  expect(short).toBeLessThan(0.6);
+  expect(fallingReturn(32)).toBeGreaterThan(0.75);
+});
+
 test.each([-1, 1])("a deliberate brush still steers and spins a drive (%i)", (direction) => {
   const game = createDuel("away");
   game.age = 300;
