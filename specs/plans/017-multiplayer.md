@@ -76,32 +76,53 @@ in a Web Worker. Both clients use the same WebSocket protocol.
   view at the rendering boundary, including the ball spin and impacts.
 - Joining, pausing, resuming, resyncing and restarting create a new epoch.
   Both seats start from the same authoritative snapshot. Late batches
-  from older epochs are ignored. Rooms live until the last seat leaves.
+  from older epochs are ignored.
 
-## 8.3 Prediction and playback
+## 8.3 Uneven connections and remote players
 
 [Prediction](../../apps/web/src/online/prediction.ts) advances the local hand
 immediately. Extrapolate remote movement briefly and never repeat mouse travel,
 clicks or flips. Check confirmed ticks, then replay only unacknowledged
-inputs. At 48 pending ticks, wait for the other seat. Keep button edges
-without accumulating a burst of mouse movement.
+inputs. The score always comes from the confirmed timeline.
 
-[Playback](../../apps/web/src/online/playback.ts) buffers the remote blade
-and ball together on the far half. Catch up on the return so the local
-player strikes at simulation time. Emit contacts as the display clock
-crosses them. The score always comes from the confirmed timeline.
+- The server sends the difference between the two input queue lengths.
+  Smooth it over time and slow the client that stays ahead by up to 6.5%.
+  Above 25 unconfirmed ticks a stronger slowdown gives fast returns time
+  to arrive. At 48 ticks, wait and keep button edges. Each physics step
+  still spans exactly 1/120 s. Input deadlines follow browser time.
+- [Playback](../../apps/web/src/online/playback.ts) buffers the opponent's
+  stance, service and blade on one clock. The ball follows that clock near
+  the opponent. After contact, use the return speed and remaining distance
+  to catch up before the local strike. Emit sounds on the displayed impact.
+- [Remote motion](../../apps/web/src/rendering/partner/remote.ts) blends
+  serve, ready, drive and push animation with the buffered footwork. Solve
+  the wrist from the displayed blade. Animation never feeds the simulation.
+  Both clients and the server use the same simplified body collisions.
+- A [socket](../../apps/web/src/online/socket.ts) reconnects up to five times,
+  clears queued packets and restores the local ready flag. The server keeps
+  an empty room for 15 seconds after an unexpected disconnect. Unconfirmed
+  inputs are discarded on rejoin. A normal last departure closes the room.
 
-**Ping** shows both WebSocket round trips. **Server** shows the committed
-tick and local lead. **Data** estimates JSON payload in both directions
-and the mean interval between updates. **Prediction** counts corrections
-over 1 cm before visual smoothing. **Sync** counts disagreements on confirmed
-ticks and requests a fresh snapshot after a mismatch.
+### Checks
+
+The [link profiles](../../apps/web/src/online/link.ts) add ordered delays
+independently to all four directions. The [two-client test](../../apps/web/src/online/uneven.test.ts)
+also skips eight ticks of input production on one browser every five seconds.
+Check the full confirmed state, movement between samples and the local
+strike zone during fast rallies. The [browser test](../../tests/e2e/uneven.e2e.toml)
+interrupts a live WebSocket, rejoins and checks that confirmed ticks continue.
+
+**Ping** shows both WebSocket round trips. **p95** covers up to 60 recent
+local measurements. **Max gap** measures gaps between committed updates
+within an epoch. **Server** shows the committed tick and local lead.
+**Raw corrections** counts prediction changes over 1 cm before smoothing.
+**Sync** counts disagreements on confirmed ticks. A disagreement requests
+a fresh snapshot.
 
 ## Remaining checks
 
 Compare LAN measurements with the Pi through Caddy and Cloudflare. Measure
 median and p95 ping, late contacts, correction sizes and time to react to
-hard drives. Include asymmetric delay and long stalls. Reliable ordered
-delivery can still stall both players. Test real packet loss and reconnects
-before choosing production buffering. Add authenticated seats and expiry
-before public hosting. Online doubles and the main menu remain separate work.
+hard drives. Test real packet loss and reconnects. Ordered delivery can
+still stall both players. Add authenticated seats before public hosting.
+Online doubles and the main menu remain separate work.

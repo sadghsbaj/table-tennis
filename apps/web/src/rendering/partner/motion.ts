@@ -14,6 +14,8 @@ import {
   type Object3D,
 } from "three";
 
+import type { RemoteMotion } from "./remote";
+
 const { smoothstep, clamp } = MathUtils;
 export { counterMotion, LEAD, TRAIL, RECOVERY, READY_X, READY_Z } from "@table-tennis/game";
 export interface Motion {
@@ -26,9 +28,10 @@ export interface Motion {
   lean: number;
 }
 
-function openingMotion(training: Training, age: number, serve: AnimationAction): {
+function openingMotion(training: Training, age: number): {
   elapsed: number;
   feed: number;
+  time: number;
 } {
   const { service, outcome } = training;
   const openingAt = service?.server === "bot" ? service.at : 0;
@@ -44,15 +47,39 @@ function openingMotion(training: Training, age: number, serve: AnimationAction):
   // Clip markers for release (1.10 s) and contact (1.65 s).
   const flight = service ? TOSS_TICKS / SIMULATION_HZ : 0.4;
   const toss = elapsed < -flight ? 1.1 + elapsed + flight : 1.65 + 0.55 * elapsed / flight;
-  serve.time = reset ? 0.75 : clamp(toss, 0.75, 2.6);
-  serve.weight = feed;
-  return { elapsed, feed };
+  return { elapsed, feed, time: reset ? 0.75 : clamp(toss, 0.75, 2.6) };
+}
+
+function pose(training: Training | RemoteMotion, age: number): {
+  elapsed: number;
+  feed: number;
+  time: number;
+  stroke?: Stroke;
+  phase: number;
+  swing: number;
+  short: number;
+  forehand: number;
+} {
+  if ("game" in training) {
+    const { phase, swing, short, forehand } = training;
+    return { ...training.opening(age), phase, swing, short, forehand };
+  }
+  const stroke = training.counter && counterMotion(training.counter, age);
+  const phase = stroke?.phase ?? 0;
+  return {
+    ...openingMotion(training, age),
+    stroke,
+    phase,
+    swing: smoothstep(phase, 0, 0.25) * (1 - smoothstep(phase, 1.22, 1.6)),
+    short: stroke?.short ?? 0,
+    forehand: Number(stroke?.forehand ?? false),
+  };
 }
 
 // Sample absolute simulation time. A pause, a repeated frame or a new
 // display refresh rate must never let a clip run ahead of the live ball.
 export function createMotion(model: Object3D, clips: AnimationClip[]): (
-  training: Training,
+  training: Training | RemoteMotion,
   age: number,
 ) => Motion {
   const mixer = new AnimationMixer(model);
@@ -72,15 +99,15 @@ export function createMotion(model: Object3D, clips: AnimationClip[]): (
   const foreShort = action("07 Forehand push");
   const backShort = action("08 Backhand push");
 
-  return (training: Training, age: number) => {
-    const { elapsed, feed } = openingMotion(training, age, serve);
-    const stroke = training.counter && counterMotion(training.counter, age);
-    const phase = stroke?.phase ?? 0;
-    const swing = smoothstep(phase, 0, 0.25) * (1 - smoothstep(phase, 1.22, 1.6)) * (1 - feed);
-    const touch = stroke?.short ?? 0;
+  return (training, age) => {
+    const remote = "game" in training ? training : undefined;
+    const sample = pose(training, age);
+    const { elapsed, feed, phase, stroke, short: touch, forehand } = sample;
+    serve.weight = feed;
+    serve.time = sample.time;
+    const swing = sample.swing * (1 - feed);
     const drive = swing * (1 - touch);
     fore.time = back.time = foreShort.time = backShort.time = phase;
-    const forehand = Number(stroke?.forehand ?? false);
     fore.weight = forehand * drive;
     back.weight = (1 - forehand) * drive;
     foreShort.weight = forehand * swing * touch;
@@ -98,13 +125,13 @@ export function createMotion(model: Object3D, clips: AnimationClip[]): (
     const hold = feed * (1 - smoothstep(serve.time, 1.1, 1.32));
     return {
       stroke,
-      contact,
+      contact: remote?.swing ?? contact,
       lift: smoothstep(seconds, -0.31, -0.23) *
         (1 - smoothstep(seconds, 0.21, 0.34)) *
         (1 - contact),
       hold,
       feed,
-      serving: !!training.service,
+      serving: "game" in training || !!training.service,
       lean,
     };
   };

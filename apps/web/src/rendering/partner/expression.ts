@@ -1,4 +1,10 @@
-import { BOT_TOSS, MACHINE_OUTLET, SIMULATION_HZ, type Training } from "@table-tennis/game";
+import {
+  BOT_TOSS,
+  MACHINE_OUTLET,
+  SIMULATION_HZ,
+  type Duel,
+  type Training,
+} from "@table-tennis/game";
 import { Euler, MathUtils, Quaternion, Vector3, type Object3D } from "three";
 
 import type { Gaze } from "../court/practice";
@@ -44,7 +50,11 @@ function focus(eye: Object3D, target: Target, weight: number): void {
   turn(eye, vertical * weight, lateral * weight);
 }
 
-function gesture(training: Training, age: number): { win: number; loss: number; look: number } {
+function gesture(training: Training | Duel, age: number): {
+  win: number;
+  loss: number;
+  look: number;
+} {
   const { decision, match } = training;
   if (!decision)
     return { win: 0, loss: 0, look: 1 };
@@ -84,7 +94,7 @@ export class Expression {
     this.bones = [this.head, this.neck, this.chest, ...this.eyes, ...this.fingers];
   }
 
-  apply(training: Training, age: number, motion: Motion, free: Limb, gaze?: Gaze): void {
+  apply(training: Training | Duel, age: number, motion: Motion, free: Limb, gaze?: Gaze): void {
     const { win, loss, look } = gesture(training, age);
     const time = age / SIMULATION_HZ;
     const fade = smoothstep(time, 0, 0.26);

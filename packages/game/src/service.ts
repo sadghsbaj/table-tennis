@@ -29,7 +29,7 @@ export const TOSS_TICKS = 0.6 * SIMULATION_HZ - 0.5;
 const PRESENT = Math.round(0.45 * SIMULATION_HZ);
 // Both tosses fall back to the same contact height. Give the local
 // player another 100 ms to see the ball and complete the swipe.
-const PLAYER_TOSS_TICKS = 0.7 * SIMULATION_HZ - 0.5;
+export const PLAYER_TOSS_TICKS = 0.7 * SIMULATION_HZ - 0.5;
 const PLAYER_RELEASE = 3.561;
 const BOT_RELEASE = 3.015;
 const MIN_PUSH = 10;

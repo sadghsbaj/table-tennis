@@ -1,0 +1,77 @@
+name = "Play through delayed packets and reconnect to the same live duel"
+viewport = "1280x720"
+
+[[steps]]
+action = "goto"
+url = "/lab?net=solo&link=split#duel"
+
+[[steps]]
+action = "expect"
+assert = "visible"
+selector = ".profiles a[aria-current='page'][href='?net=solo&link=split#duel']"
+
+[[steps]]
+action = "click"
+selector = "a[href='?net=solo&link=stalls#duel']"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "performance.getEntriesByType('resource').some(r => r.name.includes('partner.glb')) && Number(document.querySelector('aside')?.dataset.peer) > 0"
+timeout_ms = 14000
+
+[[steps]]
+action = "screenshot"
+out = "uneven-ready.png"
+
+[[steps]]
+action = "click"
+selector = "button.control"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('aside.playing')?.dataset.tick) > 345 && Number(document.querySelector('aside')?.dataset.gap) > 120"
+timeout_ms = 29000
+
+[[steps]]
+action = "screenshot"
+out = "uneven-playing.png"
+
+[[steps]]
+action = "press"
+key = "l"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside')?.dataset.connection === 'Reconnecting…'"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside.playing')?.dataset.reconnects === '1' && document.querySelector('aside')?.dataset.live === 'true' && Number(document.querySelector('aside')?.dataset.tick) > 345"
+timeout_ms = 9000
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "Number(document.querySelector('aside')?.dataset.tick) > 585 && document.querySelector('aside')?.dataset.sync === '0'"
+timeout_ms = 19000
+
+[[steps]]
+action = "screenshot"
+out = "uneven-resumed.png"
+
+[[steps]]
+action = "press"
+key = "Space"
+
+[[steps]]
+action = "expect"
+assert = "eval"
+expr = "document.querySelector('aside:not(.playing)')?.dataset.live === 'false'"
+
+[[steps]]
+action = "expect"
+assert = "no_overflow"

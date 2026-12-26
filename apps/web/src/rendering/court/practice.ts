@@ -82,8 +82,8 @@ export interface Gaze {
   head: Vector3;
 }
 
-export interface DrawPartner {
-  (...args: [...Parameters<DrawPaddle>, Training, number, Gaze]): void;
+export interface DrawPartner<T = Training> {
+  (...args: [...Parameters<DrawPaddle>, T, number, Gaze]): void;
   body?: PartnerBody;
 }
 
@@ -314,7 +314,6 @@ export function createPractice(
   }
 
   function displayPlayer(alpha: number): void {
-    duel?.draw(alpha);
     drawPaddle?.(previous, current, alpha);
     if (doubles && previousMate)
       drawMate?.(previousMate, doubles.mate.hand.blade, rehearsal ? 1 : alpha);
@@ -335,14 +334,14 @@ export function createPractice(
     const phase = network?.time(alpha) ?? alpha;
     const age = machine.age - 1 + phase;
     // Rehearsal has its own clock. Only the ball clock can move the partner.
-    if (team && drawTeam) {
+    if (duel?.network || team || training) {
       sampleFlight(track, age / SIMULATION_HZ, gaze.eyes);
       sampleFlight(track, (age - 4) / SIMULATION_HZ, gaze.head);
-      drawTeam(team, age, phase, gaze);
     }
+    duel?.draw(alpha, gaze);
+    if (team && drawTeam)
+      drawTeam(team, age, phase, gaze);
     if (training && previousPartner) {
-      sampleFlight(track, age / SIMULATION_HZ, gaze.eyes);
-      sampleFlight(track, (age - 4) / SIMULATION_HZ, gaze.head);
       const blend = Math.min(1, Math.max(0, phase));
       const poseAge = (network?.partnerAge ?? training.age) - 1 + blend;
       const pose = network?.partnerAt(age);

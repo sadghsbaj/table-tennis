@@ -230,7 +230,7 @@ function setupPractice(
       ? { difficulty: "Easy", first: Math.random() < 0.5 ? "player" : "bot" }
       : undefined,
     mode === "duel"
-      ? new DuelDrill(createPracticePaddle(scene, true))
+      ? new DuelDrill(scene)
       : mode === "doubles"
         ? { drawTeam: createTeamView(scene) }
         : mode === "pair" ? createPracticePaddle(scene, true) : undefined,

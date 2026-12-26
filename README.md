@@ -85,7 +85,19 @@ With `pnpm dev` running, open **Solo network** from `/lab#duel` or go to
 `/lab?net=solo#duel`. Start with **LAN** and **Blue serves**. Then try
 **+120** and **You serve**. Each selection starts a new room. The delay
 adds milliseconds to each client's round trip on top of the real connection.
-The second player runs in a worker with a separate WebSocket.
+Blue runs in a worker with a separate WebSocket. Both the worker and a
+human guest use the same animated opponent, driven by their actual inputs.
+
+For uneven connections, try **20 / 90** and **90 / 20**. The first number
+is your extra round-trip time in milliseconds. The second is Blue's.
+**Jitter** adds 50 / 100 ms with independent variation of ±20 ms per
+direction. **Stalls** also holds a packet and everything behind it for
+an extra 180 ms at intervals.
+Check the maximum gap between updates and the mismatch count after a rally.
+
+In solo mode, press **L** during play to disconnect your socket for one
+second. The room freezes when you leave. The client automatically reconnects
+and resumes at the last confirmed tick if both players are still ready.
 
 For two human players, open **Host 1v1** at `/lab?net=host#duel`. Copy the
 invite link to a second computer that can reach the same dev URL. Use a
@@ -93,8 +105,9 @@ reachable hostname on a trusted LAN. A localhost link stays on that machine.
 Both players click **Start match**. Either can pause with Space or release
 the mouse with Esc. Both must be active to resume. Reloading the original
 link reclaims a vacant seat while the other player remains connected.
-Closing both connections deletes the room. Keep this unauthenticated lab
-on a trusted network.
+Leaving normally deletes an empty room. If the last socket drops unexpectedly,
+the server keeps the room for 15 seconds. Keep this unauthenticated lab on a
+trusted network.
 
 ## Simulate latency
 

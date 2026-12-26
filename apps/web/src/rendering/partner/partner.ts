@@ -38,15 +38,17 @@ async function loadPartner(parent: Group): Promise<
   return { pose, body: createBody(scene, act) };
 }
 
-export function createPartner(scene: Object3D): DrawPartner {
+type Partner = DrawPartner<Parameters<PoseActor>[1]>;
+
+export function createPartner(scene: Object3D, blue = false): Partner {
   const group = new Group();
   scene.add(group);
-  const blade = paddleModel(true);
+  const blade = paddleModel(true, blue);
   group.add(blade);
   const shadow = contactShadow(group, 0.22, 0.1, BLADE.radius);
   let pose: PoseActor | undefined;
-  let last: Parameters<DrawPartner> | undefined;
-  const draw: DrawPartner = (...frame) => {
+  let last: Parameters<Partner> | undefined;
+  const draw: Partner = (...frame) => {
     const [from, to, alpha, training, age, gaze] = frame;
     poseBlade(blade, from, to, alpha);
     if (pose)

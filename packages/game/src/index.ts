@@ -49,6 +49,7 @@ export {
 } from "./rally";
 export {
   BOT_TOSS,
+  PLAYER_TOSS_TICKS,
   TOSS_TICKS,
   presentBall,
   serverFor,

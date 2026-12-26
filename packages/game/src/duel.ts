@@ -3,7 +3,7 @@ import { createBallMachine } from "./machine";
 import { startMatch, type Match } from "./match";
 import { checkEnd, observe, observeServe, type Point, type SeatService } from "./point";
 import { createRallyHand } from "./rally";
-import { createService, presentBall } from "./service";
+import { createService, presentBall, servingHand } from "./service";
 import { createGameState } from "./state";
 import { teamBody, turnBall, worldBlade, type TeamPose } from "./team-body";
 import { stepTrainingHand } from "./training";
@@ -45,7 +45,10 @@ function begin(match: Match, home: Seat, away: Seat, feed: number): Point
   // Both seats use the mouse-driven serve in their own frame. The seat
   // ID determines who serves and which half must be hit first.
   const service = createService("player", feed - 1, ball);
-  presentBall(ball, server.player);
+  if (feed === 1)
+    server.hand.blade = servingHand(service, ball, 0, server.player, server.hand.blade);
+  else
+    presentBall(ball, server.player);
   return {
     feed,
     age: 0,

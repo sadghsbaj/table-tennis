@@ -6,10 +6,14 @@ import {
   type DuelProfile,
   type TickInput,
 } from "@table-tennis/game";
+import type { Object3D } from "three";
 
 import { networkSession } from "../../online/session";
+import { createPartner } from "../partner/partner";
+import { gripPose, RemoteMotion } from "../partner/remote";
 
-import type { DrawPaddle } from "./paddle";
+import { createPracticePaddle, type DrawPaddle } from "./paddle";
+import type { DrawPartner, Gaze } from "./practice";
 
 const idle = {
   movement: { right: 0, forward: 0 },
@@ -20,14 +24,20 @@ const idle = {
 export class DuelDrill {
   readonly network = networkSession();
   profile: DuelProfile = "Mixed";
-  probe = new DuelProbe(this.profile);
+  probe = new DuelProbe(this.profile, this.network?.config.side === "away" ? "home" : "away");
   private opponent = new DuelOpponent();
   private remote = duelPose(this.probe.live.away).blade;
   private previous = this.remote;
-  private readonly paddle: DrawPaddle;
+  private readonly paddle?: DrawPaddle;
+  private readonly avatar?: DrawPartner<RemoteMotion>;
+  private readonly motion?: RemoteMotion;
 
-  constructor(paddle: DrawPaddle) {
-    this.paddle = paddle;
+  constructor(scene: Object3D) {
+    if (this.network) {
+      this.avatar = createPartner(scene, true);
+      this.motion = new RemoteMotion(this.probe.live);
+    } else
+      this.paddle = createPracticePaddle(scene, true);
   }
 
   get finished(): boolean {
@@ -53,10 +63,20 @@ export class DuelDrill {
       });
     this.previous = this.remote;
     this.remote = duelPose(live.away).blade;
+    this.motion?.update(this.network?.client.prediction.playback?.remoteAge ?? live.age, contacts);
     return contacts;
   }
 
-  draw(alpha: number): void {
-    this.paddle(this.previous, this.remote, alpha);
+  draw(alpha: number, gaze: Gaze): void {
+    this.paddle?.(this.previous, this.remote, alpha);
+    if (this.motion)
+      this.avatar?.(
+        gripPose(this.previous),
+        gripPose(this.remote),
+        alpha,
+        this.motion,
+        this.motion.time(alpha),
+        gaze,
+      );
   }
 }

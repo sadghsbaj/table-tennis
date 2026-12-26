@@ -1,17 +1,22 @@
 import {
+  createDuel,
   createGameState,
   createRallyHand,
   createTeamMatch,
   createTeamRally,
   createTraining,
+  DuelOpponent,
+  duelPose,
   SIMULATION_HZ,
   startMatch,
+  stepDuel,
   stepTeamRally,
   stepTraining,
   stepTrainingHand,
   TABLE,
   teamHand,
   TOSS_TICKS,
+  unpackInput,
   type Difficulty,
   type PaddlePose,
   type PartnerBody,
@@ -19,7 +24,7 @@ import {
   type Training,
 } from "@table-tennis/game";
 import { Box3, Quaternion, Texture, Vector3, type Object3D } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { expect, test } from "vitest";
 
 import { paddleModel, poseBlade } from "../court/paddle";
@@ -28,18 +33,12 @@ import { createActor } from "./actor";
 import { createBody } from "./body";
 import { joint } from "./limb";
 import rigUrl from "./partner.glb?url&inline";
+import { gripPose, RemoteMotion } from "./remote";
 import { teamAnimation, teammateVisibility } from "./team";
 
 // Load the shipped rig, clip channels and bind transforms. Only image
 // decoding needs a browser and is covered by the WebGL scenario.
-async function player(): Promise<
-  {
-    scene: Object3D;
-    draw(training: Training, previous?: PaddlePose, alpha?: number): Vector3;
-    palm: Object3D;
-    body: PartnerBody;
-  }
-> {
+async function loadRig(): Promise<GLTF> {
   const loader = new GLTFLoader();
   loader.register(
     () => ({
@@ -48,7 +47,18 @@ async function player(): Promise<
     }),
   );
   const file = await (await fetch(rigUrl)).arrayBuffer();
-  const { scene, animations } = await loader.parseAsync(file, "");
+  return loader.parseAsync(file, "");
+}
+
+async function player(): Promise<
+  {
+    scene: Object3D;
+    draw(training: Training, previous?: PaddlePose, alpha?: number): Vector3;
+    palm: Object3D;
+    body: PartnerBody;
+  }
+> {
+  const { scene, animations } = await loadRig();
   const animate = createActor(scene, animations);
   const blade = paddleModel(true);
   const bounds = new Box3();
@@ -468,3 +478,99 @@ test(
     }
   },
 );
+
+test("remote grip follows the live blade through the toss, contact and recovery", async () => {
+  const { scene, animations } = await loadRig();
+  const act = createActor(scene, animations);
+  const paddle = paddleModel(true, true);
+  const socket = joint(scene, "Paddle");
+  const palm = joint(scene, "middle_01_l");
+  const head = joint(scene, "Head");
+  const game = createDuel();
+  const motion = new RemoteMotion(game);
+  const first = new DuelOpponent();
+  const second = new DuelOpponent();
+  let previous: Vector3 | undefined;
+  let jump = 0;
+  let grip = 0;
+  let hand = 0;
+  let swings = 0;
+  for (let tick = 0; tick < 960; tick++) {
+    const pose = gripPose(duelPose(game.away).blade);
+    poseBlade(paddle, pose, pose, 1);
+    act(paddle, motion, motion.time(1));
+    const centre = socket.localToWorld(new Vector3(0, 0.047, 0));
+    grip = Math.max(grip, centre.distanceTo(pose.position));
+    if (game.service.phase === "ready") {
+      const expected = new Vector3().copy(game.ball.position);
+      expected.y -= 0.051;
+      hand = Math.max(hand, palm.getWorldPosition(new Vector3()).distanceTo(expected));
+    }
+    const now = head.getWorldPosition(new Vector3());
+    if (previous)
+      jump = Math.max(jump, now.distanceTo(previous));
+    previous = now;
+    const contacts = stepDuel(
+      game,
+      { home: first.sample(game, "home"), away: second.sample(game, "away") },
+    );
+    motion.update(game.age, contacts);
+    if (contacts.some((hit) => hit.kind === "paddle" && hit.seat === "away:1"))
+      swings++;
+  }
+  expect(swings).toBeGreaterThan(4);
+  expect(grip).toBeLessThan(0.001);
+  expect(hand).toBeLessThan(0.003);
+  expect(jump).toBeLessThan(0.035);
+});
+
+test("remote steps and face changes preserve the handle and both rubber planes", async () => {
+  const { scene, animations } = await loadRig();
+  const act = createActor(scene, animations);
+  const blade = paddleModel(true, true);
+  const reference = paddleModel(false, true);
+  const socket = joint(scene, "Paddle");
+  const head = joint(scene, "Head");
+  const game = createDuel("home");
+  const motion = new RemoteMotion(game);
+  let previous: Vector3 | undefined;
+  let jump = 0;
+  let distance = 0;
+  let forehand = 0;
+  for (let i = 0; i < 320; i++) {
+    const side = i < 80 || i >= 240 ? 1 : -1;
+    const flip = i % 160 === 40;
+    const home = unpackInput([0, 0, 0, 0, 1]);
+    const away = unpackInput([
+      side,
+      i < 130 ? 1 : -1,
+      side * 15,
+      4 * Math.sin(i / 15),
+      flip ? 7 : 3,
+    ]);
+    const hits = stepDuel(game, { home, away });
+    motion.update(game.age, hits);
+    const raw = duelPose(game.away).blade;
+    poseBlade(reference, raw, raw, 1);
+    const pose = gripPose(raw);
+    poseBlade(blade, pose, pose, 1);
+    act(blade, motion, game.age);
+    const grip = socket.localToWorld(new Vector3(0, 0.047, 0));
+    distance = Math.max(distance, grip.distanceTo(raw.position));
+    const axis = new Vector3(0, -0.13, 0);
+    expect(blade.localToWorld(axis.clone()).distanceTo(reference.localToWorld(axis))).toBeLessThan(
+      0.001,
+    );
+    expect(
+      blade.getWorldDirection(new Vector3()).dot(reference.getWorldDirection(new Vector3())),
+    ).toBeCloseTo(-1, 5);
+    const centre = head.getWorldPosition(new Vector3());
+    if (previous)
+      jump = Math.max(jump, previous.distanceTo(centre));
+    previous = centre;
+    forehand = Math.max(forehand, motion.forehand);
+  }
+  expect(forehand).toBeGreaterThan(0.9);
+  expect(distance).toBeLessThan(0.001);
+  expect(jump).toBeLessThan(0.06);
+});
