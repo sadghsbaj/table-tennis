@@ -84,3 +84,12 @@ export {
   type Update,
 } from "./duel-wire";
 export { turnBall } from "./team-body";
+export type {
+  Sky,
+  TableOptions,
+  PlayerCard,
+  SeatTicket,
+  LobbyView,
+  SocialState,
+  SocialAction,
+} from "./lobby";

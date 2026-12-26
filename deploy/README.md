@@ -56,9 +56,10 @@ the manifest and review the diff before applying it.
 ```
 
 Keep the entire origin behind the same login check, including assets and
-`/lab/socket`. The proxy must preserve the public Host, enforce membership
-in an allowed group, and replace any client-supplied `X-Auth-User` with
-the authenticated account ID. The service trusts local proxy requests.
+`/online`, `/online/play` and `/lab/socket`. The proxy must preserve the
+public Host, enforce membership in an allowed group and replace
+`X-Auth-User` and `X-Auth-Name` with the verified account ID and display
+name on every upgrade. The service trusts local proxy requests.
 Only a loopback Host may read `GET /healthz` without an account.
 
 `GET /api/me` returns the current character key or null.

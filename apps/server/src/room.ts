@@ -24,10 +24,14 @@ const STEP = 1000 / SIMULATION_HZ;
 export class Room {
   private seats: Partial<Record<Team, Peer>> = {};
   private owners: Partial<Record<Team, string>> = {};
-  private game = createDuel();
+  private game: ReturnType<typeof createDuel>;
   private epoch = 0;
   private due = 0;
   private expiresAt = 0;
+
+  constructor(first: Team = "away") {
+    this.game = createDuel(first);
+  }
 
   get empty(): boolean {
     return !this.seats.home && !this.seats.away;

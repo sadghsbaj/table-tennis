@@ -2,7 +2,7 @@
 // headers on a random loopback port. Run after pnpm build.
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
-import { once } from "node:events";
+import { on, once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { request } from "node:http";
 import { createRequire } from "node:module";
@@ -108,6 +108,101 @@ async function probeSockets(port) {
   }
 }
 
+async function probeLobby(port) {
+  const sockets = new Set();
+  function peer(user, name, token) {
+    const path = token ? "/online/play?token=" + token : "/online?player=Forged";
+    const socket = new WebSocket(
+      "ws://127.0.0.1:" + port + path,
+      {
+        origin,
+        headers: {
+          Host: host,
+          "X-Auth-User": user,
+          "X-Auth-Name": Buffer.from(name).toString("latin1"),
+        },
+      },
+    );
+    sockets.add(socket);
+    const messages = on(socket, "message", { close: ["close"] });
+    return {
+      socket,
+      send: (action) => socket.send(JSON.stringify(action)),
+      async until(predicate) {
+        while (true) {
+          const message = await messages.next();
+          assert.ok(!message.done, "Socket closed before expected state");
+          const state = JSON.parse(message.value[0]);
+          if (predicate(state))
+            return state;
+        }
+      },
+    };
+  }
+  const hostUser = "account-one";
+  const guestUser = "account-two";
+  const ticket = (state) => state.lobby?.ticket;
+  try {
+    const a = peer(hostUser, "Alex");
+    const b = peer(guestUser, "Zoë");
+    const state = await a.until((s) => s.people.length === 1);
+    assert.equal(state.me.name, "Alex");
+    assert.equal(state.people[0].name, "Zoë");
+    assert.doesNotMatch(JSON.stringify(state), /account-|Forged/);
+    const options = { first: "Guest", weather: "Snow" };
+    a.send({ type: "create", options });
+    const lobby = (await a.until((s) => s.lobby)).lobby.id;
+    a.send({ type: "invite", lobby, player: state.people[0].id });
+    b.send({ type: "accept", invitation: (await b.until((s) => s.invite)).invite.id });
+    await b.until((s) => s.lobby?.id === lobby);
+    b.send({ type: "ready", lobby, active: true, options });
+    await a.until((s) => s.lobby?.ready);
+    a.send({ type: "start", lobby });
+    const home = ticket(await a.until(ticket));
+    const away = ticket(await b.until(ticket));
+    assert.equal(home.weather, "Snow");
+    assert.equal(away.side, "away");
+    const wrong = peer(guestUser, "Zoë", home.token);
+    assert.equal((await once(wrong.socket, "close"))[0], 1008);
+
+    const players = [peer(hostUser, "Alex", home.token), peer(guestUser, "Zoë", away.token)];
+    const checks = await Promise.all(
+      players.map(async (client) => {
+        await client.until((s) => s.connected);
+        client.send({ type: "ready", active: true });
+        const { epoch, game } = await client.until((s) => s.playing);
+        assert.equal(game.service.seat, "away:1");
+        client.send({ type: "input", epoch, tick: 1, samples: [[0, 0, 0, 0, 1], [0, 0, 0, 0, 1]] });
+        return (await client.until((s) => s.type === "frame" && s.tick === 2)).check;
+      }),
+    );
+    assert.ok(checks[0] !== undefined && checks[0] === checks[1]);
+
+    const closed = Promise.all([once(a.socket, "close"), once(b.socket, "close")]);
+    a.socket.close();
+    b.socket.close();
+    await closed;
+    const back = peer(guestUser, "Zoë");
+    const next = ticket(await back.until(ticket));
+    assert.notEqual(next.token, away.token);
+    const rejoined = peer(guestUser, "Zoë", next.token);
+    const restored = await rejoined.until((s) => s.type === "state");
+    assert.equal(restored.game.tick, 2);
+    assert.equal(restored.playing, false);
+    const owner = peer(hostUser, "Alex");
+    await owner.until(ticket);
+    back.send({ type: "return", lobby });
+    await owner.until((s) => s.lobby && !ticket(s) && !s.lobby.ready);
+    back.send({ type: "leave", lobby });
+    await owner.until((s) => s.lobby && !s.lobby.guest);
+    owner.send({ type: "leave", lobby });
+    await owner.until((s) => !s.lobby);
+  } finally {
+    for (const socket of sockets)
+      socket.close();
+  }
+}
+
 test(
   "production HTTP, authenticated WebSockets and durable profiles",
   { timeout: 12000 },
@@ -163,6 +258,7 @@ test(
     } finally {
       db.close();
     }
+    await probeLobby(port);
     await server.stop();
     server = await start(dir);
     assert.equal((await call(server.port, "/api/me")).text, body);
